@@ -6,6 +6,7 @@
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\segmentutil;
+#include scripts\zm\origins_menu\storyvo;
 #include scripts\zm\origins_menu\puzzlerng;
 #include scripts\zm\origins_menu\staffutil;
 #inline scripts\zm\origins_menu\oprac;
@@ -75,14 +76,14 @@ quoteskip_setup()
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "upper_staff");
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "middle_staff");
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "lower_staff");
-    if(get_cfg_int("qs_hud")) self thread shared_story_vo_hud();
+    if(get_cfg_int("qs_clue") == QUOTESKIP_PANZER) shared_story_pin("sam_clue_mechz");
+    else shared_story_pin("sam_clue_biplane");
 }
 
 quoteskip_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
         add_cfg_choice(settings, "Clue", "qs_clue", array("plane", "Panzer"));
-        add_cfg_toggle(settings, "Story VO HUD", "qs_hud");
         add_cfg_toggle(settings, "Infinite Sprint", "qs_sprint");
         self shared_start_time_menu(settings);
 

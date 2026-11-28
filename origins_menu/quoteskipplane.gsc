@@ -7,6 +7,7 @@
 #include scripts\zm\utility_core\rounds;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\segmentutil;
+#include scripts\zm\origins_menu\storyvo;
 #include scripts\zm\origins_menu\staffutil;
 #include scripts\zm\origins_menu\puzzlerng;
 #inline scripts\zm\origins_menu\oprac;
@@ -91,12 +92,7 @@ quoteskipplane_setup()
     exit_spots = shared_chamber_exit_spots(FIRE);
     level.segment.spots = shared_start_spots(exit_spots.exit_origin, exit_spots.exit_angles, exit_spots.exit_origin, exit_spots.exit_angles);
     self.kills = 205 + randomint(26) + 1 + quoteskipplane_kills(); // As Post-Ice: round 10 bar 1, its last zombie, round 11's kills
-    if(get_cfg_int("qs_hud"))
-    {
-        self thread shared_story_vo_hud();
-        level thread quoteskipplane_down_watch();
-        self thread quoteskipplane_hud();
-    }
+    shared_story_pin("sam_clue_biplane");
 }
 
 // As Post-Ice: the Crazy Place ceiling tiles flipped back to stone, which completes the Ice code
@@ -163,84 +159,11 @@ quoteskipplane_biplane_clue()
         while(level.round_number == cur_round) wait 1.0;
 
         delay = randomfloatrange(5.0, 15.0);
-        level.qsplane_delay = delay;
-        level.qsplane_trigger_at = gettime() + int(delay * 1000);
+        shared_story_clue_roll("sam_clue_biplane", delay);
         wait(delay);
         a_players = getplayers();
         foreach(e_player in a_players) level notify("sam_clue_biplane", e_player);
     }
-}
-
-// Above the Story VO panel: the delay rolled at the last round end, and the countdown to the trigger. Three HUD
-// elements (background, delay, countdown).
-quoteskipplane_hud()
-{
-    level endon("end_game");
-    bg = newclienthudelem(self);
-    bg.horzalign = "left";
-    bg.vertalign = "middle";
-    bg.alignx = "left";
-    bg.aligny = "middle";
-    bg.x = 34;
-    bg.y = -72; // Above the Story VO panel (-34 to 58), clear of the perk icons below it
-    bg.foreground = 1;
-    bg.sort = 90;
-    bg.hidewheninmenu = 0;
-    bg setshader("black", 150, 58);
-    bg.alpha = 0.65;
-    delay = self shared_story_vo_text(-86, 1.2);
-    delay.color = (0.85, 0.85, 0.85);
-    count = self shared_story_vo_text(-60, 1.4);
-    shown_delay = "";
-    shown_count = "";
-    while(true)
-    {
-        t = gettime();
-        text_delay = "PLANE: NEXT ROUND END";
-        text_count = "";
-        color = (0.85, 0.85, 0.85);
-        if(is_true(level.qsplane_down))
-        {
-            text_delay = "PLANE: DOWN";
-        }
-        else if(isdefined(level.qsplane_delay))
-        {
-            // Always one decimal, as the clue check countdown
-            d = int(level.qsplane_delay * 10);
-            text_delay = "PLANE DELAY " + int(d / 10) + "." + (d % 10) + " S";
-            if(t < level.qsplane_trigger_at)
-            {
-                tenths = int((level.qsplane_trigger_at - t) / 100);
-                text_count = "TRIGGER IN " + int(tenths / 10) + "." + (tenths % 10);
-                color = (0.45, 0.75, 1);
-            }
-            else
-            {
-                text_count = "TRIGGERED";
-                color = (0.3, 1, 0.35);
-            }
-        }
-        if(text_delay != shown_delay)
-        {
-            shown_delay = text_delay;
-            delay setText(text_delay);
-        }
-        if(text_count != shown_count)
-        {
-            shown_count = text_count;
-            count setTextUnlimited(text_count);
-        }
-        count.color = color;
-        wait 0.05;
-    }
-}
-
-// The plane's end event, for the HUD
-quoteskipplane_down_watch()
-{
-    level endon("end_game");
-    level waittill("biplane_down");
-    level.qsplane_down = true;
 }
 
 /*##############################################################################
@@ -249,7 +172,6 @@ quoteskipplane_down_watch()
 quoteskipplane_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        add_cfg_toggle(settings, "Story VO HUD", "qs_hud");
         add_cfg_toggle(settings, "Infinite Sprint", "qs_sprint");
         self shared_start_time_menu(settings);
         create_option(settings, "Zombies Killed: ^3" + quoteskipplane_kills() + " ^7(of " + practice_round_zombie_count(11) + ")", ::cfg_increment_int, "icecode_kills", array(0, QUOTESKIPPLANE_KILLS_MAX));
@@ -268,7 +190,6 @@ quoteskipplane_build_menu(root)
 quoteskipplane_default_cfg()
 {
     settings_ar = [];
-    settings_ar["qs_hud"] = 1;
     settings_ar["qs_sprint"] = 1;
     settings_ar["icecode_kills"] = 0;
     settings_ar = shared_boomhilda_defaults(settings_ar);

@@ -6,6 +6,7 @@
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\segmentutil;
+#include scripts\zm\origins_menu\storyvo;
 #include scripts\zm\origins_menu\staffutil;
 #include scripts\zm\origins_menu\puzzlerng;
 #inline scripts\zm\origins_menu\oprac;
@@ -20,13 +21,12 @@
 // (get_players_on_tank(1): zombie blood sets ignoreme, so a rider in zombie blood never counts), it sends
 // sam_clue_tank. The clue checks 10 s later for zombie blood, and the last lightning part pickup ends it. Panzer row:
 // native, or spawned at Gen 5 while the setup runs (as Pre-Wind's exit start does on its Panzer round), so it comes to
-// meet you near the tank. The first zombie killed after release drops zombie blood. The HUD adds a tank box above the Story VO panel.
+// meet you near the tank. The first zombie killed after release drops zombie blood. The pinned clue panel shows the tank's trigger state.
 // Post-Fire's own setup is copied, not called (a mode never calls another's setup).
 
 #define QSLIGHTNING_PANZER_NATIVE   0
 #define QSLIGHTNING_PANZER_GEN5     1
 #define QSLIGHTNING_PANZER_SPOT     (-2501, -368, 195) // Panzer start's Gen 5 spot
-#define QSLIGHTNING_TANK_RANGE      500                // tank_drop_powerups: distance2dsquared < 250000
 
 quoteskiplightning_initialize()
 {
@@ -81,11 +81,7 @@ quoteskiplightning_setup()
     shared_fire_sacrifices();
     self shared_portals_wait();
     level.segment.spots = shared_chamber_exit_spots(ICE);
-    if(get_cfg_int("qs_hud"))
-    {
-        self thread shared_story_vo_hud();
-        self thread quoteskiplightning_tank_hud();
-    }
+    shared_story_pin("sam_clue_tank");
 }
 
 /*##############################################################################
@@ -104,77 +100,12 @@ quoteskiplightning_first_kill_blood()
 }
 
 /*##############################################################################
-                              Tank HUD
-##############################################################################*/
-// Above the Story VO panel: what vanilla's tank clue check would see right now. TANK CLUE: TRIGGERING when the tank
-// moves, a node is within range and a rider counts, else the first thing missing (NOT MOVING, OUT OF RANGE, nearest
-// node distance, NOT ON BOARD, IN ZOMBIE BLOOD: NOT COUNTED). Three HUD elements.
-quoteskiplightning_tank_hud()
-{
-    level endon("end_game");
-    while(!isdefined(level.vh_tank)) wait 0.05;
-    nodes = [];
-    for(i = 0; i < 3; i++) nodes[i] = getvehiclenode("tank_powerup_drop_" + (i + 1), "script_noteworthy");
-    bg = newclienthudelem(self);
-    bg.horzalign = "left";
-    bg.vertalign = "middle";
-    bg.alignx = "left";
-    bg.aligny = "middle";
-    bg.x = 34;
-    bg.y = -72;
-    bg.foreground = 1;
-    bg.sort = 90;
-    bg.hidewheninmenu = 0;
-    bg setshader("black", 150, 58);
-    bg.alpha = 0.65;
-    head = self shared_story_vo_text(-86, 1.2);
-    head.color = (0.85, 0.85, 0.85);
-    state = self shared_story_vo_text(-60, 1.2);
-    shown_head = "";
-    shown = "";
-    while(true)
-    {
-        tank = level.vh_tank;
-        nearest = -1;
-        foreach(node in nodes)
-        {
-            if(!isdefined(node)) continue;
-            d = distance2d(node.origin, tank.origin);
-            if(nearest < 0 || d < nearest) nearest = d;
-        }
-        moving = tank ent_flag("tank_moving");
-        aboard = is_true(self.b_already_on_tank) && is_player_valid(self);
-        counted = aboard && !is_true(self.ignoreme);
-        text_head = "TANK NODE " + int(nearest);
-        text = "TRIGGERING";
-        color = (0.3, 1, 0.35);
-        if(!aboard) { text = "NOT ON BOARD"; color = (0.85, 0.85, 0.85); }
-        else if(!counted) { text = "BLOOD: NOT COUNTED"; color = (1, 0.3, 0.3); }
-        else if(!moving) { text = "NOT MOVING"; color = (1, 0.6, 0.12); }
-        else if(nearest < 0 || nearest >= QSLIGHTNING_TANK_RANGE) { text = "OUT OF RANGE"; color = (1, 0.6, 0.12); }
-        if(text_head != shown_head)
-        {
-            shown_head = text_head;
-            head setTextUnlimited(text_head);
-        }
-        if(text != shown)
-        {
-            shown = text;
-            state setText(text);
-        }
-        state.color = color;
-        wait 0.05;
-    }
-}
-
-/*##############################################################################
                               Menu
 ##############################################################################*/
 quoteskiplightning_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
         add_cfg_choice(settings, "Panzer", "qs_panzer", array("native", "spawned at Gen 5"));
-        add_cfg_toggle(settings, "Story VO HUD", "qs_hud");
         add_cfg_toggle(settings, "Infinite Sprint", "qs_sprint");
         self shared_start_time_menu(settings);
 
@@ -191,7 +122,6 @@ quoteskiplightning_default_cfg()
 {
     settings_ar = [];
     settings_ar["qs_panzer"] = QSLIGHTNING_PANZER_GEN5;
-    settings_ar["qs_hud"] = 1;
     settings_ar["qs_sprint"] = 1;
     settings_ar["stg_start"] = STG_NO;
     settings_ar = shared_boomhilda_defaults(settings_ar);

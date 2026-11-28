@@ -7,6 +7,7 @@
 #include scripts\zm\utility_core\rounds;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\segmentutil;
+#include scripts\zm\origins_menu\storyvo;
 #include scripts\zm\origins_menu\puzzlerng;
 #include scripts\zm\origins_menu\staffutil;
 #inline scripts\zm\origins_menu\oprac;
@@ -70,13 +71,12 @@ quoteskipwind_setup()
     if(souls < 1) souls = 1;
     if(souls > 29) souls = 29;
     self thread shared_prefill_soul_box(QUOTESKIPWIND_GEN5_BOX, souls);
-    if(get_cfg_int("qs_hud")) self thread shared_story_vo_hud();
+    shared_story_pin("sam_clue_giant");
 }
 
 quoteskipwind_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        add_cfg_toggle(settings, "Story VO HUD", "qs_hud");
         add_cfg_toggle(settings, "Infinite Sprint", "qs_sprint");
         self shared_start_time_menu(settings);
 

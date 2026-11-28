@@ -7,6 +7,7 @@
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\origins_menu\segmentutil;
+#include scripts\zm\origins_menu\storyvo;
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
@@ -23,6 +24,8 @@ shared_practice_map()
     map.split_names = array("nml", "boxes", "ice", "wind", "fire", "lightning", "freedom");
     map.split_labels = array("NML", "Boxes", "Ice", "Wind", "Fire", "Lightning", "Freedom");
     map.build_hud_top = ::shared_build_hud;
+    map.initialize = ::shared_map_initialize;
+    map.run = ::shared_map_run;
     map.build_cheats = ::shared_build_cheats;
     map.base_cfg_defaults = ::shared_base_cfg_defaults;
     map.character_names = array("Dempsey", "Nikolai", "Richtofen", "Takeo");
@@ -37,6 +40,18 @@ shared_practice_map()
     map.oopa_hud_spot = ::shared_r2l_hud_spot;
     map.oopa_hud_spot_label = "R2L";
     return map;
+}
+
+// At load in every mode: the clue threads run through shared_story_clue (storyvo.gsc).
+shared_map_initialize()
+{
+    shared_story_map_install();
+}
+
+// With the core HUDs, every mode
+shared_map_run()
+{
+    level thread shared_story_hud_monitor();
 }
 
 // As vanilla's assign_lowest_unused_character_index.
@@ -74,6 +89,7 @@ shared_r2l_hud_spot()
 shared_build_hud(hud)
 {
 	if(isdefined(level.segment) && is_true(level.segment.panzer_health_hud)) add_cfg_toggle(hud, "Panzer Health HUD", "hud");
+	add_cfg_choice(hud, "Story VO", "hud_story_vo", array("^3off", "^2on", "^3Quote Skip"));
 	if(mode_has_robot_cycles())
 	{
 		create_option(hud, "Cycle Display: " + cfgint_compare("cycle_tracker"), ::shared_toggle_cycle_display);
@@ -83,6 +99,7 @@ shared_build_hud(hud)
 
 shared_build_cheats(cheats)
 {
+	add_cfg_toggle(cheats, "Samantha Promises", "sam_promises");
 	create_option(cheats, "Give Parts", ::get_all_parts);
 	gems = add_submenu(cheats, "gems", "Give Gems");
 		create_option(gems, "Fire", ::give_gem, FIRE);
@@ -94,6 +111,8 @@ shared_build_cheats(cheats)
 shared_base_cfg_defaults(settings_ar)
 {
     settings_ar["hud_oopa"] = 2; // OOPA Countdown: R2L only by default (user, 2026-10-26).
+    settings_ar["hud_story_vo"] = STORY_HUD_QUOTE_SKIP; // Story VO and clue panels, every mode (user, 2026-11-26)
+    settings_ar["sam_promises"] = 1; // Samantha's 20% promise conversations on zombie blood, as vanilla (user, 2026-11-26)
     return settings_ar;
 }
 

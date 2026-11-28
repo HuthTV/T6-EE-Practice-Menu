@@ -6,6 +6,7 @@
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\segmentutil;
+#include scripts\zm\origins_menu\storyvo;
 #include scripts\zm\origins_menu\staffutil;
 #include scripts\zm\origins_menu\puzzlerng;
 #inline scripts\zm\origins_menu\oprac;
@@ -69,7 +70,7 @@ quoteskipice_setup()
     }
     else
         level.segment.spots = shared_start_spots(QSICE_SPOT_FALLBACK, (0, 99, 0), QSICE_SPOT_FALLBACK, (0, 99, 0));
-    if(get_cfg_int("qs_hud")) self thread shared_story_vo_hud();
+    shared_story_pin("sam_clue_dig");
 }
 
 // At the release: snow (each round, when the Snow row forces it) and every NML and village dig spot out
@@ -119,7 +120,6 @@ quoteskipice_build_menu(root)
     settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
         add_cfg_choice(settings, "Blood Dig", "qs_blood_dig", array("first", "second"));
         add_cfg_toggle(settings, "Snow", "qs_snow", "^2forced", "^3native");
-        add_cfg_toggle(settings, "Story VO HUD", "qs_hud");
         add_cfg_toggle(settings, "Infinite Sprint", "qs_sprint");
         self shared_start_time_menu(settings);
         add_cfg_toggle(settings, "R2L Route", "r2l");
@@ -136,7 +136,6 @@ quoteskipice_default_cfg()
     settings_ar = [];
     settings_ar["qs_blood_dig"] = 0; // 0 first dig, 1 second
     settings_ar["qs_snow"] = 1;
-    settings_ar["qs_hud"] = 1;
     settings_ar["qs_sprint"] = 1;
     settings_ar["dt_start"] = 0;
     settings_ar["trench_path"] = 0;

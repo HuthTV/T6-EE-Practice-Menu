@@ -133,6 +133,39 @@
 #define QUOTE_LOCK_FULL     2   // story_vo_playing, sam_talking and every player's dontspeak stuck (clue ended in her line)
 
 /*##############################################################################
+                              Story VO and clue HUD (storyvo.gsc, "hud_story_vo")
+##############################################################################*/
+#define STORY_HUD_OFF         0
+#define STORY_HUD_ON          1
+#define STORY_HUD_QUOTE_SKIP  2   // only in the Quote Skip modes (they pin their clue)
+#define STORY_HUD_HOLD_MS       6000    // a clue panel stays this long after its clue went quiet
+#define STORY_HUD_LOCK_HOLD_MS  15000   // and this long after a lock
+#define STORY_HUD_X       34
+#define STORY_HUD_WIDTH   170
+#define STORY_HUD_VO_Y    12    // Story VO panel middle (92 high: -34 to 58)
+#define STORY_HUD_CLUE_Y  -83   // clue panel middle (80 high: -123 to -43)
+#define TANK_CLUE_RANGE   500   // tank_drop_powerups: distance2dsquared < 250000
+#define GIANT_CLUE_RANGE  1500  // giant robot rumble_and_shake: distance < 1500
+
+// Clue thread states (shared_story_clue)
+#define CLUE_IDLE           0   // waiting for its trigger
+#define CLUE_CHECK          1   // the 10 s after a trigger
+#define CLUE_SAM_WAIT       2   // waiting while Samantha talks
+#define CLUE_FAIL_PROMISE   3   // the player's promise line was playing
+#define CLUE_FAIL_COOLDOWN  4   // a clue played less than 5 minutes ago (shared by all six)
+#define CLUE_FAIL_BLOOD     5   // nobody it counts was in zombie blood
+#define CLUE_FAIL_INTRO     6   // samantha_intro_done not set yet
+#define CLUE_VO_WAIT        7   // passed, waiting for story_vo_playing to clear
+#define CLUE_QUOTE          8   // holds story_vo_playing, waiting for the player's quote to end
+#define CLUE_LINE           9   // Samantha's line
+#define CLUE_PLAYED         10
+#define CLUE_HEARD          11  // done in the route before this start (shared_story_heard)
+#define CLUE_ENDED          12  // its end event came while it held nothing
+#define CLUE_LOCK_PARTIAL   13  // its end event came in CLUE_QUOTE
+#define CLUE_LOCK_FULL      14  // its end event came in CLUE_LINE
+#define CLUE_STUCK_DOWN     15  // the player went down holding the flag (vanilla never clears it)
+
+/*##############################################################################
                               Boomhilda ammo (held starts, "boomhilda_ammo", "boomhilda_clip")
 ##############################################################################*/
 #define BOOMHILDA_AMMO_STEP    10  // The setting steps the total ammo by this much.

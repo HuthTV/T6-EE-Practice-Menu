@@ -30,6 +30,7 @@
 #include scripts\zm\origins_menu\quoteskipplane;
 #include scripts\zm\origins_menu\quoteskiplightning;
 #include scripts\zm\origins_menu\quoteskipice;
+#include scripts\zm\origins_menu\quoteskipchurch;
 #include scripts\zm\origins_menu\segmentutil;
 #inline scripts\zm\origins_menu\oprac;
 
@@ -57,6 +58,7 @@ register_modes()
 	mode_timer(register_mode("quoteskipplane", "Quote Skip: Plane", ::quoteskipplane_initialize, ::shared_run_segment, ::quoteskipplane_build_menu), true, SPLIT_WIND);
 	mode_timer(register_mode("quoteskiplightning", "Quote Skip: Lightning", ::quoteskiplightning_initialize, ::shared_run_segment, ::quoteskiplightning_build_menu), true, SPLIT_LIGHTNING);
 	mode_timer(register_mode("quoteskipice",   "Quote Skip: Ice", ::quoteskipice_initialize, ::shared_run_segment, ::quoteskipice_build_menu), true, SPLIT_ICE);
+	mode_timer(register_mode("quoteskipchurch", "Quote Skip: Church", ::quoteskipchurch_initialize, ::shared_run_segment, ::quoteskipchurch_build_menu), true, SPLIT_ICE);
 	mode_timer(register_mode("quoteskip",      "Quote Skip: Plane/Panzer", ::quoteskip_initialize, ::shared_run_segment, ::quoteskip_build_menu), true, SPLIT_ICE);
 
 	// Template for new modes (origins_menu\examplemode.gsc); uncomment it and its

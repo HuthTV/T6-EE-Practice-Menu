@@ -913,7 +913,6 @@ shared_story_install()
     replacefunc( maps\mp\zm_tomb_vo::samantha_intro_3, ::shared_story_no_line );
     replacefunc( maps\mp\zm_tomb_vo::wait_and_play_first_magic_box_seen_vo, ::shared_story_no_line_arg );
     replacefunc( maps\mp\zm_tomb_vo::watch_one_shot_samantha_line, ::shared_story_find_line );
-    replacefunc( maps\mp\zm_tomb_vo::watch_one_shot_samantha_clue, ::shared_story_clue );
     replacefunc( maps\mp\zm_tomb_vo::say_puzzle_completion_line, ::shared_story_puzzle_line );
     replacefunc( maps\mp\zm_tomb_vo::run_staff_crafted_vo, ::shared_story_staff_crafted );
     replacefunc( maps\mp\zm_tomb_vo::tomb_drone_built_vo, ::shared_story_drone_built );
@@ -937,6 +936,7 @@ shared_story_release()
     // The lock goes in before samantha_intro_done, so no clue or chamber line can take the flag first
     lock = shared_quote_lock();
     if(lock != QUOTE_LOCK_NONE) flag_set("story_vo_playing");
+    if(lock != QUOTE_LOCK_NONE) level.shared_story_stuck = true; // the Story VO panel shows STUCK
     if(lock == QUOTE_LOCK_FULL)
     {
         level.sam_talking = 1;
@@ -1021,53 +1021,6 @@ shared_story_find_line(str_line, str_notify)
         played = maps\mp\zm_tomb_vo::samanthasay(str_line, e_play_on);
         maps\mp\zm_tomb_vo::set_players_dontspeak(0);
         if(played) return;
-    }
-}
-
-// watch_one_shot_samantha_clue, plus level.shared_story_heard: a clue whose step the route has done stays silent
-shared_story_clue(str_line, str_notify, str_endon)
-{
-    if(isdefined(str_endon)) level endon(str_endon);
-    if(!isdefined(level.next_samantha_clue_time)) level.next_samantha_clue_time = gettime();
-
-    while(true)
-    {
-        level waittill(str_notify, e_player);
-        if(isdefined(level.shared_story_heard[str_notify])) return;
-        wait 10;
-        if(isdefined(e_player) && is_true(e_player.vo_promises_playing)) continue;
-        while(is_true(level.sam_talking)) wait_network_frame();
-        if(level.next_samantha_clue_time > gettime()) continue;
-
-        if(!isplayer(e_player))
-        {
-            foreach(player in getplayers())
-            {
-                if(player.zombie_vars["zombie_powerup_zombie_blood_on"])
-                {
-                    e_player = player;
-                    break;
-                }
-            }
-        }
-
-        if(isdefined(e_player) && isplayer(e_player) && e_player.zombie_vars["zombie_powerup_zombie_blood_on"] && flag("samantha_intro_done"))
-        {
-            flag_waitopen("story_vo_playing");
-            flag_set("story_vo_playing");
-            while(is_true(e_player.isspeaking)) wait_network_frame();
-            if(!is_player_valid(e_player)) continue;
-            maps\mp\zm_tomb_vo::set_players_dontspeak(1);
-            level.sam_talking = 1;
-            e_player playsoundtoplayer(str_line, e_player);
-            n_duration = soundgetplaybacktime(str_line);
-            wait(n_duration / 1000);
-            level.sam_talking = 0;
-            level.next_samantha_clue_time = gettime() + 300000;
-            flag_clear("story_vo_playing");
-            maps\mp\zm_tomb_vo::set_players_dontspeak(0);
-            return;
-        }
     }
 }
 
@@ -1330,7 +1283,6 @@ shared_prefill_soul_box(origin, souls)
 shared_quoteskip_defaults()
 {
     settings_ar = [];
-    settings_ar["qs_hud"] = 1;
     settings_ar["qs_sprint"] = 1;
     settings_ar["stg_start"] = STG_NO;
     settings_ar["headshot_reward"] = 0;
@@ -1343,145 +1295,6 @@ shared_quoteskip_defaults()
     settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
     settings_ar = shared_disc_defaults(settings_ar, 1);
     return settings_ar;
-}
-
-/*##############################################################################
-                              Story VO HUD (Maxis Quote Skip)
-##############################################################################*/
-// Big STORY VO state on the left: FREE (green) while story_vo_playing is clear, IN USE (orange) while a line holds it,
-// STUCK (red) once a Samantha zombie blood clue's end event came while the flag was held, 10 to 40 s after that
-// clue's trigger (the clue thread dies before its flag_clear, vanilla zm_tomb_vo watch_one_shot_samantha_clue).
-// Three HUD elements.
-shared_story_vo_hud()
-{
-    level.shared_vo_stuck = false;
-    level.shared_vo_trigger = [];
-    level.shared_vo_check_blood = false;
-    pairs = array("sam_clue_dig", "elemental_staff_water_all_pieces_found", "sam_clue_mechz", "mechz_killed",
-        "sam_clue_biplane", "biplane_down", "sam_clue_zonecap", "staff_piece_capture_complete",
-        "sam_clue_tank", "elemental_staff_lightning_all_pieces_found", "sam_clue_giant", "elemental_staff_air_all_pieces_found");
-    for(i = 0; i < pairs.size; i += 2) level thread shared_story_vo_watch(pairs[i], pairs[i + 1]);
-
-    bg = newclienthudelem(self);
-    bg.horzalign = "left";
-    bg.vertalign = "middle";
-    bg.alignx = "left";
-    bg.aligny = "middle";
-    bg.x = 34; // clear of the split timer rows on the left (LIGHTNING plus a time is the widest, user 2026-11-26)
-    bg.foreground = 1;
-    bg.sort = 90;
-    bg.hidewheninmenu = 0;
-    bg setshader("black", 150, 92);
-    bg.alpha = 0.65;
-    bg.y = 12;
-    head = self shared_story_vo_text(-16, 1.4);
-    head setText("STORY VO");
-    head.color = (0.85, 0.85, 0.85);
-    state = self shared_story_vo_text(10, 2.6);
-    // The clue check: a countdown from the trigger to its check 10 s later, then whether you were in zombie blood
-    check = self shared_story_vo_text(38, 1.2);
-    check.alpha = 0;
-    result = self shared_story_vo_text(38, 1.2);
-    result.alpha = 0;
-    last = "";
-    shown = "";
-    while(true)
-    {
-        t = gettime();
-        if(isdefined(level.shared_vo_check_at) && t < level.shared_vo_check_at)
-        {
-            // Always one decimal ("9.0", not "9"): setValue drops a zero tenth (user, 2026-11-22)
-            tenths = int((level.shared_vo_check_at - t) / 100);
-            check setTextUnlimited("CHECK IN " + int(tenths / 10) + "." + (tenths % 10));
-            check.alpha = 1;
-            result.alpha = 0;
-        }
-        else
-        {
-            check.alpha = 0;
-            text = "";
-            if(isdefined(level.shared_vo_check_done) && t - level.shared_vo_check_done < 4000)
-            {
-                text = "CHECK: NO BLOOD";
-                if(level.shared_vo_check_blood) text = "CHECK: IN BLOOD";
-            }
-            if(text != shown)
-            {
-                shown = text;
-                result setText(text);
-                result.color = (1, 0.3, 0.3);
-                if(level.shared_vo_check_blood) result.color = (0.3, 1, 0.35);
-            }
-            result.alpha = 1;
-        }
-        if(!flag("story_vo_playing")) level.shared_vo_stuck = false;
-        now = "FREE";
-        if(level.shared_vo_stuck) now = "STUCK";
-        else if(flag("story_vo_playing")) now = "IN USE";
-        if(now != last)
-        {
-            last = now;
-            state setText(now);
-            if(now == "FREE") state.color = (0.3, 1, 0.35);
-            else if(now == "IN USE") state.color = (1, 0.6, 0.12);
-            else state.color = (1, 0.22, 0.22);
-        }
-        wait 0.05;
-    }
-}
-
-shared_story_vo_watch(trigger, end_event)
-{
-    level endon("end_game");
-    level thread shared_story_vo_trigger_watch(trigger);
-    level waittill(end_event);
-    waittillframeend;
-    t = level.shared_vo_trigger[trigger];
-    if(flag("story_vo_playing") && isdefined(t) && gettime() - t >= 10000 && gettime() - t <= 40000) level.shared_vo_stuck = true;
-}
-
-// The clue waits 10 s after the first trigger and misses the ones in between
-shared_story_vo_trigger_watch(trigger)
-{
-    level endon("end_game");
-    while(true)
-    {
-        level waittill(trigger);
-        t = level.shared_vo_trigger[trigger];
-        if(!isdefined(t) || gettime() - t > 40000)
-        {
-            level.shared_vo_trigger[trigger] = gettime();
-            level.shared_vo_check_at = gettime() + 10000;
-            level thread shared_story_vo_check(level.shared_vo_check_at);
-        }
-    }
-}
-
-// At the check: in zombie blood or not (the clue's own test is the player's zombie_powerup_zombie_blood_on)
-shared_story_vo_check(at)
-{
-    level endon("end_game");
-    wait (at - gettime()) / 1000;
-    p = level.segment_player;
-    level.shared_vo_check_blood = isdefined(p) && is_true(p.zombie_vars["zombie_powerup_zombie_blood_on"]);
-    level.shared_vo_check_done = gettime();
-}
-
-shared_story_vo_text(y, scale)
-{
-    hud = newclienthudelem(self);
-    hud.horzalign = "left";
-    hud.vertalign = "middle";
-    hud.alignx = "left";
-    hud.aligny = "middle";
-    hud.x = 42;
-    hud.y = y;
-    hud.font = "objective";
-    hud.fontscale = scale;
-    hud.foreground = 1;
-    hud.sort = 100;
-    hud.hidewheninmenu = 0;
-    return hud;
 }
 
 // A spot 90 units from the generator toward its craft table, facing the generator (the B2EE lock rig's placement)
