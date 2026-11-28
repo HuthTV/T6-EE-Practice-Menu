@@ -8,6 +8,10 @@ armed_time
 base_cfg
 base_cfg_defaults
 base_cfg_str
+basegame_shield_damage
+basegame_shield_deployed_damage
+basegame_shield_installed
+basegame_shield_owner_damage
 beacon_cord
 box_rewards
 build_cheats

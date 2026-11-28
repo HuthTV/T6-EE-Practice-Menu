@@ -207,6 +207,94 @@ basegame_follow_throw_land()
     self.follow_landed = true;
 }
 
+/*##############################################################################
+                              Infinite Ammo (Cheats, every map and mode)
+##############################################################################*/
+// Infinite Ammo (user, 2026-11-23, infinite_ammo in basegame.cfg, every player, applies at once): every 0.1 s each
+// player gets what a Max Ammo drop gives (vanilla full_ammo_powerup: givemaxammo on every weapon, which fills the
+// reserve and the offhand counts but never a magazine), so lethals, tacticals, claymores and the staffs' stock and
+// revive shots never run out while reloads stay. The tomahawk is skipped as Max Ammo skips it (it comes back). The
+// shield is repaired and takes no damage while it is on, held or planted.
+basegame_infinite_ammo_monitor()
+{
+    level endon("end_game");
+
+    while(true)
+    {
+        wait 0.1;
+        if(!get_cfg_int("infinite_ammo")) continue;
+        basegame_shield_install();
+        foreach(player in level.players)
+            player basegame_infinite_ammo_fill();
+    }
+}
+
+basegame_infinite_ammo_fill()
+{
+    if(self.sessionstate != "playing") return;
+
+    foreach(weapon in self getweaponslist(1))
+    {
+        if(weapon == "none" || is_equipment(weapon)) continue;
+        if(isdefined(level.zombie_weapons_no_max_ammo) && isdefined(level.zombie_weapons_no_max_ammo[weapon])) continue;
+        if(self getweaponammostock(weapon) < weaponmaxammo(weapon) || self getweaponammoclip(weapon) < weaponclipsize(weapon) && basegame_is_offhand(weapon))
+            self givemaxammo(weapon);
+    }
+
+    if(!isdefined(self.basegame_shield_damage) && isdefined(self.player_shield_apply_damage))
+    {
+        self.basegame_shield_damage = self.player_shield_apply_damage;
+        self.player_shield_apply_damage = ::basegame_shield_player_damage;
+    }
+    if(isdefined(self.shielddamagetaken) && self.shielddamagetaken > 0 && isdefined(self.player_shield_reset_health))
+        self [[ self.player_shield_reset_health ]]();
+}
+
+basegame_is_offhand(weapon)
+{
+    return is_lethal_grenade(weapon) || is_tactical_grenade(weapon) || is_placeable_mine(weapon);
+}
+
+// The shield maps (TranZit, Mob, Origins) apply a held hit through the player's player_shield_apply_damage and a
+// planted one through these two level callbacks. Each is wrapped once and goes to the map's own while the cheat is off.
+basegame_shield_install()
+{
+    if(is_true(level.basegame_shield_installed)) return;
+    level.basegame_shield_installed = true;
+    if(isdefined(level.riotshield_damage_callback))
+    {
+        level.basegame_shield_owner_damage = level.riotshield_damage_callback;
+        level.riotshield_damage_callback = ::basegame_shield_owner_damage;
+    }
+    if(isdefined(level.deployed_riotshield_damage_callback))
+    {
+        level.basegame_shield_deployed_damage = level.deployed_riotshield_damage_callback;
+        level.deployed_riotshield_damage_callback = ::basegame_shield_deployed_damage;
+    }
+}
+
+basegame_shield_player_damage(idamage, bheld)
+{
+    if(get_cfg_int("infinite_ammo")) return;
+    self [[ self.basegame_shield_damage ]](idamage, bheld);
+}
+
+basegame_shield_owner_damage(idamage, bheld)
+{
+    if(get_cfg_int("infinite_ammo")) return;
+    self [[ level.basegame_shield_owner_damage ]](idamage, bheld);
+}
+
+basegame_shield_deployed_damage(idamage)
+{
+    if(get_cfg_int("infinite_ammo"))
+    {
+        self.shielddamagetaken = 0;
+        return;
+    }
+    self [[ level.basegame_shield_deployed_damage ]](idamage);
+}
+
 basegame_initialize()
 {
     basegame_cfg_init();
@@ -231,6 +319,7 @@ basegame_run()
     if(isDefined(level.practice_map.run)) level thread [[ level.practice_map.run ]]();
     level thread basegame_points_hud_monitor();
     level thread basegame_active_zones_hud_monitor();
+    level thread basegame_infinite_ammo_monitor();
 }
 
 basegame_cfg_init()
@@ -255,6 +344,7 @@ basegame_default_cfg()
     settings_ar["hud_oopa"] = 1; // OOPA Countdown: 0 off, 1 on, 2 the map's spot only (Origins: R2L)
     settings_ar["show_identifier"] = 1; // Plutonium's session identifier and script hashes (user, 2026-11-02).
     settings_ar["menu_key"] = 0; // The key that opens the menu with melee: 0 special grenade (user, 2026-11-02), 1 dpad slot 1 (the shield).
+    settings_ar["infinite_ammo"] = 0; // Cheats: reserve ammo, grenades, claymores and the shield never run out (user, 2026-11-23).
     settings_ar["follow_throws"] = 0; // Cheats: ride every thrown grenade, then back to the throw spot (user, 2026-11-23).
     settings_ar["player_character"] = 0; // 0 as vanilla picks, else 1 + the characterindex (user, 2026-11-06).
     for(i = 2; i <= 4; i++)
