@@ -37,6 +37,8 @@
 #define ENDING_SPAWN_EXIT  2
 #define ENDING_SPAWN_STAFF_KILLS  3
 #define ENDING_SPAWN_LEAVE        4
+// Staff kills start spot (user, 2026-11-28, from the position HUD), facing the exit portal.
+#define ENDING_STAFF_KILLS_ORIGIN (9705, -8654, -420)
 #define ENDING_SCORE       100000
 // Zombie blood drops until the drone is retrieved: the plane step needs it.
 #define ENDING_DROP_INCREMENT  7414.44
@@ -58,6 +60,9 @@ endingprac_initialize()
     level.start_time_forced = ::endingprac_forced_start_time;
     level.start_time_choices = ::endingprac_start_time_choices;
     mode_cfg_load("endingprac", endingprac_default_cfg());
+    // Exit was folded into Crazy Place leave (user, 2026-11-28: the same start): a saved Exit reads as it.
+    if(get_cfg_int("ending_spawn") == ENDING_SPAWN_EXIT) level.mode_cfg["ending_spawn"] = ENDING_SPAWN_LEAVE;
+    shared_quote_lock_no_full();
     // No Trio skip setting (user, 2026-11-04): an old cfg's value is ignored.
     level.mode_cfg["trioskip"] = 0;
     shared_segment_install(endingprac_segment());
@@ -133,65 +138,24 @@ endingprac_setup()
     self shared_portals_wait();
     self maps\mp\zombies\_zm_weap_beacon::player_give_beacon();
     if(spawn == ENDING_SPAWN_STAFF_KILLS)
-        level.segment.spots = shared_chamber_center_spots(endingprac_exit_element());
+    {
+        origin = groundpos(ENDING_STAFF_KILLS_ORIGIN + (0, 0, 30));
+        portal = level.a_teleport_exits[endingprac_exit_element()].origin;
+        angles = (0, vectortoangles(portal - origin)[1], 0);
+        level.segment.spots = shared_start_spots(origin, angles, origin, angles);
+    }
     else
-        self endingprac_take_fire_staff();
+        self shared_take_upgraded_staff(FIRE);
     if(spawn == ENDING_SPAWN_LEAVE)
         level.segment.spots = shared_chamber_exit_spots(endingprac_exit_element());
 
-    // The staffs stay on their Crazy Place plinths; the robot heads count as done.
-    // Staff kills: once the player has charged them all.
-    if(spawn == ENDING_SPAWN_STAFF_KILLS)
-        level thread endingprac_staffs_placed_when_upgraded();
-    else
-        flag_set("ee_all_staffs_placed");
+    // Gen 5 and robot head: the staffs are in the robot heads (Ascend from Darkness, EE step 2, done). The Crazy
+    // Place starts are before it (user, 2026-11-28): vanilla's step 2 puts the head pedestals up once every staff is
+    // upgraded, and the player places the staffs.
+    if(!endingprac_in_chamber()) flag_set("ee_all_staffs_placed");
     if(spawn == ENDING_SPAWN_HEAD) shared_open_ee_hole();
 }
 
-endingprac_staffs_placed_when_upgraded()
-{
-    flag_wait("ee_all_staffs_upgraded");
-    flag_set("ee_all_staffs_placed");
-}
-
-// Picks up the upgraded Fire staff through its native pickup trigger. The trigger
-// exists once the staff is charged, but it only listens after the staff has moved
-// into place, so the notify is repeated until the player has the staff.
-endingprac_take_fire_staff()
-{
-    flag_wait("ee_all_staffs_upgraded");
-    wait 1;
-    staff = maps\mp\zm_tomb_craftables::get_staff_info_from_element_index(FIRE);
-    while(!isDefined(staff.upgrade.trigger)) wait 0.05;
-    upgraded = staff.upgrade;
-    // The native pickup refuses a player who carries another staff.
-    foreach(weapon in self getWeaponsListPrimaries())
-    {
-        shared_setup_trace("carrying " + weapon);
-        if(issubstr(weapon, "staff") && weapon != upgraded.weapname) self takeWeapon(weapon);
-    }
-    for(attempt = 0; attempt < 40 && !self hasWeapon(upgraded.weapname); attempt++)
-    {
-        upgraded.trigger notify("trigger", self);
-        wait 0.25;
-    }
-    // The trigger did not answer: give the staff as the native pickup does.
-    if(!self hasWeapon(upgraded.weapname))
-    {
-        shared_setup_trace("fire staff pickup trigger silent, giving it directly");
-        upgraded ghost();
-        self giveWeapon(upgraded.weapname);
-        self switchToWeapon(upgraded.weapname);
-        self setWeaponAmmoClip(upgraded.weapname, weaponClipSize(upgraded.weapname));
-        upgraded.owner = self;
-        upgraded notify("staff_equip");
-        upgraded.charger.is_inserted = 0;
-        upgraded setClientField("staff_charger", 0);
-        upgraded.charger.full = 1;
-        maps\mp\zm_tomb_craftables::set_player_staff(upgraded.weapname, self);
-    }
-    shared_setup_trace("fire staff in hand: " + self hasWeapon(upgraded.weapname));
-}
 
 // Called by the held start when the setup is done, before the player is released.
 endingprac_place_player()
@@ -208,7 +172,7 @@ endingprac_place_player()
             self setplayerangles(ENDING_GEN5_ANGLES);
             break;
         case ENDING_SPAWN_HEAD:
-            self endingprac_enter_head();
+            self endingprac_eject_from_head();
             break;
         default: // Exit: outside the Crazy Place exit. Staff kills, Crazy Place leave: the spots the setup found.
             self shared_teleport_to_start(level.segment.spots, true);
@@ -216,8 +180,28 @@ endingprac_place_player()
     }
 }
 
-// Takes the player into Odin's head, as walking into it would: the rest of the
-// native head logic (eject, fall to the foot) carries on from here.
+// Robot head (user, 2026-11-28, as Panzer Start's F4B): vanilla's eject from one of Odin's head tubes at release,
+// landing on the Foot row's hatch foot (fast right, slow left).
+endingprac_eject_from_head()
+{
+    foot = ENDING_FOOT_RIGHT_ORIGIN;
+    if(get_cfg_int("ending_head_foot")) foot = ENDING_FOOT_LEFT_ORIGIN;
+    tube = undefined;
+    foreach(s in getstructarray("giant_robot_head_exit_trigger", "script_noteworthy"))
+        if(!isdefined(tube) && isdefined(s.script_int) && s.script_int == ROBOT_ODIN && isdefined(s.unitrigger_stub)) tube = s;
+    if(!isdefined(tube))
+    {
+        shared_setup_trace("robot head: no exit tube for Odin");
+        return;
+    }
+    self.teleport_initial_origin = foot;
+    self.in_giant_robot_head = ROBOT_ODIN;
+    tube.unitrigger_stub.is_available = 0;
+    level thread maps\mp\zm_tomb_giant_robot::init_player_eject_logic(tube.unitrigger_stub, self);
+    shared_setup_trace("robot head: ejected, landing at " + foot);
+}
+
+// Takes the player into Odin's head, as walking into it would (the old robot head start, unused).
 endingprac_enter_head()
 {
     foot = ENDING_FOOT_LEFT_ORIGIN;
@@ -310,9 +294,9 @@ endingprac_get_next_powerup() // OVERRIDE: maps\mp\zombies\_zm_powerups::get_nex
 endingprac_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        locations = array("Gen 5", "robot head", "exit", "staff kills", "Crazy Place leave");
-        add_cfg_choice(settings, "Start Location", "ending_spawn", locations);
-        set_menu_tag(settings, locations[get_cfg_int("ending_spawn")]);
+        // Exit is folded into Crazy Place leave (user, 2026-11-28).
+        shared_add_location_choice(settings, "ending_spawn", array(ENDING_SPAWN_GEN5, ENDING_SPAWN_HEAD, ENDING_SPAWN_STAFF_KILLS, ENDING_SPAWN_LEAVE), array("Gen 5", "robot head", "staff kills", "Crazy Place leave"));
+        if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) add_cfg_toggle(settings, "Foot", "ending_head_foot", "^3slow (left)", "^3fast (right)");
         self shared_start_time_menu(settings);
         spawn = get_cfg_int("ending_spawn");
         if(spawn == ENDING_SPAWN_EXIT || spawn == ENDING_SPAWN_LEAVE || spawn == ENDING_SPAWN_STAFF_KILLS) add_cfg_choice(settings, "Exit Portal", "ending_exit", array("lightning", "wind"));
@@ -325,7 +309,7 @@ endingprac_build_menu(root)
     shared_add_stg_choice("loadout");
     self shared_boomhilda_menu("loadout");
     add_cfg_toggle("loadout", "Maxis Drone", "maxis_drone_crafted", "^2crafted", "^3not crafted");
-    shared_add_quote_lock_row("puzzles");
+    shared_add_quote_lock_row("puzzles", true);
     self shared_build_ai_menus(false);
 }
 
@@ -338,6 +322,7 @@ endingprac_default_cfg()
     settings_ar["ending_round"] = 16;
     settings_ar["ending_zombies"] = 30; // Zombies left in the round (1 to the round's maximum).
     settings_ar["ending_gram"] = 1;     // 0 in hand, 1 placed at the Wind portal.
+    settings_ar["ending_head_foot"] = 0; // Robot head: 0 fast (right) hatch foot, 1 slow (left)
     settings_ar["stg_start"] = STG_PAPPED; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar = shared_start_time_defaults(settings_ar);

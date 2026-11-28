@@ -53,6 +53,7 @@ hundredkills_initialize()
     if(get_cfg_int("stg_start") == STG_NO) level.mode_cfg["stg_start"] = STG_YES;
     // No Trio skip setting (user, 2026-11-04): an old cfg's value is ignored.
     level.mode_cfg["trioskip"] = 0;
+    shared_quote_lock_no_full();
     // Visits 1 to 9 are behind, the player starts outside the Crazy Place.
     puzzle_rng_set_first_visit(KILLS_WALLS_VISIT, false);
     shared_segment_install(hundredkills_segment());
@@ -207,7 +208,7 @@ hundredkills_build_menu(root)
 
     // No Panzer or robot menus (user, 2026-11-04): the segment needs neither.
     add_cfg_choice(settings, "Templars", "kills_templar", array("none", "round 16", "round 17", "random"));
-    shared_add_quote_lock_row(settings);
+    shared_add_quote_lock_row(settings, true);
 }
 
 hundredkills_default_cfg()

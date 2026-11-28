@@ -976,9 +976,18 @@ shared_quote_lock()
     return level.shared_quote_lock;
 }
 
-shared_add_quote_lock_row(menu)
+// no_full: from Ending on only none or partial (user, 2026-11-28), the mode clamps a saved full (shared_quote_lock_no_full).
+shared_add_quote_lock_row(menu, no_full)
 {
-    if(shared_quote_lock_option()) add_cfg_choice(menu, "Quote Skip Lock", "quote_lock", array("none", "partial", "full"));
+    if(!shared_quote_lock_option()) return;
+    if(is_true(no_full)) add_cfg_choice(menu, "Quote Skip Lock", "quote_lock", array("none", "partial"));
+    else add_cfg_choice(menu, "Quote Skip Lock", "quote_lock", array("none", "partial", "full"));
+}
+
+// A saved full lock reads as partial (call after mode_cfg_load).
+shared_quote_lock_no_full()
+{
+    if(get_cfg_int("quote_lock") == QUOTE_LOCK_FULL) level.mode_cfg["quote_lock"] = QUOTE_LOCK_PARTIAL;
 }
 
 shared_story_puzzle_counts()
@@ -3421,6 +3430,71 @@ shared_chamber_center_spots(element)
 /*##############################################################################
                               Mode pieces shared by segment starts
 ##############################################################################*/
+// Picks up an upgraded staff (element) through its native pickup trigger (Ending, Iron Fist: the Fire staff). The trigger
+// exists once the staff is charged, but it only listens after the staff has moved
+// into place, so the notify is repeated until the player has the staff.
+shared_take_upgraded_staff(element)
+{
+    flag_wait("ee_all_staffs_upgraded");
+    wait 1;
+    staff = maps\mp\zm_tomb_craftables::get_staff_info_from_element_index(element);
+    while(!isDefined(staff.upgrade.trigger)) wait 0.05;
+    upgraded = staff.upgrade;
+    // The native pickup refuses a player who carries another staff.
+    foreach(weapon in self getWeaponsListPrimaries())
+    {
+        shared_setup_trace("carrying " + weapon);
+        if(issubstr(weapon, "staff") && weapon != upgraded.weapname) self takeWeapon(weapon);
+    }
+    for(attempt = 0; attempt < 40 && !self hasWeapon(upgraded.weapname); attempt++)
+    {
+        upgraded.trigger notify("trigger", self);
+        wait 0.25;
+    }
+    // The trigger did not answer: give the staff as the native pickup does.
+    if(!self hasWeapon(upgraded.weapname))
+    {
+        shared_setup_trace("staff " + element + " pickup trigger silent, giving it directly");
+        upgraded ghost();
+        self giveWeapon(upgraded.weapname);
+        self switchToWeapon(upgraded.weapname);
+        self setWeaponAmmoClip(upgraded.weapname, weaponClipSize(upgraded.weapname));
+        upgraded.owner = self;
+        upgraded notify("staff_equip");
+        upgraded.charger.is_inserted = 0;
+        upgraded setClientField("staff_charger", 0);
+        upgraded.charger.full = 1;
+        maps\mp\zm_tomb_craftables::set_player_staff(upgraded.weapname, self);
+        // Vanilla's pickup thread still waits for its press, so the pedestal would hand the staff back on the
+        // player's first press (user, 2026-11-28: two presses to place it): press it once after release.
+        self thread shared_sync_upgraded_staff(upgraded);
+    }
+    shared_setup_trace("staff " + element + " in hand: " + self hasWeapon(upgraded.weapname));
+}
+
+// After release vanilla listens (live 2026-11-28): one press with the staff in hand runs its pickup (the held staff
+// swapped for itself), and vanilla moves on to the charger's place trigger.
+shared_sync_upgraded_staff(upgraded)
+{
+    self endon("disconnect");
+    flag_wait("segment_ready");
+    for(attempt = 0; attempt < 80; attempt++)
+    {
+        if(self getcurrentweapon() != upgraded.weapname)
+        {
+            wait 0.25;
+            continue;
+        }
+        upgraded.trigger notify("trigger", self);
+        if(upgraded waittill_any_timeout(0.25, "staff_equip") == "staff_equip")
+        {
+            shared_setup_trace("upgraded staff synced with vanilla after release");
+            return;
+        }
+    }
+    shared_setup_trace("upgraded staff sync: vanilla never answered");
+}
+
 // Robot cycles and feet random, the Rain fire hatch on Odin, cycle tracker on.
 shared_robot_defaults(settings_ar, rain_foot)
 {
