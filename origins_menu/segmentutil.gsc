@@ -2861,6 +2861,7 @@ shared_segment_all_random_cycles()
 //     "portal"   the player is in any portal's teleport animation
 //     "button"   a robot head's fire link button is pressed (fire_link_enabled)
 //     "foot"     the player enters Odin's hatch foot
+//     "round_end" the start round ends (its last zombie dies)
 //
 // With two or more entries the menu has "Clock starts" (cfg start_condition) to
 // pick one, and each entry keeps its own time. level.start_time_forced, a mode
@@ -2897,6 +2898,21 @@ shared_start_time_add(key, condition, label, first_time, last_time, step_seconds
     entry.default_seconds = shared_time_text_to_seconds(default_time);
     entry.custom_last_seconds = first_seconds + START_TIME_CUSTOM_SPAN;
     level.start_times[level.start_times.size] = entry;
+}
+
+// Start Time back to the entry's default preset, custom off (a row's hold action).
+shared_start_time_reset()
+{
+    entry = shared_start_time();
+    self cfg_set_int(entry.cfg + "_time", int((entry.default_seconds - entry.first_seconds) / entry.step_seconds));
+    self cfg_set_int("custom_" + entry.cfg, 0);
+}
+
+// The custom start time of entry key ends at last_time instead of START_TIME_CUSTOM_SPAN after its first preset.
+shared_start_time_custom_end(key, last_time)
+{
+    foreach(entry in level.start_times)
+        if(entry.key == key) entry.custom_last_seconds = shared_time_text_to_seconds(last_time);
 }
 
 // The forced entry key, or undefined when the player's choice applies.
@@ -2988,12 +3004,16 @@ shared_start_time_seconds()
 // "Clock starts" (two or more entries, none forced), to a mode's settings menu.
 // Every mode calls it first, after its Start Location: Start Time and Custom
 // start time are right under it (user, 2026-11-02).
-shared_start_time_menu(menu)
+shared_start_time_menu(menu, hold_default)
 {
     entry = shared_start_time();
     time_text = shared_seconds_to_time_text(shared_start_time_seconds());
     if(get_cfg_int("custom_" + entry.cfg)) time_text += " ^7(custom)";
-    create_option(menu, "Start Time (" + entry.label + "): ^3" + time_text, ::shared_start_time_next_preset);
+    label = "Start Time";
+    if(entry.label != "") label = label + " (" + entry.label + ")";
+    create_option(menu, label + ": ^3" + time_text, ::shared_start_time_next_preset);
+    // hold_default: holding frag on the row puts the start time back to its default preset, custom off
+    if(is_true(hold_default)) self set_option_hold(menu, ::shared_start_time_reset, "DEFAULT");
 
     custom = add_submenu(menu, "custom_start", "Custom Start Time", "Custom Start Time");
         add_cfg_toggle(custom, "Enabled", "custom_" + entry.cfg);
@@ -3102,6 +3122,10 @@ shared_start_condition_wait(condition)
             // The foot stomp sets it to the robot id (Odin is 0) as it takes them up.
             while(!(isdefined(self.in_giant_robot_head) && self.in_giant_robot_head == ROBOT_ODIN)) wait 0.05;
             break;
+        case "round_end":
+            // The start round's last zombie dies: vanilla round_think notifies it before the round number moves on.
+            level waittill("end_of_round");
+            break;
     }
     shared_setup_trace("start condition " + condition + " met");
     shared_segment_clock_go();
@@ -3117,6 +3141,8 @@ shared_start_clock()
 {
     // Read the settings once, so every timing thread uses the same values.
     start_seconds = shared_start_time_seconds();
+    // segment.start_seconds_func: the mode computes the clock instead (Panzer Start F4B: from Odin's walk)
+    if(isdefined(level.segment.start_seconds_func)) start_seconds = [[ level.segment.start_seconds_func ]]();
     level.segment_start_seconds = start_seconds;
     robots_waiting = !flag("start_robots");
     if(robots_waiting) shared_robot_schedule(start_seconds, !get_cfg_int("trioskip"));
@@ -3154,6 +3180,8 @@ shared_robot_cycle_start_ms(cycle, round12_trio)
 {
     start_ms = 37000 + (cycle - 1) * 121850;
     if(round12_trio && cycle > ROUND12_TRIO_CYCLE) start_ms += 9900;
+    // segment.robot_trio_cycle: an earlier trio (Panzer Start F4B: round 8's, cycle 5) delays the cycles after it too
+    if(isdefined(level.segment) && isdefined(level.segment.robot_trio_cycle) && cycle > level.segment.robot_trio_cycle) start_ms += 9900;
     return start_ms;
 }
 
@@ -3167,10 +3195,14 @@ shared_robot_first_cycle(craft_seconds, round12_trio)
 }
 
 // The first cycle any craft time setting can reach. The round 12 trio only
-// delays later cycles, so the standard schedule gives the earliest.
+// delays later cycles, so the standard schedule gives the earliest. segment.robot_menu_first_cycle overrides it,
+// segment.robot_snap_ms reaches a cycle that started that much before the earliest time.
 shared_robot_earliest_cycle()
 {
-    return shared_robot_first_cycle(shared_start_time_earliest_seconds(), true);
+    if(isdefined(level.segment) && isdefined(level.segment.robot_menu_first_cycle)) return level.segment.robot_menu_first_cycle;
+    earliest = shared_start_time_earliest_seconds();
+    if(isdefined(level.segment) && isdefined(level.segment.robot_snap_ms)) earliest -= level.segment.robot_snap_ms / 1000.0;
+    return shared_robot_first_cycle(earliest, true);
 }
 
 // Holds the robots until the first cycle that starts at or after the craft.
@@ -3180,11 +3212,25 @@ shared_robot_schedule(craft_seconds, round12_trio)
     cycle = shared_robot_first_cycle(craft_seconds, round12_trio);
     level.segment_next_robot_cycle = cycle;
     level.segment_robot_wait = (shared_robot_cycle_start_ms(cycle, round12_trio) - craft_ms) / 1000.0;
+    // segment.robot_snap_ms: a cycle that starts within that much of the clock start, before or after, walks from it
+    // (Panzer Start: 8:45 is cycle 5, really 8:44.40, 10:45 cycle 6, really 10:46.25)
+    if(isdefined(level.segment.robot_snap_ms))
+    {
+        if(cycle > 1 && craft_ms - shared_robot_cycle_start_ms(cycle - 1, round12_trio) <= level.segment.robot_snap_ms)
+            cycle--;
+        if(abs(shared_robot_cycle_start_ms(cycle, round12_trio) - craft_ms) <= level.segment.robot_snap_ms)
+        {
+            level.segment_next_robot_cycle = cycle;
+            level.segment_robot_wait = 0;
+        }
+    }
 
     // A trio that started before the craft used up round 12's three robot cycle.
     level.segment_three_robot_round = 0;
     if(round12_trio && shared_robot_cycle_start_ms(ROUND12_TRIO_CYCLE, round12_trio) < craft_ms)
         level.segment_three_robot_round = 12;
+    // segment.no_trio_round: a round whose three robot cycle never comes (Panzer Start's round 8)
+    if(isdefined(level.segment.no_trio_round)) level.segment_three_robot_round = level.segment.no_trio_round;
 
     if(cycle > 1) level thread shared_robot_projected_cycle(cycle - 1, round12_trio, craft_ms);
 }
@@ -3238,6 +3284,8 @@ shared_starting_weapons()
         case STG_PAPPED: weapon = "mp44_upgraded_zm"; break;
         default:         weapon = "mp40_zm"; break;
     }
+    // segment.primary_weapon: the mode's choice instead (Panzer Start F4B: MP40, SCAR or Mk II)
+    if(isdefined(level.segment.primary_weapon)) weapon = level.segment.primary_weapon;
     if(weapon == "mp44_upgraded_zm")
         self giveWeapon(weapon, 0, self maps\mp\zombies\_zm_weapons::get_pack_a_punch_weapon_options(weapon));
     else
@@ -3404,6 +3452,21 @@ shared_disc_defaults(settings_ar, first_scramble)
 shared_ice_route(segment)
 {
     segment.ice_route = true;
+    shared_ice_route_doors(segment);
+    segment.tank_trips = 2 - get_cfg_int("r2l");
+
+    segment.points_spent_claimed = false;
+    segment.perks = array("specialty_longersprint");
+    if(get_cfg_int("dt_start")) segment.perks[segment.perks.size] = "specialty_rof";
+    segment.perks[segment.perks.size] = "specialty_armorvest";
+    segment.kill_plane = get_cfg_int("kill_plane");
+    segment.tablet = ::shared_tablet_carried;
+    segment.disc_shortcut_gem = "crypt_gem_ice";
+}
+
+// The Ice route's doors, by the R2L Route (r2l) and Cycle 1 Foot (trench_path) settings. Panzer Start uses them too.
+shared_ice_route_doors(segment)
+{
     if(get_cfg_int("r2l"))
     {
         trench_path = get_cfg_int("trench_path");
@@ -3415,15 +3478,6 @@ shared_ice_route(segment)
     else
         segment.excluded_doors = array(GEN3, SPAWN_GEN3);
     segment.wallbuy_ak = get_cfg_int("r2l");
-    segment.tank_trips = 2 - get_cfg_int("r2l");
-
-    segment.points_spent_claimed = false;
-    segment.perks = array("specialty_longersprint");
-    if(get_cfg_int("dt_start")) segment.perks[segment.perks.size] = "specialty_rof";
-    segment.perks[segment.perks.size] = "specialty_armorvest";
-    segment.kill_plane = get_cfg_int("kill_plane");
-    segment.tablet = ::shared_tablet_carried;
-    segment.disc_shortcut_gem = "crypt_gem_ice";
 }
 
 // tablet: picked up at the bunker and carried, still dirty (the Ice route).
@@ -3619,6 +3673,12 @@ shared_segment()
     segment.discs_untouched = false;        // true: the dials keep their scrambles, no shortcut, no Skip First Disc (shared_segment_stg)
     segment.drone_option = false;           // the mode has a Maxis Drone setting (shared_drone_option)
     segment.robot_last = undefined;         // ROBOT_*: robot of the last cycle walked before the start (shared_robot_cycling)
+    segment.robot_snap_ms = undefined;      // set: a cycle starting within this of the clock start walks from it (shared_robot_schedule)
+    segment.robot_menu_first_cycle = undefined; // set: the robot menus' first cycle (the mode sets the ones before itself)
+    segment.no_trio_round = undefined;      // set: that round never has a three robot cycle
+    segment.start_seconds_func = undefined; // set: returns the clock's start seconds instead of the Start Time setting
+    segment.robot_trio_cycle = undefined;   // set: that cycle was a trio, later cycles start 9.90 s later
+    segment.primary_weapon = undefined;     // set: shared_starting_weapons gives it instead of the MP40 or STG
     segment.ice_route = false;              // shared_ice_route: Plane Part and R2L settings apply
     segment.punch_element = undefined;      // set: the upgraded Iron Fist of that element, given without its flourish
     return segment;

@@ -42,7 +42,7 @@ register_modes()
 {
 	level.modes = [];
 	mode_timer(register_mode("fullgame",       "Fullgame",        ::fullgame_initialize,       ::fullgame_run,       ::fullgame_build_menu), true, SPLIT_NML);
-	mode_timer(register_mode("panzerstart",    "Panzer",          ::panzerstart_initialize,    ::shared_run_segment, ::panzerstart_build_menu), true, SPLIT_ICE);
+	mode_timer(register_mode("panzerstart",    "Panzer Start",    ::panzerstart_initialize,    ::shared_run_segment, ::panzerstart_build_menu), true, SPLIT_BOXES);
 	mode_timer(register_mode("preice",         "Pre-Ice",         ::preice_initialize,         ::shared_run_segment, ::preice_build_menu), true, SPLIT_ICE);
 	mode_timer(register_mode("postice",        "Post-Ice",        ::postice_initialize,        ::shared_run_segment, ::postice_build_menu), true, SPLIT_WIND);
 	mode_timer(register_mode("prewind",        "Pre-Wind",        ::prewind_initialize,        ::shared_run_segment, ::prewind_build_menu), true, SPLIT_WIND);
