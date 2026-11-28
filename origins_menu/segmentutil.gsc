@@ -1472,6 +1472,8 @@ shared_craft_maxis_drone()
     // places the stand, then the purchase gives the drone.
     level.quadrotor_status.pickup_trig = table;
     table [[table.craftablestub.onfullycrafted]]();
+    // segment.drone_on_table: crafted and ready on the table, off cooldown (Iron Fist, user 2026-11-28)
+    if(is_true(level.segment.drone_on_table)) return;
     pickup = spawn("trigger_radius_use", table.origin, 0, 32, 64);
     pickup.stub = table;
     pickup setinvisibletoall();
@@ -3753,6 +3755,7 @@ shared_segment()
     segment.start_seconds_func = undefined; // set: returns the clock's start seconds instead of the Start Time setting
     segment.robot_trio_cycle = undefined;   // set: that cycle was a trio, later cycles start 9.90 s later
     segment.primary_weapon = undefined;     // set: shared_starting_weapons gives it instead of the MP40 or STG
+    segment.drone_on_table = false;         // true: the crafted Maxis drone waits on its table instead of in hand
     segment.ice_route = false;              // shared_ice_route: Plane Part and R2L settings apply
     segment.punch_element = undefined;      // set: the upgraded Iron Fist of that element, given without its flourish
     return segment;

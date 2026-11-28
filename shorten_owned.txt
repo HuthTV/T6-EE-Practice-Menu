@@ -44,6 +44,7 @@ disc_shortcut_gem
 discs_untouched
 docile
 docks_souls
+drone_on_table
 drone_option
 early_teleport
 excluded_doors
@@ -93,6 +94,7 @@ mode_dvar
 n_disc_scrambles
 n_templar_rounds
 no_slots
+no_trio_round
 offhand_blocked
 on_setup
 on_start
@@ -157,6 +159,9 @@ required_items
 restore_slots
 robot_cycle
 robot_last
+robot_menu_first_cycle
+robot_snap_ms
+robot_trio_cycle
 roll_at
 roll_delay
 round_kills
@@ -222,6 +227,7 @@ split_segment_start
 split_shown
 springpad_angles
 springpad_hand
+start_seconds_func
 start_split_label
 start_time_before_place
 start_time_choices

@@ -31,6 +31,7 @@
 #include scripts\zm\origins_menu\quoteskiplightning;
 #include scripts\zm\origins_menu\quoteskipice;
 #include scripts\zm\origins_menu\quoteskipchurch;
+#include scripts\zm\origins_menu\ironfist;
 #include scripts\zm\origins_menu\segmentutil;
 #inline scripts\zm\origins_menu\oprac;
 
@@ -52,6 +53,7 @@ register_modes()
 	mode_timer(register_mode("prelightning",   "Pre-Lightning",   ::prelightning_initialize,   ::shared_run_segment, ::prelightning_build_menu), true, SPLIT_LIGHTNING);
 	mode_timer(register_mode("postlightning",  "Post-Lightning",  ::postlightning_initialize,  ::shared_run_segment, ::postlightning_build_menu), true, SPLIT_FREEDOM);
 	mode_timer(register_mode("endingprac",     "Ending",          ::endingprac_initialize,     ::shared_run_segment, ::endingprac_build_menu), true, SPLIT_FREEDOM);
+	mode_timer(register_mode("ironfist",       "Iron Fist",       ::ironfist_initialize,       ::shared_run_segment, ::ironfist_build_menu), true, SPLIT_FREEDOM);
 	mode_timer(register_mode("hundredkills",   "Raise Hell",      ::hundredkills_initialize,   ::shared_run_segment, ::hundredkills_build_menu), true, SPLIT_FREEDOM);
 	register_mode("genprac",        "Gens",            ::genprac_initialize,        ::genprac_run,        ::genprac_build_menu);
 	mode_timer(register_mode("quoteskipwind",  "Quote Skip: Wind", ::quoteskipwind_initialize, ::shared_run_segment, ::quoteskipwind_build_menu), true, SPLIT_ICE);
