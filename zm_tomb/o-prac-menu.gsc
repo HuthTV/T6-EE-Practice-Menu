@@ -27,6 +27,9 @@
 #include scripts\zm\origins_menu\prewind;
 #include scripts\zm\origins_menu\quoteskip;
 #include scripts\zm\origins_menu\quoteskipwind;
+#include scripts\zm\origins_menu\quoteskipplane;
+#include scripts\zm\origins_menu\quoteskiplightning;
+#include scripts\zm\origins_menu\quoteskipice;
 #include scripts\zm\origins_menu\segmentutil;
 #inline scripts\zm\origins_menu\oprac;
 
@@ -51,6 +54,9 @@ register_modes()
 	mode_timer(register_mode("hundredkills",   "Raise Hell",      ::hundredkills_initialize,   ::shared_run_segment, ::hundredkills_build_menu), true, SPLIT_FREEDOM);
 	register_mode("genprac",        "Gens",            ::genprac_initialize,        ::genprac_run,        ::genprac_build_menu);
 	mode_timer(register_mode("quoteskipwind",  "Quote Skip: Wind", ::quoteskipwind_initialize, ::shared_run_segment, ::quoteskipwind_build_menu), true, SPLIT_ICE);
+	mode_timer(register_mode("quoteskipplane", "Quote Skip: Plane", ::quoteskipplane_initialize, ::shared_run_segment, ::quoteskipplane_build_menu), true, SPLIT_WIND);
+	mode_timer(register_mode("quoteskiplightning", "Quote Skip: Lightning", ::quoteskiplightning_initialize, ::shared_run_segment, ::quoteskiplightning_build_menu), true, SPLIT_LIGHTNING);
+	mode_timer(register_mode("quoteskipice",   "Quote Skip: Ice", ::quoteskipice_initialize, ::shared_run_segment, ::quoteskipice_build_menu), true, SPLIT_ICE);
 	mode_timer(register_mode("quoteskip",      "Quote Skip: Plane/Panzer", ::quoteskip_initialize, ::shared_run_segment, ::quoteskip_build_menu), true, SPLIT_ICE);
 
 	// Template for new modes (origins_menu\examplemode.gsc); uncomment it and its

@@ -15,8 +15,8 @@
 ##############################################################################*/
 // Maxis quote skip practice (user, 2026-11-22) on the plane or Panzer clue (Clue setting): end of round 7 at Gen 4
 // with 2 zombies left, every wind part, the first church door open. Kill the last zombie at 8:45: cycle 5 (8:44) is
-// a single robot, never Odin. A dig gives zombie blood, power Gen 4 and buy Juggernog, then shoot the plane or kill
-// Panzer 1 in Samantha's line. The wind clue is Quote Skip: Wind (quoteskipwind.gsc).
+// a single robot, never Odin. The last zombie drops zombie blood (a dig still gives one too), power Gen 4 and buy
+// Juggernog, then shoot the plane or kill Panzer 1 in Samantha's line. The wind clue is Quote Skip: Wind (quoteskipwind.gsc).
 // Footage first (user): the map state is close to a run, not complete. Open: which church door is the first one
 // (CHURCH_BOX left open is a guess), soul box fill, real start times and split starts.
 
@@ -33,6 +33,18 @@ quoteskip_initialize()
     level.segment.upgrade_mauser = false;
     level.shared_dig_zombie_blood = true;
     shared_quoteskip_sprint();
+    level thread quoteskip_last_kill_blood();
+}
+
+// Zombie blood from round 7's last kill, where it dies (user, 2026-11-26): it lasts into the Panzer's clue check
+quoteskip_last_kill_blood()
+{
+    level endon("end_game");
+    while(!isdefined(level.flag) || !isdefined(level.flag[level.segment.story_release])) wait 0.05;
+    flag_wait(level.segment.story_release);
+    level thread shared_kill_watch();
+    left = level.zombie_total + get_current_zombie_count();
+    if(left > 0) level thread shared_blood_on_kill(left);
 }
 
 quoteskip_segment()

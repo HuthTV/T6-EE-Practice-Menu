@@ -14,7 +14,8 @@
 /*##############################################################################
                               Panzerstart
 ##############################################################################*/
-// Round 8, Panzer 1. The soul boxes, the mound and the gramophone are set up from
+// The end of round 7 with 1 zombie left, before Panzer 1 on round 8 (user, 2026-11-26: was a round 8 start). Auto
+// Round End (as Pre-Ice) kills what is left a few seconds after release. The soul boxes, the mound and the gramophone are set up from
 // the settings, not from a fixed route (user, 2026-11-02), and everything after
 // the start stays native, so the run can be played on to Freedom (splits Ice to
 // Freedom). Was Panzer Practice (panzprac), an open-doors drill.
@@ -48,7 +49,9 @@
 #define PANZERSTART_SPOT_GEN5         (-2501, -368, 195)
 #define PANZERSTART_SPOT_MOUND        (540, 795, 83)
 #define PANZERSTART_BOX_SOULS  30     // vanilla box_footprint_think, also "full" in the box settings
-#define PANZERSTART_ROUND      8
+#define PANZERSTART_ROUND      8      // Panzer 1's round
+#define PANZERSTART_START_ROUND 7     // the start, with PANZERSTART_LEFT zombies of it left
+#define PANZERSTART_LEFT       1
 #define PANZERSTART_SOULS_RANDOM  -1  // a ranged box row: random within its range
 
 // Start Location (start_loc), the order of panzerstart_loc_ids.
@@ -75,13 +78,27 @@ panzerstart_initialize()
 
     // Hud Info: Panzer health rows, a vanilla copy with the HUD added.
     if(get_cfg_int("hud")) replacefunc( maps\mp\zombies\_zm_ai_mechz::mechz_spawn, ::panzerstart_mechz_spawn );
+    level thread panzerstart_auto_round_end();
+}
+
+// Auto Round End (as Pre-Ice's): the delay after release, every zombie still alive dies if round 7 is still on
+panzerstart_auto_round_end()
+{
+    if(!get_cfg_int("auto_round_end")) return;
+    while(!isdefined(level.flag) || !isdefined(level.flag[level.segment.story_release])) wait 0.05;
+    flag_wait(level.segment.story_release);
+    wait get_cfg_int("auto_round_end_delay");
+    if(level.round_number != PANZERSTART_START_ROUND) return;
+    foreach(zombie in getaiarray(level.zombie_team))
+        if(isdefined(zombie)) zombie dodamage(zombie.health + 666, zombie.origin);
 }
 
 panzerstart_segment()
 {
     segment = shared_segment();
     segment.split = SPLIT_ICE;
-    segment.round = PANZERSTART_ROUND;
+    segment.round = PANZERSTART_START_ROUND;
+    segment.round_zombies = PANZERSTART_LEFT;
     segment.panzer_health_hud = true;
     segment.gems = [];
     segment.excluded_doors = undefined; // Every door open, as Panzer Practice.
@@ -500,6 +517,8 @@ panzerstart_build_menu(root)
         }
         create_option(settings, "Boxes: ^3" + fixed, ::panzerstart_no_action);
         add_cfg_toggle(settings, "Gram", panzerstart_key("early_gram"), "^2in hand", "^3placed");
+        add_cfg_toggle(settings, "Auto Round End", "auto_round_end");
+        if(get_cfg_int("auto_round_end")) create_option(settings, "Auto End Delay: ^3" + get_cfg_int("auto_round_end_delay") + "s", ::cfg_increment_int, "auto_round_end_delay", array(1, 10));
 
     self shared_build_categories(root);
     add_cfg_toggle("loadout", "Claymore", "clay");
@@ -527,6 +546,8 @@ panzerstart_default_cfg()
     }
     settings_ar["clay"] = 1;
     settings_ar["hud"] = 0;         // Slowed and Panzer health rows.
+    settings_ar["auto_round_end"] = 1;       // On by default, as Pre-Ice
+    settings_ar["auto_round_end_delay"] = 5;
     settings_ar["stg_start"] = STG_NO;
     settings_ar["trioskip"] = 0;    // Every start time is before the round 12 trio cycle.
     settings_ar = shared_start_time_defaults(settings_ar);

@@ -866,7 +866,7 @@ shared_kill_plane()
         plane = getentarray( "air_crystal_biplane", "targetname" );
     }
 
-    plane[0] dodamage( 66666, plane[plane.size].origin, self);
+    plane[0] dodamage( 66666, plane[0].origin, self); // was plane[plane.size], one past the end (script error, live 2026-11-26)
     plane[0] ent_flag_set( "biplane_down" );
     level notify( "biplane_down" );
 }
@@ -1240,7 +1240,7 @@ shared_story_ee_say(str_vox)
 }
 
 /*##############################################################################
-                              Maxis Quote Skip (quoteskipwind, quoteskip)
+                              Maxis Quote Skip (quoteskipwind, quoteskip, quoteskipplane)
 ##############################################################################*/
 // Gens 1, 2, 3 and 5. Gen 4 (Juggernog) stays off: the plane / Panzer route powers it in round 8.
 shared_quoteskip_generators()
@@ -1258,6 +1258,41 @@ shared_quoteskip_items()
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "upper_staff");
     level.giant_robot_discovered = 1;
     level.shoot_robot_vo = 1;
+}
+
+// Zombie blood where the kill-th player kill from now dies (quote skip clue rigs, user 2026-11-26), given up if the
+// round ends first (zombies that die some other way). Needs shared_kill_watch running.
+shared_blood_on_kill(kill)
+{
+    level endon("end_game");
+    level endon("end_of_round");
+    origin = undefined;
+    for(i = 0; i < kill; i++) level waittill("shared_player_kill", origin);
+    level thread maps\mp\zombies\_zm_powerups::specific_powerup_drop("zombie_blood", origin);
+}
+
+// level notify shared_player_kill(origin) for every zombie a player kills. Start it once.
+shared_kill_watch()
+{
+    level endon("end_game");
+    if(is_true(level.shared_kill_watch_on)) return;
+    level.shared_kill_watch_on = true;
+    while(true)
+    {
+        foreach(zombie in getaiarray(level.zombie_team))
+        {
+            if(is_true(zombie.shared_kill_watched)) continue;
+            zombie.shared_kill_watched = true;
+            zombie thread shared_kill_watch_death();
+        }
+        wait 0.05;
+    }
+}
+
+shared_kill_watch_death()
+{
+    self waittill("death", attacker);
+    if(isdefined(attacker) && isplayer(attacker) && isdefined(self)) level notify("shared_player_kill", self.origin);
 }
 
 // Unlimited sprint for the footage (Infinite Sprint row, user 2026-11-22). Cheat dvar, set from the server script.
@@ -1332,7 +1367,7 @@ shared_story_vo_hud()
     bg.vertalign = "middle";
     bg.alignx = "left";
     bg.aligny = "middle";
-    bg.x = 6;
+    bg.x = 34; // clear of the split timer rows on the left (LIGHTNING plus a time is the widest, user 2026-11-26)
     bg.foreground = 1;
     bg.sort = 90;
     bg.hidewheninmenu = 0;
@@ -1439,7 +1474,7 @@ shared_story_vo_text(y, scale)
     hud.vertalign = "middle";
     hud.alignx = "left";
     hud.aligny = "middle";
-    hud.x = 14;
+    hud.x = 42;
     hud.y = y;
     hud.font = "objective";
     hud.fontscale = scale;
@@ -1549,9 +1584,17 @@ shared_get_parts()
 	self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "lower_staff");
 
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "gem");
-    self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "upper_staff");
-	self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "middle_staff");
-	self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "lower_staff");
+    // segment.ice_parts: only these ice parts (Quote Skip: Ice keeps two in the snow digs), each taken out of
+    // vanilla's dig list (staff_ice_dig_pieces) so a dig cannot turn it up again
+    ice_parts = array("upper_staff", "middle_staff", "lower_staff");
+    if(isdefined(level.segment.ice_parts)) ice_parts = level.segment.ice_parts;
+    foreach(name in ice_parts)
+    {
+        self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", name);
+        if(!isdefined(level.ice_staff_pieces)) continue;
+        foreach(piece in arraycopy(level.ice_staff_pieces))
+            if(isdefined(piece.piecename) && piece.piecename == name) arrayremovevalue(level.ice_staff_pieces, piece);
+    }
 
     // Panzer and Gen 6 parts; the middle one comes from the plane. Their clues are behind the route.
     level.shared_story_heard["sam_clue_mechz"] = true;
@@ -1728,6 +1771,8 @@ shared_mechz_round_tracker_loop_start()
 shared_panzer_due_at_spot()
 {
     if(!isdefined(level.segment) || !isdefined(level.segment.panzer_spot)) return false;
+    // panzer_spot_force: the mode always wants one there, whatever wave is due (Quote Skip: Lightning's Panzer row)
+    if(is_true(level.segment.panzer_spot_force)) return true;
     schedule = level.panzer_schedule;
     if(isdefined(level.segment.panzer_spot_wave) && schedule.count + 1 != level.segment.panzer_spot_wave) return false;
     return schedule.next_round == level.segment.round;
@@ -2226,6 +2271,26 @@ shared_waittill_dug(s_dig_spot)
 			player setclientfieldtoplayer("player_rumble_and_shake", 1);
 			player maps\mp\zombies\_zm_stats::increment_client_stat("tomb_dig", 0);
 			player maps\mp\zombies\_zm_stats::increment_player_stat("tomb_dig");
+			if(!isdefined(level.shared_dig_count)) level.shared_dig_count = 0;
+			level.shared_dig_count++;
+			// level.shared_dig_staff_pieces: vanilla's ice part dig (and its sam_clue_dig notify) for a mode that keeps ice
+			// parts in the snow digs (Quote Skip: Ice). A found part replaces the reward, as in vanilla, but the zombie
+			// blood dig below still drops its blood.
+			if(is_true(level.shared_dig_staff_pieces))
+			{
+				s_staff_piece = s_dig_spot maps\mp\zm_tomb_main_quest::dig_spot_get_staff_piece(player);
+				if(isdefined(s_staff_piece))
+				{
+					s_staff_piece maps\mp\zm_tomb_main_quest::show_ice_staff_piece(self.origin);
+					player maps\mp\zm_tomb_dig::dig_reward_dialog("dig_staff_part");
+					if(shared_dig_blood_due())
+					{
+						level.dig_n_zombie_bloods_spawned++;
+						self thread shared_dig_up_zombie_blood(player);
+					}
+					return;
+				}
+			}
 			n_good_chance = 50;
 
 			if(player.dig_vars["n_losing_streak"] == 3)
@@ -2252,7 +2317,7 @@ shared_waittill_dug(s_dig_spot)
 				n_good_chance = 70;
 			}
 			// level.shared_dig_zombie_blood: a mode that wants the first dig's zombie blood early (Maxis Quote Skip)
-			if((flag("ee_mech_zombie_hole_opened") || is_true(level.shared_dig_zombie_blood)) && !level.dig_n_zombie_bloods_spawned)
+			if(shared_dig_blood_due())
 			{
 				// Threaded like vanilla rewards, so the pile goes at once (the inline version held it 0.6 s)
 				level.dig_n_zombie_bloods_spawned++;
@@ -2305,6 +2370,17 @@ shared_waittill_dug(s_dig_spot)
 			return;
 		}
 	}
+}
+
+// Whether this dig gives the zombie blood: vanilla's first one after the EE hole, or a mode's level.shared_dig_zombie_blood
+// on its first dig (level.shared_dig_blood_on: on that dig number instead, Quote Skip: Ice's Blood Dig row)
+shared_dig_blood_due()
+{
+    if(level.dig_n_zombie_bloods_spawned) return false;
+    if(flag("ee_mech_zombie_hole_opened")) return true;
+    if(!is_true(level.shared_dig_zombie_blood)) return false;
+    if(!isdefined(level.shared_dig_blood_on)) return true;
+    return level.shared_dig_count == level.shared_dig_blood_on;
 }
 
 // The dig's zombie blood (shared_waittill_dug), on its own thread
@@ -3553,6 +3629,23 @@ shared_tablet_carried()
     self setclientfieldtoplayer( "player_tablet_state", 1 );
     self.sq_one_inch_punch_stage = 4;
     self thread maps\mp\zm_tomb_ee_side::tablet_cleanliness_thread();
+}
+
+// tablet: charged and lying clean in the church birdbath, waiting to be picked up (vanilla stage 3, after the 20 church
+// kills: church_volume_death_check). The birdbath trigger takes it (stage 3 -> 4), as in a run (Quote Skip: Ice, user
+// 2026-11-26).
+shared_tablet_in_birdbath()
+{
+    while(!isDefined(level.n_tablets_remaining) || !isDefined(self.sq_one_inch_punch_stage)) wait 0.05;
+    self.sq_one_inch_punch_tablet_num = level.n_tablets_remaining;
+    self thread maps\mp\zm_tomb_ee_side::sq_one_inch_punch_disconnect_watch();
+    self thread maps\mp\zm_tomb_ee_side::sq_one_inch_punch_death_watch();
+    m_tablet = getent( "tablet_bunker_" + level.n_tablets_remaining, "targetname" );
+    if(isdefined(m_tablet)) m_tablet delete();
+    level.n_tablets_remaining--;
+    self.sq_one_inch_punch_tablet = maps\mp\zm_tomb_ee_side::spawn_tablet_model( self.sq_one_inch_punch_tablet_num, "church", "clean" );
+    self setclientfieldtoplayer( "player_tablet_state", 0 );
+    self.sq_one_inch_punch_stage = 3;
 }
 
 // MP40 Tile Clue setting: the MP40 clip's last digit is the place, counted from
