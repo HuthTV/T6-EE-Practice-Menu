@@ -111,7 +111,7 @@ shared_build_cheats(cheats)
 shared_base_cfg_defaults(settings_ar)
 {
     settings_ar["hud_oopa"] = 2; // OOPA Countdown: R2L only by default (user, 2026-10-26).
-    settings_ar["hud_story_vo"] = STORY_HUD_QUOTE_SKIP; // Story VO and clue panels, every mode (user, 2026-11-26)
+    settings_ar["hud_story_vo"] = STORY_HUD_OFF; // Story VO and clue panels, every mode (user, 2026-11-26), off by default (user, 2026-11-28)
     settings_ar["sam_promises"] = 1; // Samantha's 20% promise conversations on zombie blood, as vanilla (user, 2026-11-26)
     return settings_ar;
 }

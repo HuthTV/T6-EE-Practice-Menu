@@ -124,7 +124,12 @@ postice_setup()
     self shared_take_staff(staff.craftable, staff.weapname);
 
     if(level.segment.use_exit)
+    {
+        // Ice code exit: the staff is emptied on the code (user, 2026-11-28)
+        self setweaponammoclip(staff.weapname, 0);
+        self setweaponammostock(staff.weapname, 0);
         postice_solve_tiles();
+    }
     else
         self thread shared_mp40_tile_clue();
 
