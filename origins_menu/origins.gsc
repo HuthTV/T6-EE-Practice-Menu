@@ -27,6 +27,7 @@ shared_practice_map()
     map.initialize = ::shared_map_initialize;
     map.run = ::shared_map_run;
     map.build_cheats = ::shared_build_cheats;
+    map.build_map_menu = ::shared_build_voice_menu;
     map.base_cfg_defaults = ::shared_base_cfg_defaults;
     map.character_names = array("Dempsey", "Nikolai", "Richtofen", "Takeo");
     map.character_chosen = ::origins_character_chosen;
@@ -38,6 +39,7 @@ shared_practice_map()
     map.open_doors_extra = ::shared_open_tank_zones;
     map.hud_left_shift = ::shared_tablet_shift;
     map.oopa_hud_spot = ::shared_r2l_hud_spot;
+    map.repeat_funcs = array(::shared_custom_minute_step, ::shared_custom_second_step, ::shared_next_round_zombies); // rows that repeat while frag is held
     map.oopa_hud_spot_label = "R2L";
     return map;
 }
@@ -99,13 +101,27 @@ shared_build_hud(hud)
 
 shared_build_cheats(cheats)
 {
-	add_cfg_toggle(cheats, "Samantha Promises", "sam_promises");
 	create_option(cheats, "Give Parts", ::get_all_parts);
 	gems = add_submenu(cheats, "gems", "Give Gems");
 		create_option(gems, "Fire", ::give_gem, FIRE);
 		create_option(gems, "Wind", ::give_gem, WIND);
 		create_option(gems, "Lightning", ::give_gem, LIGHTNING);
 		create_option(gems, "Ice", ::give_gem, ICE);
+}
+
+// Voice Lines (user, 2026-11-29), a root menu near the top, every Origins mode: the mode's Quote Skip Lock (a mode
+// asks for it with shared_add_quote_lock_row while it builds, this runs after), Samantha Promises (was in Cheats) and
+// the Story VO HUD, also kept in HUD (the same setting in both).
+shared_build_voice_menu(root)
+{
+	voice = add_submenu(root, "voicelines", "Voice Lines");
+		if(isdefined(level.shared_quote_lock_row))
+		{
+			if(level.shared_quote_lock_row) add_cfg_choice(voice, "Quote Skip Lock", "quote_lock", array("none", "partial"));
+			else add_cfg_choice(voice, "Quote Skip Lock", "quote_lock", array("none", "partial", "full"));
+		}
+		add_cfg_toggle(voice, "Samantha Promises", "sam_promises");
+		add_cfg_choice(voice, "Story VO HUD", "hud_story_vo", array("^3off", "^2on", "^3Quote Skip"));
 }
 
 shared_base_cfg_defaults(settings_ar)
@@ -312,12 +328,26 @@ shared_build_templar_menu(parent)
 	numerals = array("I", "II", "III");
 	for(set = shared_templars_first_set(); set <= 3; set++)
 	{
-		gens = add_submenu(parent, "templars_" + set, "Templars " + numerals[set - 1], "Temps " + numerals[set - 1]);
+		gens = add_submenu(parent, "templars_" + set, "Templars " + numerals[set - 1] + " " + shared_templar_summary(set), "Temps " + numerals[set - 1]);
 			for(gen = 1; gen <= 6; gen++)
 				add_cfg_toggle(gens, "Gen " + gen, "temps_" + set + "_gen_" + gen);
 			// Rounds after the attack before it. Templars I has none.
 			if(set > 1) create_option(gens, "Gap: ^3" + shared_templar_round_text(set), ::shared_toggle_templar_round, set);
 	}
+}
+
+// The gens a Templars attack can pick, "[2 3 4 5]", gens in the value colour (user, 2026-11-29).
+shared_templar_summary(set)
+{
+	text = "";
+	for(gen = 1; gen <= 6; gen++)
+	{
+		if(!get_cfg_int("temps_" + set + "_gen_" + gen)) continue;
+		if(text != "") text += " ";
+		text += "^3" + gen + "^7";
+	}
+	if(text == "") text = "^3none^7";
+	return "[" + text + "]";
 }
 
 // Where each Maxis drone and shield part spawns.
@@ -421,8 +451,9 @@ shared_reset_locations(keys)
 shared_build_panzer_menu(parent)
 {
 	panzer = add_submenu(parent, "panzer", "Panzer");
-		create_option(panzer, "Panzer 2: ^3" + cfgint_compare("panzer_2", get_cfg_int("panzer_2") + " rounder", "random"), ::shared_cycle_panzer, 2);
-		create_option(panzer, "Panzer 3: ^3" + cfgint_compare("panzer_3", get_cfg_int("panzer_3") + " rounder", "random"), ::shared_cycle_panzer, 3);
+		// Rounds from the Panzer before (user, 2026-11-29: "Panzer II Gap").
+		create_option(panzer, "Panzer II Gap: ^3" + cfgint_compare("panzer_2", get_cfg_int("panzer_2") + " rounds", "random"), ::shared_cycle_panzer, 2);
+		create_option(panzer, "Panzer III Gap: ^3" + cfgint_compare("panzer_3", get_cfg_int("panzer_3") + " rounds", "random"), ::shared_cycle_panzer, 3);
 		create_option(panzer, "AFD Delay: ^3" + shared_mechz_delay_text(), ::shared_mechz_delay_step);
 	return panzer;
 }
@@ -498,17 +529,39 @@ shared_mechz_stage_logic()
 // first_cycle cannot happen in the mode and get no rows.
 shared_build_robot_menus(parent, all_random_cycles, first_cycle = 1, show_rain_robot = true)
 {
-	cycles = add_submenu(parent, "cycles", "Robot Cycles", "Cycles");
+	cycles = add_submenu(parent, "cycles", "Robot Cycles " + shared_robot_summary("cycle_", first_cycle), "Cycles");
 		if(show_rain_robot) create_option(cycles, "Rain Fire: ^3" + level.robot[get_cfg_int("rain_robot")], ::cfg_increment_int, "rain_robot", array(ROBOT_RANDOM, ROBOT_FREYA));
 		for(cycle = first_cycle; cycle <= ROBOT_CYCLE_COUNT; cycle++)
 			create_option(cycles, "Cycle " + cycle + ": ^3" + level.robot[get_cfg_int("cycle_" + cycle)], ::cfg_increment_int, "cycle_" + cycle, array(ROBOT_RANDOM, ROBOT_FREYA));
 		create_option(cycles, "All Random", all_random_cycles);
 
-	feet = add_submenu(parent, "feet", "Robot Feet", "Feet");
+	feet = add_submenu(parent, "feet", "Robot Feet " + shared_robot_summary("foot_", first_cycle), "Feet");
 		create_option(feet, "Rain Foot: ^3" + rain_foot_text(), ::cfg_increment_int, "rain_foot", array(FOOT_RANDOM, FOOT_RIGHT));
 		for(cycle = first_cycle; cycle <= ROBOT_CYCLE_COUNT; cycle++)
 			create_option(feet, "Cycle " + cycle + ": ^3" + level.foot[get_cfg_int("foot_" + cycle)], ::cfg_increment_int, "foot_" + cycle, array(FOOT_RANDOM, FOOT_RIGHT));
 		create_option(feet, "All Random", ::shared_all_random_feet);
+}
+
+// Robot Cycles and Feet rows (user, 2026-11-29): one letter per cycle from first_cycle, O T F or L R, random as
+// PUZZLE_RNG_RANDOM_MARK, no spaces (17 cycles must fit the row). Cycles after the last one set are left off, all
+// random reads "[?]". Set letters in the value colour, ? white.
+shared_robot_summary(prefix, first_cycle)
+{
+	last = first_cycle - 1;
+	for(cycle = first_cycle; cycle <= ROBOT_CYCLE_COUNT; cycle++)
+		if(get_cfg_int(prefix + cycle) >= 0) last = cycle;
+	if(last < first_cycle) return "[" + PUZZLE_RNG_RANDOM_MARK + "]";
+	// At most ROBOT_SUMMARY_MAX letters, so the row never runs off the menu (user, 2026-11-29).
+	if(last > first_cycle + ROBOT_SUMMARY_MAX - 1) last = first_cycle + ROBOT_SUMMARY_MAX - 1;
+	text = "";
+	for(cycle = first_cycle; cycle <= last; cycle++)
+	{
+		value = get_cfg_int(prefix + cycle);
+		if(value < 0) text += PUZZLE_RNG_RANDOM_MARK;
+		else if(prefix == "foot_") text += "^3" + getsubstr("LR", value, value + 1) + "^7";
+		else text += "^3" + getsubstr("OTF", value, value + 1) + "^7";
+	}
+	return "[" + text + "]";
 }
 
 rain_foot_text()

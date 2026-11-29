@@ -191,7 +191,7 @@ hundredkills_remove_biplane()
 ##############################################################################*/
 hundredkills_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         self shared_start_time_menu(settings);
         create_option(settings, "Round: ^3" + get_cfg_int("kills_round"), ::cfg_increment_int, "kills_round", array(16, 17));
 
@@ -203,8 +203,8 @@ hundredkills_build_menu(root)
     // never lands on (user, 2026-11-04).
     names = puzzle_rng_chamber_names();
     choices = array("none", names[0], names[1], names[2], names[3]);
-    add_cfg_choice(settings, "Clear Staff 1", "chamber_v" + KILLS_WALLS_VISIT + "_a", choices);
-    add_cfg_choice(settings, "Clear Staff 2", "chamber_v" + KILLS_WALLS_VISIT + "_b", choices);
+    add_cfg_choice(settings, "Clear Plinth 1", "chamber_v" + KILLS_WALLS_VISIT + "_a", choices);
+    add_cfg_choice(settings, "Clear Plinth 2", "chamber_v" + KILLS_WALLS_VISIT + "_b", choices);
 
     // No Panzer or robot menus (user, 2026-11-04): the segment needs neither.
     add_cfg_choice(settings, "Templars", "kills_templar", array("none", "round 16", "round 17", "random"));

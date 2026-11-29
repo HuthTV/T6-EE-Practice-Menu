@@ -49,11 +49,17 @@
 #define ROBOT_ODIN    0
 #define ROBOT_THOR    1
 #define ROBOT_FREYA   2
+#define PUZZLE_RNG_RANDOM_MARK "?"   // random in a submenu row's summary (user, 2026-11-29)
+#define CYCLE_DISPLAY_PIPE "| "   // between the Musical Parts title and the cycle display (shared_cycle_display_x)
+#define ROBOT_SUMMARY_MAX 9   // Robot Cycles / Feet row summaries show at most this many cycles
 #define ROBOT_CYCLE_COUNT 17    // Robot cycles to offer rng setting for.
 #define ROUND12_TRIO_CYCLE 10   // Route default round 12 on cycle 10
 #define FOOT_RANDOM  -1
 #define FOOT_LEFT     0
 #define FOOT_RIGHT    1
+// Robot head eject starts (Panzer Start's F4B Gen 5, F4B Church): the foot's stomp to the exit press, the
+// footage's 9.2 s (stomp 7:35.25, white screen 7:47.5, 3 s after the press) less 3 s to line up (user, 2026-11-28)
+#define F4B_EXIT_DELAY 6.2
 
 /*##############################################################################
                               Staff puzzle order (puzzle_rng_install)

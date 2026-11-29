@@ -78,7 +78,7 @@ puzzle_rng_build_menus(parent)
 {
     if(puzzle_rng_shows("ice"))
     {
-        ice = add_submenu(parent, "ice_code", "Ice Code");
+        ice = add_submenu(parent, "ice_code", "Ice Code " + puzzle_rng_ice_summary(), "Ice Code");
             // Row = a tile, left to right as seen from the shooting spot; value =
             // which shot of the code it is. 1 6 5 4 3 2 is the optimal order.
             for(tile = 1; tile <= 6; tile++)
@@ -93,12 +93,13 @@ puzzle_rng_build_menus(parent)
     }
     if(puzzle_rng_shows("wind"))
     {
-        wind = add_submenu(parent, "wind_rings", "Wind Rings", "Wind Rings");
+        wind = add_submenu(parent, "wind_rings", "Wind Rings " + puzzle_rng_wind_summary(), "Wind Rings");
             // Shots each ring needs. The game gives every ring 1 to 3, so one shot
-            // on all four is possible (4 shots in all, the least).
+            // on all four is possible (4 shots in all, the least). Rows inner to
+            // outer, as the summary (user, 2026-11-29). Keys stay outer = 1.
             labels = array("Outer", "Ring 2", "Ring 3", "Inner");
             names = array("random", "1 shot", "2 shots", "3 shots");
-            for(ring = 1; ring <= 4; ring++)
+            for(ring = 4; ring >= 1; ring--)
                 add_cfg_choice(wind, labels[ring - 1], "wind_ring_" + ring, names);
             wind_keys = array("wind_ring_1", "wind_ring_2", "wind_ring_3", "wind_ring_4");
             create_option(wind, "Optimal (1 1 1 1)", ::puzzle_rng_set_keys, wind_keys, 1);
@@ -106,7 +107,7 @@ puzzle_rng_build_menus(parent)
     }
     if(puzzle_rng_has("fire") && isDefined(level.puzzle_fire_sizes))
     {
-        fire = add_submenu(parent, "fire_torches", "Fire Torches", "Fire Torches");
+        fire = add_submenu(parent, "fire_torches", "Fire Torches " + puzzle_rng_fire_summary(), "Fire Torches");
             // One row per torch group that has a choice (the game picks one of its
             // two candidates at random). The torch numbers of the three pairs are the
             // user's (2026-10-29): in map order 11 5 9 7 3 6, taken as three groups of
@@ -146,8 +147,8 @@ puzzle_rng_build_menus(parent)
             for(visit = puzzle_rng_first_visit(); visit <= puzzle_rng_visit_count(); visit++)
             {
                 page = add_submenu(walls, "chamber_visit_" + visit, puzzle_rng_visit_row(visit) + puzzle_rng_visit_text(visit), puzzle_rng_visit_title(visit));
-                    add_cfg_choice(page, "Clear Staff 1", "chamber_v" + visit + "_a", choices);
-                    add_cfg_choice(page, "Clear Staff 2", "chamber_v" + visit + "_b", choices);
+                    add_cfg_choice(page, "Clear Plinth 1", "chamber_v" + visit + "_a", choices);
+                    add_cfg_choice(page, "Clear Plinth 2", "chamber_v" + visit + "_b", choices);
                 wall_keys[wall_keys.size] = "chamber_v" + visit + "_a";
                 wall_keys[wall_keys.size] = "chamber_v" + visit + "_b";
             }
@@ -214,6 +215,54 @@ puzzle_rng_route_walls(cfg)
         cfg["chamber_v" + visit + "_b"] = walls[visit - 1][1];
     }
     return cfg;
+}
+
+// Submenu row summaries (user, 2026-11-29): each setting in row order, set values in the value colour,
+// PUZZLE_RNG_RANDOM_MARK (white) for random, in white square brackets: "Ice Code [1 ? 5 4 ? 2]".
+puzzle_rng_summary(values)
+{
+    text = "";
+    foreach(value in values)
+    {
+        if(text != "") text += " ";
+        if(value == 0) text += PUZZLE_RNG_RANDOM_MARK;
+        else text += "^3" + value + "^7";
+    }
+    return "[" + text + "]";
+}
+
+// The shot number of each tile, left to right.
+puzzle_rng_ice_summary()
+{
+    values = [];
+    for(tile = 1; tile <= 6; tile++) values[values.size] = get_cfg_int("ice_tile_" + tile);
+    return puzzle_rng_summary(values);
+}
+
+// Shots per ring, inner to outer (user, 2026-11-29).
+puzzle_rng_wind_summary()
+{
+    values = [];
+    for(ring = 4; ring >= 1; ring--) values[values.size] = get_cfg_int("wind_ring_" + ring);
+    return puzzle_rng_summary(values);
+}
+
+// The torch number each row keeps, as the rows name them (the candidate number for a group of more than two).
+puzzle_rng_fire_summary()
+{
+    numbers = array(array(11, 5), array(9, 7), array(3, 6));
+    values = [];
+    if(!isdefined(level.puzzle_fire_sizes)) return "";
+    row = 0;
+    for(group = 1; group <= 4; group++)
+    {
+        if(level.puzzle_fire_sizes[group] < 2) continue;
+        row++;
+        value = get_cfg_int("fire_torch_" + group);
+        if(value > 0 && row <= numbers.size && level.puzzle_fire_sizes[group] == 2 && value <= 2) value = numbers[row - 1][value - 1];
+        values[values.size] = value;
+    }
+    return puzzle_rng_summary(values);
 }
 
 // "All ..." rows: sets every key to value.
@@ -488,7 +537,7 @@ puzzle_rng_chamber_is_cleared(cleared, element)
     return false;
 }
 
-// " (Fire, Ice)" for the row of a visit that clears staffs, else "".
+// " [Fire, Ice]" for the row of a visit that clears staffs, else "" (square, user 2026-11-29).
 puzzle_rng_visit_text(visit)
 {
     names = puzzle_rng_chamber_names();
@@ -499,7 +548,7 @@ puzzle_rng_visit_text(visit)
         text += names[element - 1] + "^7";
     }
     if(text == "") return "";
-    return " (" + text + ")";
+    return " [" + text + "]";
 }
 
 // The wall that lands next: not the one that landed last and not a cleared staff.
