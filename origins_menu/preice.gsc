@@ -208,8 +208,8 @@ preice_auto_round_end()
 ##############################################################################*/
 preice_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        shared_add_location_choice(settings, "start_loc", array(PREICE_LOC_FLOOR, PREICE_LOC_MULE, PREICE_LOC_STG), array("floor", "Mule", "STG"));
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        shared_add_location_choice(settings, preice_locations());
         self shared_start_time_menu(settings);
         add_cfg_toggle(settings, "R2L Route", "r2l");
         // Cycle 1 Foot picks the second bunker door: only R2L has a choice.
@@ -231,7 +231,7 @@ preice_default_cfg()
 {
     settings_ar = [];
 
-    settings_ar["start_loc"] = PREICE_LOC_FLOOR; // PREICE_LOC_*
+    settings_ar["start_loc"] = preice_locations().default_value; // PREICE_LOC_*
     settings_ar["peek_code"] = 0; // 1: view the Ice code before the mound opens. Off by default (user, 2026-10-25).
     settings_ar["dt_start"] = 0;
     settings_ar["trench_path"] = 0; // 0 random, 1 gen2, 2 gen3
@@ -255,4 +255,10 @@ preice_default_cfg()
     settings_ar = shared_disc_defaults(settings_ar, 1);
     settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+preice_locations()
+{
+    return mode_location_info("start_loc", array(PREICE_LOC_FLOOR, PREICE_LOC_MULE, PREICE_LOC_STG), array("floor", "Mule", "STG"), PREICE_LOC_FLOOR);
 }

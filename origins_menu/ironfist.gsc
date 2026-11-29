@@ -129,7 +129,7 @@ ironfist_remove_biplane()
 ##############################################################################*/
 ironfist_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         self shared_start_time_menu(settings);
         create_option(settings, "Round: ^3" + FIST_ROUND, ::ironfist_no_action);
 

@@ -54,7 +54,6 @@ quoteskipplane_segment()
     segment.round_kills = quoteskipplane_kills();
     segment.use_exit = true;
     segment.last_disc_aligned = true;
-    segment.start_split_label = "^4CODE EXIT ^7";
     segment.gems = array(ICE, FIRE);
 
     shared_ice_route(segment);
@@ -171,7 +170,7 @@ quoteskipplane_biplane_clue()
 ##############################################################################*/
 quoteskipplane_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         add_cfg_toggle(settings, "Infinite Sprint", "qs_sprint");
         self shared_start_time_menu(settings);
         create_option(settings, "Zombies Killed: ^3" + quoteskipplane_kills() + " ^7(of " + practice_round_zombie_count(11) + ")", ::cfg_increment_int, "icecode_kills", array(0, QUOTESKIPPLANE_KILLS_MAX));

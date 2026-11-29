@@ -104,7 +104,7 @@ quoteskiplightning_first_kill_blood()
 ##############################################################################*/
 quoteskiplightning_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         add_cfg_choice(settings, "Panzer", "qs_panzer", array("native", "spawned at Gen 5"));
         add_cfg_toggle(settings, "Infinite Sprint", "qs_sprint");
         self shared_start_time_menu(settings);

@@ -102,8 +102,8 @@ prewind_setup()
 prewind_build_menu(root)
 {
     location = get_cfg_int("wind_spawn");
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        shared_add_location_choice(settings, "wind_spawn", array(PREWIND_LOC_CRAFT, PREWIND_LOC_STG, PREWIND_LOC_EXIT), array("craft", "STG", "exit"));
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        shared_add_location_choice(settings, prewind_locations());
         self shared_start_time_menu(settings);
 
     self shared_build_categories(root);
@@ -121,7 +121,7 @@ prewind_default_cfg()
 {
     settings_ar = [];
 
-    settings_ar["wind_spawn"] = PREWIND_LOC_EXIT; // Start Location (PREWIND_LOC_*): Exit by default (user 2026-10-20).
+    settings_ar["wind_spawn"] = prewind_locations().default_value; // Start Location (PREWIND_LOC_*): Exit by default (user 2026-10-20).
     settings_ar["dt_start"] = 1;
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
@@ -139,4 +139,10 @@ prewind_default_cfg()
     settings_ar = shared_disc_defaults(settings_ar, 2);
     settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+prewind_locations()
+{
+    return mode_location_info("wind_spawn", array(PREWIND_LOC_CRAFT, PREWIND_LOC_STG, PREWIND_LOC_EXIT), array("craft", "STG", "exit"), PREWIND_LOC_EXIT);
 }

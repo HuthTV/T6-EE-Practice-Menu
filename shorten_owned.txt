@@ -49,6 +49,8 @@ early_teleport
 excluded_doors
 exit_angles
 exit_origin
+f4bchurch_angles
+f4bchurch_spot
 first_dig_list
 first_scramble
 first_seconds
@@ -75,9 +77,11 @@ last_seconds
 leave_gramophone
 line_end
 live_cfg_keys
+location_info
 max_gap
 melee_held
 menu_icon
+menu_key_log
 menu_title
 min_gap
 mob_all_doors_open
@@ -90,6 +94,7 @@ mode_cfg_defaults
 mode_cfg_loaded
 mode_cfg_str
 mode_dvar
+mode_location_saved
 n_disc_scrambles
 n_templar_rounds
 no_slots
@@ -103,9 +108,14 @@ open_doors_extra
 open_mound
 option_arg1
 option_arg2
+option_frag_func
+option_frag_label
 option_func
 option_hold_func
 option_hold_label
+option_keys
+option_live
+option_right
 option_text
 p_hp
 p_mask
@@ -154,6 +164,7 @@ puzzle_rng_solved
 puzzle_rng_visit_labels
 puzzle_rng_visits_before
 puzzle_walls_visit
+repeat_funcs
 required_items
 restore_slots
 robot_cycle
@@ -200,6 +211,7 @@ shared_mound_discs_armed
 shared_mound_discs_pending
 shared_mound_silent
 shared_quote_lock
+shared_quote_lock_row
 shared_schedule_hold
 shared_story_clues
 shared_story_heard

@@ -106,8 +106,8 @@ postfire_setup()
 
 postfire_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        shared_add_location_choice(settings, "fire_spawn", array(POSTFIRE_LOC_KILLS, POSTFIRE_LOC_TORCHES), array("kills enter", "torches"));
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        shared_add_location_choice(settings, postfire_locations());
         self shared_start_time_menu(settings);
 
     self shared_build_categories(root);
@@ -123,7 +123,7 @@ postfire_default_cfg()
 {
     settings_ar = [];
 
-    settings_ar["fire_spawn"] = POSTFIRE_LOC_KILLS; // Start Location (POSTFIRE_LOC_*).
+    settings_ar["fire_spawn"] = postfire_locations().default_value; // Start Location (POSTFIRE_LOC_*).
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["ice_souls"] = 0;  // "Ice prefills" (0 to ICE_SOULS_MAX).
@@ -140,4 +140,10 @@ postfire_default_cfg()
     settings_ar = shared_disc_defaults(settings_ar, 3);
     settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+postfire_locations()
+{
+    return mode_location_info("fire_spawn", array(POSTFIRE_LOC_KILLS, POSTFIRE_LOC_TORCHES), array("kills enter", "torches"), POSTFIRE_LOC_KILLS);
 }

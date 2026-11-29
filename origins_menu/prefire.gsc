@@ -91,8 +91,8 @@ prefire_setup()
 
 prefire_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        shared_add_location_choice(settings, "fire_spawn", array(PREFIRE_LOC_CRAFT, PREFIRE_LOC_STG, PREFIRE_LOC_EXIT), array("craft", "STG", "exit"));
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        shared_add_location_choice(settings, prefire_locations());
         self shared_start_time_menu(settings);
 
     self shared_build_categories(root);
@@ -111,7 +111,7 @@ prefire_default_cfg()
     settings_ar = [];
 
     settings_ar["dt_start"] = 1;
-    settings_ar["fire_spawn"] = PREFIRE_LOC_CRAFT; // Start Location (PREFIRE_LOC_*): Craft by default (user 2026-10-20).
+    settings_ar["fire_spawn"] = prefire_locations().default_value; // Start Location (PREFIRE_LOC_*): Craft by default (user 2026-10-20).
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["ice_souls"] = 0;  // "Ice prefills" (0 to ICE_SOULS_MAX).
@@ -129,4 +129,10 @@ prefire_default_cfg()
     settings_ar = shared_disc_defaults(settings_ar, 3);
     settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+prefire_locations()
+{
+    return mode_location_info("fire_spawn", array(PREFIRE_LOC_CRAFT, PREFIRE_LOC_STG, PREFIRE_LOC_EXIT), array("craft", "STG", "exit"), PREFIRE_LOC_CRAFT);
 }

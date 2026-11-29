@@ -779,6 +779,80 @@ shared_segment_split(split)
     }
 }
 
+/*##############################################################################
+                              Plane after release
+##############################################################################*/
+// A start held in round 7 (Panzer Start's Gen 4, Gen 5 and Mound): in a run the church opens in round 7 and the plane
+// spawns when round 7 ends (user, 2026-11-29). Every door opens at connect here, so activate_zone_village_0 is set
+// in round 1 and vanilla spawned the plane on the setup's round skip, flying before release with its clue a round
+// early. Install at load time.
+shared_plane_after_release_install()
+{
+    replacefunc(maps\mp\zm_tomb_main_quest::staff_biplane_drop_pieces, ::shared_staff_biplane_drop_pieces);
+}
+
+// Vanilla staff_biplane_drop_pieces, the round it waits out read only after the release.
+shared_staff_biplane_drop_pieces( a_staff_pieces )
+{
+    foreach ( staff_piece in a_staff_pieces )
+    {
+        staff_piece maps\mp\zm_tomb_craftables::craftable_waittill_spawned();
+        staff_piece.origin = staff_piece.piecespawn.model.origin;
+        staff_piece.piecespawn.model notify( "staff_piece_glow" );
+        staff_piece.piecespawn.model ghost();
+        staff_piece.piecespawn.model movez( -500, 0.05 );
+    }
+
+    flag_wait( "activate_zone_village_0" );
+    //MODIFIED: the start round is the one released into, not the one the doors opened in.
+    release = level.segment.story_release;
+    while(!isdefined(level.flag) || !isdefined(level.flag[release])) wait 0.05;
+    flag_wait(release);
+    cur_round = level.round_number;
+
+    while ( level.round_number == cur_round )
+        wait 1.0;
+
+    s_biplane_pos = getstruct( "air_crystal_biplane_pos", "targetname" );
+    vh_biplane = spawnvehicle( "veh_t6_dlc_zm_biplane", "air_crystal_biplane", "biplane_zm", s_biplane_pos.origin, s_biplane_pos.angles );
+    vh_biplane ent_flag_init( "biplane_down", 0 );
+    vh_biplane thread maps\mp\zm_tomb_main_quest::biplane_clue();
+    e_fx_tag = getent( "air_crystal_biplane_tag", "targetname" );
+    e_fx_tag moveto( vh_biplane.origin, 0.05 );
+    e_fx_tag waittill( "movedone" );
+    e_fx_tag linkto( vh_biplane, "tag_origin" );
+    vh_biplane.health = 10000;
+    vh_biplane setcandamage( 1 );
+    vh_biplane setforcenocull();
+    vh_biplane attachpath( getvehiclenode( "biplane_start", "targetname" ) );
+    vh_biplane startpath();
+    s_biplane_pos structdelete();
+    e_fx_tag setclientfield( "element_glow_fx", 1 );
+    vh_biplane ent_flag_wait( "biplane_down" );
+    vh_biplane playsound( "zmb_zombieblood_3rd_plane_explode" );
+
+    foreach ( staff_piece in a_staff_pieces )
+    {
+        staff_piece.e_fx = spawn( "script_model", e_fx_tag.origin );
+        staff_piece.e_fx setmodel( "tag_origin" );
+        staff_piece.e_fx setclientfield( "element_glow_fx", 1 );
+        staff_piece.e_fx moveto( staff_piece.origin, 5.0 );
+    }
+
+    playfx( level._effect["biplane_explode"], vh_biplane.origin );
+    vh_biplane delete();
+    e_fx_tag delete();
+    a_staff_pieces[0].e_fx waittill( "movedone" );
+
+    foreach ( staff_piece in a_staff_pieces )
+    {
+        staff_piece.e_fx delete();
+        staff_piece.piecespawn.model show();
+        staff_piece.piecespawn.model movez( 500, 0.05 );
+        staff_piece.piecespawn.model waittill( "movedone" );
+    }
+}
+
 // A split row for the run clock's start (segment.start_split_label, like
 // "^4CODE ENTER ^7"), showing the start time. It takes the row of the split just
 // before the mode's first one (that split is behind), so later rows stay where
@@ -841,9 +915,29 @@ shared_cycle_tracker()
     // The menu toggle and a mode's start can both create it; keep one.
     if(isdefined(level.cycle_display)) level.cycle_display destroy();
     level.cycle_display = createServerFontString("default", 1.2);
-	level.cycle_display setpoint("LEFT", "LEFT", 5, -233); // Level with the game's Musical Parts title.
+	// Level with the game's Musical Parts title, a pipe after it (user, 2026-11-29).
+	level.cycle_display setpoint("LEFT", "LEFT", shared_cycle_display_x(), -233);
 	level.cycle_display.alpha = .85;
-	level.cycle_display setTextUnlimited(level.cycle_string);
+	level.cycle_display setTextUnlimited(CYCLE_DISPLAY_PIPE + level.cycle_string);
+}
+
+// Where the pipe goes: the localized Musical Parts title's end plus one space of the language's font, so the gap before
+// the pipe matches the one after it (measured live 2026-11-29 at 2560x1440, 16:9: title end in hud units, English -7.3,
+// French and Spanish 8.0, German -22.0, Italian -5.3, Polish 5.0, Japanese 21.3, Russian 37.7. A space is 3.7 units in
+// the Latin font, about 6.5 in the one Polish, Japanese and Russian use). Other aspect ratios not measured.
+shared_cycle_display_x()
+{
+	switch(getdvar("language"))
+	{
+		case "french":   return 12;
+		case "spanish":  return 12;
+		case "german":   return -18;
+		case "italian":  return -1;
+		case "polish":   return 12;
+		case "japanese": return 28;
+		case "russian":  return 44;
+	}
+	return -3; // english (live at -4: 8 px before the pipe, 11 after, at 1440p)
 }
 
 shared_toggle_cycle_display()
@@ -883,6 +977,26 @@ shared_power_generators(keys)
         gen maps\mp\zm_tomb_capture_zones::generator_state_power_up();
         level setclientfield( gen.script_noteworthy, gen.n_current_progress / 100 );
     }
+}
+
+// Robot head starts (Panzer Start's F4B Gen 5, F4B Church): vanilla's eject from one of the robot head's exit
+// tubes (their script_int is the robot, giant_robot_head_teleport_timeout), landing on foot. False if it has no tube.
+shared_robot_head_eject(robot, foot)
+{
+    tube = undefined;
+    foreach(s in getstructarray("giant_robot_head_exit_trigger", "script_noteworthy"))
+        if(!isdefined(tube) && isdefined(s.script_int) && s.script_int == robot && isdefined(s.unitrigger_stub)) tube = s;
+    if(!isdefined(tube))
+    {
+        shared_setup_trace("robot head: no exit tube for robot " + robot);
+        return false;
+    }
+    self.teleport_initial_origin = foot;
+    self.in_giant_robot_head = robot;
+    tube.unitrigger_stub.is_available = 0;
+    level thread maps\mp\zm_tomb_giant_robot::init_player_eject_logic(tube.unitrigger_stub, self);
+    shared_setup_trace("robot head: ejected from robot " + robot + ", landing at " + foot);
+    return true;
 }
 
 /*##############################################################################
@@ -977,11 +1091,13 @@ shared_quote_lock()
 }
 
 // no_full: from Ending on only none or partial (user, 2026-11-28), the mode clamps a saved full (shared_quote_lock_no_full).
+// The row itself is in Voice Lines (shared_build_voice_menu, user 2026-11-29): this only marks that the mode has it.
+// menu is kept for the callers.
 shared_add_quote_lock_row(menu, no_full)
 {
+    level.shared_quote_lock_row = undefined;
     if(!shared_quote_lock_option()) return;
-    if(is_true(no_full)) add_cfg_choice(menu, "Quote Skip Lock", "quote_lock", array("none", "partial"));
-    else add_cfg_choice(menu, "Quote Skip Lock", "quote_lock", array("none", "partial", "full"));
+    level.shared_quote_lock_row = is_true(no_full);
 }
 
 // A saved full lock reads as partial (call after mode_cfg_load).
@@ -1993,7 +2109,7 @@ shared_robot_cycle_string(starting, robot, decimals = 0)
     level.cycle_string = game_time_string(get_cfg_int("cycle_tracker_ms"));
     level.cycle_string = level.cycle_string + " | Cycle " + level.robot_cycle + bool_compare_string(starting, " Start", " End");
     level.cycle_string = level.cycle_string + " | " + robots[robot];
-    if(isDefined(level.cycle_display))  level.cycle_display setTextUnlimited(level.cycle_string);
+    if(isDefined(level.cycle_display))  level.cycle_display setTextUnlimited(CYCLE_DISPLAY_PIPE + level.cycle_string);
     print(level.cycle_string);
 }
 
@@ -2753,14 +2869,16 @@ shared_add_disc_turn_choice(menu)
 }
 
 // "Start Location" row that steps through values in their listed order, so a
-// location added later (STG) can sit next to the one it is like.
-shared_add_location_choice(menu, key, values, labels)
+// location added later (STG) can sit next to the one it is like. info is the mode's
+// mode_location_info (<mode>_locations), which also tags the mode in Practice Modes.
+shared_add_location_choice(menu, info)
 {
     index = 0;
-    for(i = 0; i < values.size; i++)
-        if(values[i] == get_cfg_int(key)) index = i;
-    set_menu_tag(menu, labels[index]);
-    create_option(menu, "Start Location: ^3" + labels[index], ::shared_location_step, key, values);
+    for(i = 0; i < info.values.size; i++)
+        if(info.values[i] == get_cfg_int(info.key)) index = i;
+    set_menu_tag(menu, info.labels[index]);
+    set_menu_location_frag(menu);
+    create_option(menu, "Start Location: ^3" + info.labels[index], ::shared_location_step, info.key, info.values);
 }
 
 shared_location_step(key, values)
@@ -3140,7 +3258,27 @@ shared_start_condition_wait(condition)
     }
     shared_setup_trace("start condition " + condition + " met");
     shared_segment_clock_go();
-    if(isdefined(level.segment.start_split_label)) shared_segment_start_row(level.segment.start_split_label);
+    label = level.segment.start_split_label;
+    if(!isdefined(label)) label = shared_start_split_text(condition);
+    shared_segment_start_row(label);
+}
+
+// The first split row of every start the clock does not start at a craft (user, 2026-11-29): named by what starts
+// it, ENTER or EXIT at a portal, ROUND END, in grey (^8: ^9 drew brown), the time white (user 2026-11-29). A craft start needs none, its staff's split is the first row. A mode
+// with its own name sets segment.start_split_label (the robot head starts: EJECT).
+shared_start_split_text(condition)
+{
+    switch(condition)
+    {
+        case "exit": return "^8EXIT ^7";
+        case "portal":
+            if(is_true(level.segment.use_exit)) return "^8EXIT ^7";
+            return "^8ENTER ^7";
+        case "round_end": return "^8ROUND END ^7";
+        case "button": return "^8BUTTON ^7";
+        case "foot": return "^8FOOT ^7";
+    }
+    return "^8RELEASE ^7";
 }
 
 // Sets the run clock to the picked start time and lines the robots (unless the
@@ -3270,7 +3408,7 @@ shared_robot_projected_cycle(cycle, round12_trio, craft_ms)
 shared_robot_projected_cycle_string(cycle, state, time_ms, robot)
 {
     level.cycle_string = game_time_string(get_cfg_int("cycle_tracker_ms"), time_ms) + " | Cycle " + cycle + " " + state + " | " + robot;
-    if(isDefined(level.cycle_display)) level.cycle_display setTextUnlimited(level.cycle_string);
+    if(isDefined(level.cycle_display)) level.cycle_display setTextUnlimited(CYCLE_DISPLAY_PIPE + level.cycle_string);
 }
 
 shared_starting_weapons()

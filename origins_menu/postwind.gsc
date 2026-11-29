@@ -15,8 +15,8 @@
 ##############################################################################*/
 // Ice completed, the Wind staff crafted and in hand, the Crazy Place rings solved,
 // and the overground smoke puzzle ahead, with each smoke already blown into place
-// or not. By Start Location (wind_spawn): the player starts at the mound, or comes
-// running out of the Wind portal (portal enter). The old Wind Smoke Practice of
+// or not. By Start Location (wind_spawn): the player starts at the mound, or in the
+// Wind tunnel in front of the open portal, the clock starting on the jump in (portal enter, user 2026-11-29). The old Wind Smoke Practice of
 // various_origins_practice.gsc. Wind is behind, so the next split is Fire. Pre-Wind
 // has the locations before the craft (split from Windstart, user 2026-11-04).
 
@@ -72,8 +72,6 @@ postwind_segment()
     segment.first_scramble = 3;
     segment.drone_option = true;
     segment.setup = ::postwind_setup;
-    // Portal enter: the clock waits for the teleport place_player runs.
-    segment.start_time_before_place = get_cfg_int("wind_spawn") == POSTWIND_LOC_ENTER;
     segment.place_player = ::postwind_place_player;
     return segment;
 }
@@ -96,6 +94,12 @@ postwind_setup()
     self postwind_solve_smokes();
     self postwind_align_discs();
     self shared_portals_wait();
+    // Portal enter: in front of the Wind portal, facing it (found once it is open).
+    if(get_cfg_int("wind_spawn") == POSTWIND_LOC_ENTER)
+    {
+        spots = shared_tunnel_portal_spots(WIND);
+        if(isdefined(spots)) level.segment.spots = spots;
+    }
 }
 
 // The crypt discs are turned to the Wind gem, whichever start location, as they
@@ -149,7 +153,8 @@ postwind_place_player()
     switch(get_cfg_int("wind_spawn"))
     {
         case POSTWIND_LOC_ENTER:
-            maps\mp\zm_tomb_teleporter::stargate_teleport_player("air_teleport_return", self);
+            // Outside the portal, not through it: the clock starts when the player jumps in (user, 2026-11-29).
+            self shared_teleport_to_start(level.segment.spots, false);
             break;
         default:
             self setorigin(BULBS_MOUND_ORIGIN);
@@ -163,8 +168,8 @@ postwind_place_player()
 ##############################################################################*/
 postwind_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        shared_add_location_choice(settings, "wind_spawn", array(POSTWIND_LOC_MOUND, POSTWIND_LOC_ENTER), array("mound bulbs", "portal enter"));
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        shared_add_location_choice(settings, postwind_locations());
         self shared_start_time_menu(settings);
         create_option(settings, "Round: ^3" + get_cfg_int("bulbs_round"), ::cfg_increment_int, "bulbs_round", array(11, 12));
         shared_add_round_zombies_option(settings, "bulbs_round", "bulbs_zombies");
@@ -190,7 +195,7 @@ postwind_default_cfg()
 {
     settings_ar = [];
 
-    settings_ar["wind_spawn"] = POSTWIND_LOC_MOUND; // Start Location (POSTWIND_LOC_*).
+    settings_ar["wind_spawn"] = postwind_locations().default_value; // Start Location (POSTWIND_LOC_*).
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["ice_souls"] = 0;  // "Ice prefills" (0 to ICE_SOULS_MAX).
@@ -212,4 +217,10 @@ postwind_default_cfg()
     settings_ar = shared_disc_defaults(settings_ar, 3);
     settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+postwind_locations()
+{
+    return mode_location_info("wind_spawn", array(POSTWIND_LOC_MOUND, POSTWIND_LOC_ENTER), array("mound bulbs", "portal enter"), POSTWIND_LOC_MOUND);
 }

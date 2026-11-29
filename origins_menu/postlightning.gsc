@@ -15,23 +15,52 @@
 ##############################################################################*/
 // Ice and Wind completed and filled with souls, Fire completed with zero souls, the
 // gramophone at the Lightning portal, every Lightning relay solved, and the chosen
-// number of zombies left in round 14. One start, piano (user, 2026-11-04): the
-// Lightning staff crafted and in hand, in the Lightning tunnel about to go through
-// the portal for the piano, so there is no Start Location row. Pre-Lightning has the
-// locations before the craft (split from Lightningstart, user 2026-11-04).
+// number of zombies left in round 14. By Start Location (lightning_spawn): piano
+// (user, 2026-11-04), the Lightning staff crafted and in hand, in the Lightning tunnel
+// about to go through the portal for the piano, and exit (user, 2026-11-29), the piano
+// solved, round 14 just over (released as round 15 starts), in the Crazy Place in
+// front of the open exit (Exit Portal row), the clock starting on the hop out.
+// Pre-Lightning has the locations before the craft (split from Lightningstart, user 2026-11-04).
+
+// Start Location (lightning_spawn).
+#define POSTLIGHTNING_LOC_PIANO  0
+#define POSTLIGHTNING_LOC_EXIT   1
 
 postlightning_initialize()
 {
     // Start Time in the Lightning portal's teleport, every 5 seconds: the Lightning
     // craft's until the real one is known (user, 2026-11-05).
     shared_start_time_add("piano", "portal", "portal", LIGHTNING_CRAFT_MIN, LIGHTNING_CRAFT_MAX, 5, LIGHTNING_CRAFT_DEFAULT);
+    shared_start_time_add("exit", "exit", "exit", LIGHTNING_CRAFT_MIN, LIGHTNING_CRAFT_MAX, 5, LIGHTNING_CRAFT_DEFAULT);
+    level.start_time_choices = ::postlightning_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_CHAMBER);
     level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("postlightning", postlightning_default_cfg());
-    // Crazy Place Walls: visits 1 to 7 are behind (Fire place), Piano is next.
-    puzzle_rng_set_first_visit(8, false);
+    // Crazy Place Walls: visits 1 to 7 are behind (Fire place), Piano is next. Exit
+    // is released inside visit 8 (Piano) and starts at 9.
+    if(postlightning_exit()) puzzle_rng_set_first_visit(9, true);
+    else puzzle_rng_set_first_visit(8, false);
     shared_segment_install(postlightning_segment());
     shared_held_start_install();
+}
+
+postlightning_exit()
+{
+    return get_cfg_int("lightning_spawn") == POSTLIGHTNING_LOC_EXIT;
+}
+
+// level.start_time_choices: each location has its own time.
+postlightning_start_time_choices()
+{
+    if(postlightning_exit()) return array("exit");
+    return array("piano");
+}
+
+// The exit the Exit start leaves by: lightning_exit 0 the Lightning exit, 1 the Wind exit.
+postlightning_exit_element()
+{
+    if(get_cfg_int("lightning_exit") == 1) return WIND;
+    return LIGHTNING;
 }
 
 postlightning_segment()
@@ -44,11 +73,17 @@ postlightning_segment()
     segment.round = 14;
     zombies = get_cfg_int("lightning_zombies"); // 0: the full round
     if(zombies > 0) segment.round_zombies = zombies;
+    // Exit: round 14 just over, released into a full round 15.
+    if(postlightning_exit())
+    {
+        segment.round = 15;
+        segment.round_zombies = undefined;
+    }
     segment.staffs = array(ICE, WIND, FIRE);
     segment.gems = array(ICE, FIRE, WIND, LIGHTNING);
     // Replaced at the end of the setup: only a missing portal spot leaves this one.
     segment.spots = shared_start_spots(CRAFT_LIGHTNING_ORIGIN, CRAFT_LIGHTNING_ANGLES, CRAFT_LIGHTNING_ORIGIN, CRAFT_LIGHTNING_ANGLES);
-    segment.use_exit = false;
+    segment.use_exit = postlightning_exit();
     // Every Lightning relay is solved by this point of the route.
     segment.solved_relays = shared_relay_keys();
     segment.first_scramble = 4;
@@ -61,21 +96,37 @@ postlightning_segment()
 postlightning_setup()
 {
     self shared_staff_setup_start();
-    self shared_portals_begin(LIGHTNING, false, false);
+    exit = postlightning_exit();
+    // The gramophone at the Lightning portal, Exit with the chosen exit open too.
+    self shared_portals_begin(LIGHTNING, exit, false, postlightning_exit_element());
     self shared_complete_staff(ICE, 20);
     self shared_complete_staff(WIND, 20);
     self shared_complete_staff(FIRE, 0);
     self shared_craft_and_take_staff(LIGHTNING);
+    if(exit)
+    {
+        shared_setup_trace("lightning: piano");
+        shared_piano_solve();
+    }
     self shared_portals_wait();
+    if(exit)
+    {
+        level.segment.spots = shared_chamber_exit_spots(postlightning_exit_element());
+        return;
+    }
     spots = shared_tunnel_portal_spots(LIGHTNING);
     if(isdefined(spots)) level.segment.spots = spots;
 }
 
 postlightning_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        shared_add_location_choice(settings, postlightning_locations());
         self shared_start_time_menu(settings);
-        create_option(settings, "Zombies Left: ^3" + shared_zombies_left_text("lightning_zombies"), ::cfg_increment_int, "lightning_zombies", array(0, 24));
+        if(postlightning_exit())
+            add_cfg_choice(settings, "Exit Portal", "lightning_exit", array("Lightning", "Wind"));
+        else
+            create_option(settings, "Zombies Left: ^3" + shared_zombies_left_text("lightning_zombies"), ::cfg_increment_int, "lightning_zombies", array(0, 24));
 
     self shared_build_categories(root);
     shared_add_stg_choice("loadout");
@@ -89,6 +140,8 @@ postlightning_default_cfg()
 {
     settings_ar = [];
 
+    settings_ar["lightning_spawn"] = postlightning_locations().default_value; // Start Location (POSTLIGHTNING_LOC_*).
+    settings_ar["lightning_exit"] = 0; // Exit start's exit: 0 Lightning, 1 Wind.
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["lightning_zombies"] = 0; // Zombies left in round 14, 0 the full round.
@@ -105,4 +158,10 @@ postlightning_default_cfg()
     settings_ar = shared_disc_defaults(settings_ar, 4);
     settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+postlightning_locations()
+{
+    return mode_location_info("lightning_spawn", array(POSTLIGHTNING_LOC_PIANO, POSTLIGHTNING_LOC_EXIT), array("piano", "exit"), POSTLIGHTNING_LOC_PIANO);
 }

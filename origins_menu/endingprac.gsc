@@ -78,6 +78,7 @@ endingprac_segment()
     segment.split = SPLIT_FREEDOM;
     segment.round = get_cfg_int("ending_round");
     segment.round_zombies_keys = array("ending_round", "ending_zombies"); // Counted once the player is in.
+    if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) segment.start_split_label = "^8EJECT ^7";
     segment.staffs = array(ICE, WIND, FIRE, LIGHTNING);
     segment.gems = array(ICE, FIRE, WIND, LIGHTNING);
     // Exit start: ending_exit 0 the Lightning exit, 1 the Wind exit.
@@ -293,9 +294,9 @@ endingprac_get_next_powerup() // OVERRIDE: maps\mp\zombies\_zm_powerups::get_nex
 ##############################################################################*/
 endingprac_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         // Exit is folded into Crazy Place leave (user, 2026-11-28).
-        shared_add_location_choice(settings, "ending_spawn", array(ENDING_SPAWN_GEN5, ENDING_SPAWN_HEAD, ENDING_SPAWN_STAFF_KILLS, ENDING_SPAWN_LEAVE), array("Gen 5", "robot head", "staff kills", "Crazy Place leave"));
+        shared_add_location_choice(settings, endingprac_locations());
         if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) add_cfg_toggle(settings, "Foot", "ending_head_foot", "^3slow (left)", "^3fast (right)");
         self shared_start_time_menu(settings);
         spawn = get_cfg_int("ending_spawn");
@@ -317,7 +318,7 @@ endingprac_default_cfg()
 {
     settings_ar = [];
 
-    settings_ar["ending_spawn"] = ENDING_SPAWN_HEAD;
+    settings_ar["ending_spawn"] = endingprac_locations().default_value;
     settings_ar["ending_exit"] = 0;     // Exit start: 0 Lightning exit, 1 Wind exit.
     settings_ar["ending_round"] = 16;
     settings_ar["ending_zombies"] = 30; // Zombies left in the round (1 to the round's maximum).
@@ -335,4 +336,10 @@ endingprac_default_cfg()
     settings_ar = shared_relay_defaults(settings_ar, true);
     settings_ar = shared_robot_defaults(settings_ar, FOOT_RANDOM);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+endingprac_locations()
+{
+    return mode_location_info("ending_spawn", array(ENDING_SPAWN_GEN5, ENDING_SPAWN_HEAD, ENDING_SPAWN_STAFF_KILLS, ENDING_SPAWN_LEAVE), array("Gen 5", "eject", "upgrade", "leave"), ENDING_SPAWN_HEAD);
 }

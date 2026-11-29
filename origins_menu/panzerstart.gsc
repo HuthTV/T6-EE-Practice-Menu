@@ -37,8 +37,9 @@
 // from Panzer Practice: perks by spawn box, 10000 points, claymore, Hud Info. Not set up: plane, tank, challenges.
 // After release, native: Panzer 1 on round 8 (it drops the Fire staff's lower part), the Templar schedule from round
 // 10. Filling the last box gives the One Inch Punch and the Boxes split, as in a run.
-// Robots (user, 2026-11-28): 4 cycles walked (Thor, Thor, Freya, Odin, Fast 4 Box v2 Thor last), 5th Robot (per
-// location: random on the standard starts, Freya on both Fast 4 Box ones) walks from the clock start at 8:45 (really
+// F4B Church is its own mode (f4bchurch.gsc, user 2026-11-29).
+// Robots (user, 2026-11-28): 4 cycles walked (Thor, Thor, Freya, Odin), 5th Robot (per
+// location: random on the standard starts, Freya on F4B Gen 5) walks from the clock start at 8:45 (really
 // 8:44.40, Robot Intervals.xlsx, robot_snap_ms). The standard starts (Gen 4, Gen 5, Mound) never get round 8's trio.
 // Fast 4 Box keeps vanilla's (user: to look at).
 
@@ -61,7 +62,6 @@
 #define PANZERSTART_LOC_GEN5   1
 #define PANZERSTART_LOC_MOUND  2
 #define PANZERSTART_LOC_FAST4  3
-#define PANZERSTART_LOC_CHURCH 4
 #define PANZERSTART_SCORE      10000  // Panzer Practice's points
 
 #define PANZERSTART_TIME_FIRST  "8:45"
@@ -70,22 +70,15 @@
 #define PANZERSTART_ROBOT_SNAP_MS 5000 // a cycle starting this close to the clock start walks from it
 #define PANZERSTART_FIFTH_CYCLE 5     // 5th Robot: the cycle walking from the clock start at 8:45
 
-// F4B starts (user, 2026-11-28): synthetic, no robot walks for them. At release the player is ejected from the
-// robot's head (vanilla init_player_eject_logic, from one of that head's exit tubes) and lands on the foot a run rode
-// up from. The clock reads the moment a run presses the exit: the foot's stomp (cycle start plus the step offset,
-// notes/research_notes/Origins robot steps.md) plus PANZERSTART_F4B_EXIT_DELAY. The next cycle is computed from it.
-//   F4B Gen 5    Odin's fast (right) foot at Gen 5, cycle 4, round 8 on with nothing killed, the Panzer native
-//                (held, no spawn spot while in the air).
-// Both have a Primary Weapon row (f4b_weapon): MP40, SCAR or Mk II.
-//   F4B Church   Freya's left foot at the church box in round 8's trio (cycle 5, her hatch), every box full,
-//                round 9 with 1-5 zombies left, Panzer 1 done (its Fire part given).
-#define PANZERSTART_F4B_EXIT_DELAY    6.2   // stomp to the exit press: the footage's 9.2 s (stomp 7:35.25, white screen 7:47.5, 3 s after the press) less 3 s to line up (user, 2026-11-28)
+// F4B Gen 5 (user, 2026-11-28): synthetic, no robot walks for it. At release the player is ejected from Odin's head
+// (shared_robot_head_eject, vanilla init_player_eject_logic) and lands on his fast (right) foot at Gen 5, the one a run
+// rode up from. The clock reads the moment a run presses the exit: the foot's stomp (cycle 4's start plus the step
+// offset, notes/research_notes/Origins robot steps.md) plus F4B_EXIT_DELAY. The next cycle is computed from it. Round 8
+// on with nothing killed, the Panzer native (held, no spawn spot while in the air). Primary Weapon row (f4b_weapon):
+// MP40, SCAR or Mk II.
 #define PANZERSTART_F4B_GEN5_FOOT     (-2505.67, -357.79, 231.681)  // Odin's right foot, +52.70 s, zone_nml_farm
 #define PANZERSTART_F4B_GEN5_OFFSET   52.70
-#define PANZERSTART_F4B_CHURCH_FOOT   (328.672, -1989.32, 275.909)  // Freya's left foot, +63.85 s, zone_village_0
-#define PANZERSTART_F4B_CHURCH_OFFSET 63.85
 #define PANZERSTART_F4B_ROUND         8
-#define PANZERSTART_CHURCH_ROUND      9
 #define PANZERSTART_F4B_TRIO_CYCLE    5     // round 8's trio, Freya's hatch
 
 panzerstart_initialize()
@@ -93,6 +86,7 @@ panzerstart_initialize()
     // Start time presets 8:45 to 10:45 every 5 seconds, 8:45 by default, custom the same range (user, 2026-11-28).
     // The clock starts when round 7 ends (round_end), the entry key stays "release" for saved cfgs. F4B Gen 5 starts
     // it at the eject, at a time computed from Odin's walk (its entry only gives the release condition).
+    // A saved start_loc 4 (F4B Church, now its own mode) reads as Gen 4 (panzerstart_loc).
     shared_start_time_add("release", "round_end", "", PANZERSTART_TIME_FIRST, PANZERSTART_TIME_LAST, 5, PANZERSTART_TIME_FIRST);
     shared_start_time_custom_end("release", PANZERSTART_TIME_LAST);
     shared_start_time_add("f4b", "release", "", "5:30", "10:30", 5, "7:45");
@@ -101,15 +95,15 @@ panzerstart_initialize()
     puzzle_rng_install(PUZZLE_RNG_ICE);
     level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("panzerstart", panzerstart_default_cfg());
-    // 5th Robot is saved per location, shared_robot_cycling reads cycle_5 (in memory, not a saved choice). F4B Church
-    // starts after cycle 5.
-    if(panzerstart_loc() != PANZERSTART_LOC_CHURCH)
-        level.mode_cfg["cycle_" + PANZERSTART_FIFTH_CYCLE] = get_cfg_int(panzerstart_key("robot5"));
+    // 5th Robot is saved per location, shared_robot_cycling reads cycle_5 (in memory, not a saved choice).
+    level.mode_cfg["cycle_" + PANZERSTART_FIFTH_CYCLE] = get_cfg_int(panzerstart_key("robot5"));
     shared_segment_install(panzerstart_segment());
     // No Gen 6 skip at setup: Templars come on round 10 unless the player does it.
     shared_schedules_init(10);
     shared_held_start_install();
     level.segment.upgrade_mauser = false; // No Pack-a-Punch before every generator is captured.
+    // The plane spawns when round 7 ends, as in a run (F4B starts are past it: vanilla's spawn during setup is right).
+    if(!panzerstart_is_f4b(panzerstart_loc())) shared_plane_after_release_install();
 
     // Hud Info: Panzer health rows, a vanilla copy with the HUD added.
     if(get_cfg_int("hud")) replacefunc( maps\mp\zombies\_zm_ai_mechz::mechz_spawn, ::panzerstart_mechz_spawn );
@@ -142,14 +136,9 @@ panzerstart_segment()
         segment.round = PANZERSTART_F4B_ROUND;
         segment.round_zombies = undefined;
     }
-    if(loc == PANZERSTART_LOC_CHURCH)
-    {
-        segment.round = PANZERSTART_CHURCH_ROUND;
-        segment.round_zombies = get_cfg_int("church_left");
-        segment.split = SPLIT_ICE; // every box is full at setup: the Boxes split is behind
-    }
     if(panzerstart_is_f4b(loc))
     {
+        segment.start_split_label = "^8EJECT ^7"; // the clock starts at the eject (user, 2026-11-29)
         segment.primary_weapon = array("mp40_zm", "scar_zm", "raygun_mark2_zm")[get_cfg_int("f4b_weapon")];
         segment.place_player = ::panzerstart_f4b_eject;
         segment.start_seconds_func = ::panzerstart_f4b_clock;
@@ -164,12 +153,11 @@ panzerstart_segment()
     // Early Gram (user, 2026-11-28, every start, default yes): the mound is open, else closed and the gramophone in
     // hand to place later.
     segment.open_mound = get_cfg_int("early_gram");
-    // The last walked robot: Odin (cycle 4 on the standard starts, the F4B Gen 5 ride), Freya after F4B Church's trio.
+    // The last walked robot: Odin (cycle 4 on the standard starts, the F4B Gen 5 ride).
     segment.robot_last = ROBOT_ODIN;
-    if(loc == PANZERSTART_LOC_CHURCH) segment.robot_last = ROBOT_FREYA;
     segment.robot_snap_ms = PANZERSTART_ROBOT_SNAP_MS;
     segment.robot_menu_first_cycle = PANZERSTART_FIFTH_CYCLE + 1; // the 5th is a Settings row
-    // No round 8 trio on the standard starts, F4B Church has had it, F4B Gen 5 gets it live.
+    // No round 8 trio on the standard starts, F4B Gen 5 gets it live.
     if(loc != PANZERSTART_LOC_FAST4) segment.no_trio_round = PANZERSTART_TRIO_ROUND;
     segment.box_rewards = false;        // panzerstart_soul_boxes fills the boxes natively instead.
     segment.tank_trips = 0;
@@ -198,59 +186,19 @@ panzerstart_setup()
 panzerstart_is_f4b(loc)
 {
     if(!isdefined(loc)) loc = panzerstart_loc();
-    return loc == PANZERSTART_LOC_FAST4 || loc == PANZERSTART_LOC_CHURCH;
+    return loc == PANZERSTART_LOC_FAST4;
 }
 
-// place_player (timescale 1, released): vanilla's eject from one of the robot head's exit tubes (their script_int is
-// the robot, giant_robot_head_teleport_timeout), landing on the foot a run rode up from.
+// place_player (timescale 1, released): out of Odin's head onto the foot a run rode up from.
 panzerstart_f4b_eject()
 {
-    robot = ROBOT_ODIN;
-    foot = PANZERSTART_F4B_GEN5_FOOT;
-    if(panzerstart_loc() == PANZERSTART_LOC_CHURCH)
-    {
-        robot = ROBOT_FREYA;
-        foot = PANZERSTART_F4B_CHURCH_FOOT;
-    }
-    tube = undefined;
-    foreach(s in getstructarray("giant_robot_head_exit_trigger", "script_noteworthy"))
-        if(!isdefined(tube) && isdefined(s.script_int) && s.script_int == robot && isdefined(s.unitrigger_stub)) tube = s;
-    if(!isdefined(tube))
-    {
-        shared_setup_trace("F4B: no exit tube for robot " + robot);
-        return;
-    }
-    self.teleport_initial_origin = foot;
-    self.in_giant_robot_head = robot;
-    tube.unitrigger_stub.is_available = 0;
-    level thread maps\mp\zm_tomb_giant_robot::init_player_eject_logic(tube.unitrigger_stub, self);
-    shared_setup_trace("F4B: ejected from robot " + robot + ", landing at " + foot);
-    if(robot == ROBOT_FREYA) self thread panzerstart_f4b_church_landing();
+    self shared_robot_head_eject(ROBOT_ODIN, PANZERSTART_F4B_GEN5_FOOT);
 }
 
-// Vanilla's footprint safe spot after the church landing let the player fall through the floor (live 2026-11-28):
-// once the eject sequence ends they stand on the church soul box's spot instead.
-panzerstart_f4b_church_landing()
-{
-    self endon("disconnect");
-    self waittill("gr_eject_sequence_complete");
-    box = panzerstart_boxes()[3];
-    self setorigin(box.spot);
-    self setplayerangles(box.angles);
-    shared_setup_trace("F4B: church landing moved to " + box.spot);
-}
-
-// The clock at the eject: the cycle start, the foot's step offset and the exit press delay.
+// The clock at the eject: cycle 4's start, the foot's step offset and the exit press delay.
 panzerstart_f4b_clock()
 {
-    cycle = 4;
-    offset = PANZERSTART_F4B_GEN5_OFFSET;
-    if(panzerstart_loc() == PANZERSTART_LOC_CHURCH)
-    {
-        cycle = PANZERSTART_F4B_TRIO_CYCLE; // Freya walks at the trio's start
-        offset = PANZERSTART_F4B_CHURCH_OFFSET;
-    }
-    return shared_robot_cycle_start_ms(cycle, true) / 1000.0 + offset + PANZERSTART_F4B_EXIT_DELAY;
+    return shared_robot_cycle_start_ms(4, true) / 1000.0 + PANZERSTART_F4B_GEN5_OFFSET + F4B_EXIT_DELAY;
 }
 
 panzerstart_f4b_time_text()
@@ -259,7 +207,7 @@ panzerstart_f4b_time_text()
     return shared_seconds_to_time_text(int(seconds)) + "." + int((seconds - int(seconds)) * 10 + 0.5) % 10;
 }
 
-// Start time entry per location: F4B Gen 5 starts at release (the eject), the others at round 7's end.
+// Start time entry per location: F4B Gen 5 starts at the eject, the others at round 7's end.
 panzerstart_start_time_key()
 {
     if(panzerstart_is_f4b()) return "f4b";
@@ -279,9 +227,6 @@ panzerstart_get_parts()
 {
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_player");
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_master");
-    // F4B Church: Panzer 1 died at Gen 5 in round 8, its Fire staff part was picked up
-    if(panzerstart_loc() == PANZERSTART_LOC_CHURCH)
-        self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "lower_staff");
 
     // Taking a crystal deletes its model: let the native plinth watcher store it first.
     plinth = getent("crystal_plinth4", "targetname");
@@ -405,33 +350,49 @@ panzerstart_box_entry(key, label, origin, spot)
 /*##############################################################################
                               Start Location
 ##############################################################################*/
-// F4B Church took the old Fast 4 Box v2 slot (v2's swapped fills were dropped, user 2026-11-28).
+// F4B Church moved to its own mode (f4bchurch.gsc, user 2026-11-29).
 panzerstart_loc_ids()
 {
-    return array("gen4", "gen5", "mound", "fast4", "church");
+    return array("gen4", "gen5", "mound", "fast4");
 }
 
 panzerstart_loc_labels()
 {
-    return array("Gen 4", "Gen 5", "Mound", "F4B Gen 5", "F4B Church");
+    return array("Gen 4", "Gen 5", "Mound", "F4B Gen 5");
 }
 
-// Start Location row: stepping onto a location presets its discs (user, 2026-11-28): Gen 5 has the Lightning disc
-// and not the Wind one, every other start the Wind disc and not the Lightning one. The Parts menu can change them.
+// Start Location row: stepping onto a location presets its discs (panzerstart_location_presets).
 panzerstart_location_step()
 {
-    count = panzerstart_loc_ids().size;
-    next = (panzerstart_loc() + 1) % count;
+    next = (panzerstart_loc() + 1) % panzerstart_loc_ids().size;
     self cfg_set_int("start_loc", next);
-    air = shared_part_collected_value("vinyl_air");
-    elec = PART_RANDOM;
-    if(next == PANZERSTART_LOC_GEN5)
+    presets = panzerstart_location_presets(next);
+    foreach(key in getarraykeys(presets)) self cfg_set_int(key, presets[key]);
+}
+
+// The discs a location presets (user, 2026-11-28): Gen 5 has the Lightning disc and not the Wind one, every other
+// start the Wind disc and not the Lightning one. The Parts menu can change them. Also used by frag on Panzer Start's
+// Practice Modes row (mode_location_step).
+panzerstart_location_presets(loc)
+{
+    presets = [];
+    presets["vinyl_air"] = shared_part_collected_value("vinyl_air");
+    presets["vinyl_elec"] = PART_RANDOM;
+    if(loc == PANZERSTART_LOC_GEN5)
     {
-        air = PART_RANDOM;
-        elec = shared_part_collected_value("vinyl_elec");
+        presets["vinyl_air"] = PART_RANDOM;
+        presets["vinyl_elec"] = shared_part_collected_value("vinyl_elec");
     }
-    self cfg_set_int("vinyl_air", air);
-    self cfg_set_int("vinyl_elec", elec);
+    return presets;
+}
+
+// Start Location for Practice Modes (mode_location_info: its tag and frag step). Its Settings row is its own
+// (panzerstart_location_step), with the same disc presets.
+panzerstart_locations()
+{
+    values = [];
+    for(i = 0; i < panzerstart_loc_ids().size; i++) values[i] = i;
+    return mode_location_info("start_loc", values, panzerstart_loc_labels(), PANZERSTART_LOC_GEN4, ::panzerstart_location_presets);
 }
 
 panzerstart_loc()
@@ -466,7 +427,6 @@ panzerstart_box_range(loc, i)
     else if(loc == PANZERSTART_LOC_GEN5) ranges = array(array(full, full), array(5, 15), array(full, full), array(1, 5));
     else if(loc == PANZERSTART_LOC_MOUND) ranges = array(array(full, full), array(full, full), array(5, 10), array(1, 5));
     else if(loc == PANZERSTART_LOC_FAST4) ranges = array(array(full, full), array(0, 0), array(full, full), array(10, 20));
-    else if(loc == PANZERSTART_LOC_CHURCH) ranges = array(array(full, full), array(full, full), array(full, full), array(full, full));
     else ranges = array(array(10, 20), array(0, 0), array(full, full), array(full, full));
     return ranges[i];
 }
@@ -723,8 +683,9 @@ panzerstart_build_menu(root)
     values = [];
     for(i = 0; i < ids.size; i++) values[i] = i;
 
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         set_menu_tag(settings, panzerstart_loc_labels()[loc]);
+        set_menu_location_frag(settings);
         create_option(settings, "Start Location: ^3" + panzerstart_loc_labels()[loc], ::panzerstart_location_step);
         f4b = panzerstart_is_f4b(loc);
         if(f4b)
@@ -732,7 +693,6 @@ panzerstart_build_menu(root)
         else
             self shared_start_time_menu(settings, true);
         if(f4b) add_cfg_choice(settings, "Primary Weapon", "f4b_weapon", array("MP40", "SCAR", "Mk II"));
-        if(loc == PANZERSTART_LOC_CHURCH) create_option(settings, "Zombies Left: ^3" + get_cfg_int("church_left"), ::cfg_increment_int, "church_left", array(1, 5));
         // Ranged boxes get a row, the fixed ones one row per fill: "Gen 4, Mound: full", "Gen 5: empty".
         full = "";
         empty = "";
@@ -758,7 +718,7 @@ panzerstart_build_menu(root)
         }
         if(full != "") create_option(settings, full + ": ^3full", ::panzerstart_no_action);
         if(empty != "") create_option(settings, empty + ": ^3empty", ::panzerstart_no_action);
-        if(loc != PANZERSTART_LOC_CHURCH) create_option(settings, "5th Robot: ^3" + panzerstart_robot5_text(), ::panzerstart_robot5_step);
+        create_option(settings, "5th Robot: ^3" + panzerstart_robot5_text(), ::panzerstart_robot5_step);
         add_cfg_toggle(settings, "Early Gram", "early_gram");
         add_cfg_toggle(settings, "R2L Route", "r2l");
         // Cycle 1 Foot picks the second bunker door: only R2L has a choice.
@@ -779,7 +739,7 @@ panzerstart_default_cfg()
     // each ranged box's souls (PANZERSTART_SOULS_RANDOM or a count in its range,
     // panzerstart_box_range, the church 1 on the standard starts) and the 5th Robot. The old start_box, spawn_box,
     // souls_* and early_gram keys are no longer read.
-    settings_ar["start_loc"] = PANZERSTART_LOC_GEN4;
+    settings_ar["start_loc"] = panzerstart_locations().default_value;
     box_keys = array("souls_gen4", "souls_gen5", "souls_mound", "souls_church");
     for(loc = 0; loc < panzerstart_loc_ids().size; loc++)
     {
@@ -800,7 +760,6 @@ panzerstart_default_cfg()
     settings_ar["auto_round_end"] = 1;       // On by default, as Pre-Ice
     settings_ar["auto_round_end_delay"] = 10; // user, 2026-11-28
     settings_ar["f4b_weapon"] = 0;  // F4B Primary Weapon: 0 MP40, 1 SCAR, 2 Mk II
-    settings_ar["church_left"] = 1; // F4B Church: zombies of round 9 left, 1 to 5
     settings_ar["early_gram"] = 1;  // the mound open at the start, else closed with the gramophone in hand
     settings_ar["stg_start"] = STG_NO;
     settings_ar["trioskip"] = 0;    // Every start time is before the round 12 trio cycle.

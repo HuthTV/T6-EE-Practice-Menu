@@ -81,9 +81,7 @@ postice_segment()
     segment.use_exit = get_cfg_int("start_loc") == POSTICE_LOC_EXIT;
     // Every dial turned to Ice (user, 2026-11-02), the first left as scrambled with Skip First Disc.
     segment.last_disc_aligned = true;
-    // A split at the portal, blue for Ice (user, 2026-11-02).
-    segment.start_split_label = "^4CODE ENTER ^7";
-    if(segment.use_exit) segment.start_split_label = "^4CODE EXIT ^7";
+    // The first split, ENTER or EXIT at the portal, comes from the start condition (shared_start_split_text).
     // Ice code exit has been through the Fire portal: its crystal is up.
     segment.gems = array(ICE);
     if(segment.use_exit) segment.gems[segment.gems.size] = FIRE;
@@ -125,15 +123,17 @@ postice_setup()
 
     if(level.segment.use_exit)
     {
-        // Ice code exit: the staff is emptied on the code (user, 2026-11-28)
+        // Ice code exit: the staff's mag (6 shots) is emptied on the code, the reserve full (user, 2026-11-29)
         self setweaponammoclip(staff.weapname, 0);
-        self setweaponammostock(staff.weapname, 0);
+        self setweaponammostock(staff.weapname, weaponmaxammo(staff.weapname));
         postice_solve_tiles();
     }
     else
         self thread shared_mp40_tile_clue();
 
     self shared_portals_wait();
+    // Ice code exit: Boomhilda in hand, not the staff (user, 2026-11-29: a run walks out with it)
+    if(level.segment.use_exit && self hasweapon("c96_upgraded_zm")) self switchtoweaponimmediate("c96_upgraded_zm");
     level.segment.spots = postice_spots();
     self.kills = 205 + randomint(26) + 1 + postice_kills(); // Pre-Ice's base (round 10 bar 1), its last zombie, round 11's kills
 }
@@ -175,8 +175,8 @@ postice_spots()
 ##############################################################################*/
 postice_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        shared_add_location_choice(settings, "start_loc", array(POSTICE_LOC_ENTER, POSTICE_LOC_EXIT), array("code enter", "code exit"));
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        shared_add_location_choice(settings, postice_locations());
         self shared_start_time_menu(settings);
         create_option(settings, "Zombies Killed: ^3" + postice_kills() + " ^7(of " + practice_round_zombie_count(11) + ")", ::cfg_increment_int, "icecode_kills", array(0, POSTICE_KILLS_MAX));
         add_cfg_toggle(settings, "R2L Route", "r2l");
@@ -197,7 +197,7 @@ postice_default_cfg()
 {
     settings_ar = [];
 
-    settings_ar["start_loc"] = POSTICE_LOC_ENTER; // POSTICE_LOC_*
+    settings_ar["start_loc"] = postice_locations().default_value; // POSTICE_LOC_*
     settings_ar["icecode_kills"] = 0;                // Round 11 zombies killed so far (0 to POSTICE_KILLS_MAX).
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["dt_start"] = 0;
@@ -218,4 +218,10 @@ postice_default_cfg()
     settings_ar = shared_disc_defaults(settings_ar, 1);
     settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+postice_locations()
+{
+    return mode_location_info("start_loc", array(POSTICE_LOC_ENTER, POSTICE_LOC_EXIT), array("code enter", "code exit"), POSTICE_LOC_ENTER);
 }

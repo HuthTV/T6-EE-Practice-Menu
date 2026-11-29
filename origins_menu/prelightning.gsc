@@ -85,8 +85,8 @@ prelightning_setup()
 
 prelightning_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
-        shared_add_location_choice(settings, "lightning_spawn", array(PRELIGHTNING_LOC_CRAFT, PRELIGHTNING_LOC_STG, PRELIGHTNING_LOC_EXIT), array("craft", "STG", "exit"));
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        shared_add_location_choice(settings, prelightning_locations());
         self shared_start_time_menu(settings);
         create_option(settings, "Zombies Left: ^3" + shared_zombies_left_text("lightning_zombies"), ::cfg_increment_int, "lightning_zombies", array(0, 24));
 
@@ -105,7 +105,7 @@ prelightning_default_cfg()
     settings_ar = [];
 
     settings_ar["dt_start"] = 1;
-    settings_ar["lightning_spawn"] = PRELIGHTNING_LOC_EXIT; // Start Location (PRELIGHTNING_LOC_*): Exit by default (user 2026-10-20).
+    settings_ar["lightning_spawn"] = prelightning_locations().default_value; // Start Location (PRELIGHTNING_LOC_*): Exit by default (user 2026-10-20).
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["lightning_zombies"] = 0; // Zombies left in round 14, 0 the full round.
@@ -123,4 +123,10 @@ prelightning_default_cfg()
     settings_ar = shared_disc_defaults(settings_ar, 4);
     settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
+}
+
+// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+prelightning_locations()
+{
+    return mode_location_info("lightning_spawn", array(PRELIGHTNING_LOC_CRAFT, PRELIGHTNING_LOC_STG, PRELIGHTNING_LOC_EXIT), array("craft", "STG", "exit"), PRELIGHTNING_LOC_EXIT);
 }

@@ -345,7 +345,7 @@ fullgame_box_hit_weights(keys)
 
 fullgame_build_menu(root)
 {
-	settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+	settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
 		add_cfg_toggle(settings, "Super Fast Restarts", "turbo_restarts"); // Other modes handle setup timescale themselves.
 
 	self shared_build_categories(root);

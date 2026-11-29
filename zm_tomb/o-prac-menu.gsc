@@ -17,6 +17,7 @@
 #include scripts\zm\origins_menu\hundredkills;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\panzerstart;
+#include scripts\zm\origins_menu\f4bchurch;
 #include scripts\zm\origins_menu\postfire;
 #include scripts\zm\origins_menu\postice;
 #include scripts\zm\origins_menu\postlightning;
@@ -44,6 +45,7 @@ register_modes()
 	level.modes = [];
 	mode_timer(register_mode("fullgame",       "Fullgame",        ::fullgame_initialize,       ::fullgame_run,       ::fullgame_build_menu), true, SPLIT_NML);
 	mode_timer(register_mode("panzerstart",    "Panzer Start",    ::panzerstart_initialize,    ::shared_run_segment, ::panzerstart_build_menu), true, SPLIT_BOXES);
+	mode_timer(register_mode("f4bchurch",   "F4B Church", ::f4bchurch_initialize, ::shared_run_segment, ::f4bchurch_build_menu), true, SPLIT_ICE);
 	mode_timer(register_mode("preice",         "Pre-Ice",         ::preice_initialize,         ::shared_run_segment, ::preice_build_menu), true, SPLIT_ICE);
 	mode_timer(register_mode("postice",        "Post-Ice",        ::postice_initialize,        ::shared_run_segment, ::postice_build_menu), true, SPLIT_WIND);
 	mode_timer(register_mode("prewind",        "Pre-Wind",        ::prewind_initialize,        ::shared_run_segment, ::prewind_build_menu), true, SPLIT_WIND);
@@ -55,13 +57,26 @@ register_modes()
 	mode_timer(register_mode("endingprac",     "Ending",          ::endingprac_initialize,     ::shared_run_segment, ::endingprac_build_menu), true, SPLIT_FREEDOM);
 	mode_timer(register_mode("ironfist",       "Iron Fist",       ::ironfist_initialize,       ::shared_run_segment, ::ironfist_build_menu), true, SPLIT_FREEDOM);
 	mode_timer(register_mode("hundredkills",   "Raise Hell",      ::hundredkills_initialize,   ::shared_run_segment, ::hundredkills_build_menu), true, SPLIT_FREEDOM);
-	register_mode("genprac",        "Gens",            ::genprac_initialize,        ::genprac_run,        ::genprac_build_menu);
-	mode_timer(register_mode("quoteskipwind",  "Quote Skip: Wind", ::quoteskipwind_initialize, ::shared_run_segment, ::quoteskipwind_build_menu), true, SPLIT_ICE);
+	register_mode("genprac",        "Gen G-Strike Practice", ::genprac_initialize, ::genprac_run,        ::genprac_build_menu);
+	// Quote skips in the user's order (2026-11-29): Plane, Wind, Ice, Panzer/Plane, Church, Lightning.
 	mode_timer(register_mode("quoteskipplane", "Quote Skip: Plane", ::quoteskipplane_initialize, ::shared_run_segment, ::quoteskipplane_build_menu), true, SPLIT_WIND);
-	mode_timer(register_mode("quoteskiplightning", "Quote Skip: Lightning", ::quoteskiplightning_initialize, ::shared_run_segment, ::quoteskiplightning_build_menu), true, SPLIT_LIGHTNING);
+	mode_timer(register_mode("quoteskipwind",  "Quote Skip: Wind", ::quoteskipwind_initialize, ::shared_run_segment, ::quoteskipwind_build_menu), true, SPLIT_ICE);
 	mode_timer(register_mode("quoteskipice",   "Quote Skip: Ice", ::quoteskipice_initialize, ::shared_run_segment, ::quoteskipice_build_menu), true, SPLIT_ICE);
+	mode_timer(register_mode("quoteskip",      "Quote Skip: Panzer/Plane", ::quoteskip_initialize, ::shared_run_segment, ::quoteskip_build_menu), true, SPLIT_ICE);
 	mode_timer(register_mode("quoteskipchurch", "Quote Skip: Church", ::quoteskipchurch_initialize, ::shared_run_segment, ::quoteskipchurch_build_menu), true, SPLIT_ICE);
-	mode_timer(register_mode("quoteskip",      "Quote Skip: Plane/Panzer", ::quoteskip_initialize, ::shared_run_segment, ::quoteskip_build_menu), true, SPLIT_ICE);
+	mode_timer(register_mode("quoteskiplightning", "Quote Skip: Lightning", ::quoteskiplightning_initialize, ::shared_run_segment, ::quoteskiplightning_build_menu), true, SPLIT_LIGHTNING);
+
+	// Modes with Start Locations: Practice Modes shows the one each loads with (user, 2026-11-29).
+	mode_locations("panzerstart",   ::panzerstart_locations);
+	mode_locations("preice",        ::preice_locations);
+	mode_locations("postice",       ::postice_locations);
+	mode_locations("prewind",       ::prewind_locations);
+	mode_locations("postwind",      ::postwind_locations);
+	mode_locations("prefire",       ::prefire_locations);
+	mode_locations("postfire",      ::postfire_locations);
+	mode_locations("prelightning",  ::prelightning_locations);
+	mode_locations("postlightning", ::postlightning_locations);
+	mode_locations("endingprac",    ::endingprac_locations);
 
 	// Template for new modes (origins_menu\examplemode.gsc); uncomment it and its
 	// #include to try it.

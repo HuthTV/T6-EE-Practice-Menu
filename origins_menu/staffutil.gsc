@@ -336,8 +336,14 @@ shared_fire_sacrifices()
 
 shared_lightning_puzzles()
 {
-    // Crazy Place: play the three chords in order on the native piano keys. The
-    // native puzzle rings each solved chord for 4 seconds before the next.
+    shared_piano_solve();
+    shared_lightning_relays_solve();
+}
+
+// Crazy Place: play the three chords in order on the native piano keys. The
+// native puzzle rings each solved chord for 4 seconds before the next.
+shared_piano_solve()
+{
     keys = getstructarray("piano_key", "script_noteworthy");
     foreach(chord_name in array("a_minor", "e_minor", "d_minor"))
     {
@@ -352,7 +358,10 @@ shared_lightning_puzzles()
         flag_wait("piano_chord_ringing");
     }
     flag_wait("electric_puzzle_1_complete");
+}
 
+shared_lightning_relays_solve()
+{
     // Overground: turn every relay to carry power from the Lightning generator to
     // the Crazy Place (the same solved positions as shared_relays).
     solved = [];
