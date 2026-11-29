@@ -31,7 +31,6 @@ character_chosen
 character_names
 check_at
 check_blood
-check_done
 craft_angles
 craft_origin
 cursor_color

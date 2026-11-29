@@ -13,10 +13,11 @@
 // watch_one_shot_samantha_clue line for line, plus a state struct per clue (level.shared_story_clues, by trigger
 // notify) that the HUD reads, so the panel shows what the clue thread really does, not a guess from the notifies.
 //
-// HUD (Story VO row, hud_story_vo in basegame.cfg, user 2026-11-26): the Story VO panel (FREE, IN USE, STUCK and the
-// 10 s check) and, above it, a clue panel for the clue that last triggered, with that clue's own information. A
-// Quote Skip mode pins its clue (shared_story_pin), so that panel stays up from the release. Both panels need
-// samantha_intro_done for the clue panel (no clue can play before it, a setup trigger only fails).
+// HUD (Story VO row, hud_story_vo in basegame.cfg, user 2026-11-26): the Story VO panel (INTERRUPTIBLE yes or no, user
+// 2026-11-28, then whether story VO is playing and whether the player's own quote is) and, above it, a clue panel for
+// the clue that holds story VO or last triggered, with that clue's own information. A Quote Skip mode pins its clue
+// (shared_story_pin), so that panel stays up from the release. The clue panel needs samantha_intro_done (no clue can
+// play before it, a setup trigger only fails).
 
 shared_story_map_install()
 {
@@ -136,7 +137,6 @@ shared_story_clue(str_line, str_notify, str_endon)
         }
 
         c.player = e_player;
-        c.check_done = gettime();
         c.check_blood = isdefined(e_player) && isplayer(e_player) && e_player.zombie_vars["zombie_powerup_zombie_blood_on"];
         if(c.check_blood && flag("samantha_intro_done"))
         {
@@ -210,11 +210,14 @@ shared_story_hud_wanted()
     return mode == STORY_HUD_QUOTE_SKIP && isdefined(level.shared_story_pin);
 }
 
-// The clue to show: the pinned one, else the last that changed while it is busy, else a busy one (a robot stomp
-// must not hide a dig's running check, live 2026-11-26), else the last for a few seconds after it went quiet.
+// The clue to show: the one that holds story VO (the one to interrupt), else the pinned one, else the last that
+// changed while it is busy, else a busy one (a robot stomp must not hide a dig's running check, live 2026-11-26),
+// else the last for a few seconds after it went quiet.
 shared_story_focus()
 {
     if(!flag("samantha_intro_done")) return undefined;
+    holder = shared_story_holder();
+    if(isdefined(holder)) return holder;
     busy = undefined;
     foreach(other in level.shared_story_clues)
     {
@@ -242,6 +245,20 @@ shared_story_busy(state)
     return state == CLUE_CHECK || state == CLUE_SAM_WAIT || state == CLUE_VO_WAIT || state == CLUE_QUOTE || state == CLUE_LINE;
 }
 
+// The clue whose end event would lock story VO right now: it holds story_vo_playing, waiting for the player's quote
+// (partial lock) or in Samantha's line (full lock). At most one, story_vo_playing lets one clue in at a time. The
+// flag alone does not say this: about twenty vanilla story lines take it (EE steps, capture zones, the teleporter,
+// promise lines), and none of them leaves it stuck.
+shared_story_holder()
+{
+    if(!isdefined(level.shared_story_clues)) return undefined;
+    foreach(c in level.shared_story_clues)
+    {
+        if(c.state == CLUE_QUOTE || c.state == CLUE_LINE) return c;
+    }
+    return undefined;
+}
+
 shared_story_hud_destroy()
 {
     if(!isdefined(self.story_hud)) return;
@@ -249,17 +266,19 @@ shared_story_hud_destroy()
     self.story_hud = undefined;
 }
 
-// Eight HUD elements: the Story VO panel (background, title, state, check line) and the clue panel above it
-// (background, title with the clue's state, two lines of that clue's information).
+// Eight HUD elements: the Story VO panel (background, INTERRUPTIBLE, YES or NO, one text for both detail lines) and
+// the clue panel above it (background, title with the clue's state, two lines of that clue's information).
 shared_story_hud_build()
 {
     hud = [];
-    hud["vo_bg"] = self shared_story_hud_bg(STORY_HUD_VO_Y, 92);
-    hud["vo_head"] = self shared_story_hud_text(STORY_HUD_VO_Y - 28, 1.4);
-    hud["vo_head"] setText("STORY VO");
+    hud["vo_bg"] = self shared_story_hud_bg(STORY_HUD_VO_TOP + STORY_HUD_VO_HEIGHT / 2, STORY_HUD_VO_HEIGHT);
+    hud["vo_head"] = self shared_story_hud_text(STORY_HUD_VO_TOP + 18, 1.4);
+    hud["vo_head"] setText("INTERRUPTIBLE");
     hud["vo_head"].color = (0.85, 0.85, 0.85);
-    hud["vo_state"] = self shared_story_hud_text(STORY_HUD_VO_Y - 2, 2.6);
-    hud["vo_check"] = self shared_story_hud_text(STORY_HUD_VO_Y + 26, 1.2);
+    hud["vo_state"] = self shared_story_hud_text(STORY_HUD_VO_TOP + 44, 2.6);
+    // Top aligned, two lines of about 15 px each (objective is 17 px a line at 1.4, the menu rows)
+    hud["vo_detail"] = self shared_story_hud_text(STORY_HUD_VO_TOP + 62, 1.2);
+    hud["vo_detail"].aligny = "top";
     hud["clue_bg"] = self shared_story_hud_bg(STORY_HUD_CLUE_Y, 80);
     hud["clue_head"] = self shared_story_hud_text(STORY_HUD_CLUE_Y - 25, 1.2);
     hud["clue_a"] = self shared_story_hud_text(STORY_HUD_CLUE_Y - 1, 1.2);
@@ -318,12 +337,10 @@ shared_story_hud_update(c)
     if(!isdefined(self.story_hud)) self shared_story_hud_build();
     hud = self.story_hud;
 
-    // Story VO panel
-    if(!flag("story_vo_playing")) level.shared_story_stuck = false;
-    if(is_true(level.shared_story_stuck)) shared_story_hud_set(hud["vo_state"], "STUCK", (1, 0.22, 0.22));
-    else if(flag("story_vo_playing")) shared_story_hud_set(hud["vo_state"], "IN USE", (1, 0.6, 0.12));
-    else shared_story_hud_set(hud["vo_state"], "FREE", (0.3, 1, 0.35));
-    self shared_story_check_line(hud["vo_check"], c);
+    // Story VO panel: YES while a clue holds story VO, so its end event now locks it (the clue panel shows which)
+    if(isdefined(shared_story_holder())) shared_story_hud_set(hud["vo_state"], "YES", (0.3, 1, 0.35));
+    else shared_story_hud_set(hud["vo_state"], "NO", (1, 0.3, 0.3));
+    shared_story_hud_set(hud["vo_detail"], self shared_story_detail_text(), (1, 1, 1));
 
     // Clue panel
     if(!isdefined(c))
@@ -339,22 +356,21 @@ shared_story_hud_update(c)
     shared_story_hud_set(hud["clue_b"], lines[2], lines[3]);
 }
 
-// The check line of the Story VO panel: the countdown to the clue's check, then for 4 s whether it found zombie blood
-shared_story_check_line(elem, c)
+// The two detail lines under YES or NO: the story_vo_playing flag (STUCK once a clue's end event left it set) and this
+// player's own quote (vanilla isspeaking, what a clue waits on before Samantha's line). BLOCKED: dontspeak, so a new
+// quote is dropped (create_and_play_dialog returns) and the client skips the effort sounds, while the quote already
+// playing ends normally and story lines still play in the character's voice. Set in Samantha's clue line and left set
+// by a full lock (user 2026-11-28, not "muted": nothing is cut off). ^7 each line: a colour carries over the newline.
+shared_story_detail_text()
 {
-    t = gettime();
-    if(isdefined(c) && c.state == CLUE_CHECK)
-    {
-        shared_story_hud_set(elem, "CHECK IN " + shared_story_tenths(c.check_at - t), (1, 1, 1));
-        return;
-    }
-    if(isdefined(c) && isdefined(c.check_done) && t - c.check_done < 4000)
-    {
-        if(c.check_blood) shared_story_hud_set(elem, "CHECK: IN BLOOD", (0.3, 1, 0.35));
-        else shared_story_hud_set(elem, "CHECK: NO BLOOD", (1, 0.3, 0.3));
-        return;
-    }
-    shared_story_hud_set(elem, "", (1, 1, 1));
+    if(!flag("story_vo_playing")) level.shared_story_stuck = false;
+    vo = "^7NO";
+    if(is_true(level.shared_story_stuck)) vo = "^1STUCK";
+    else if(flag("story_vo_playing")) vo = "^3YES";
+    quote = "^7NO";
+    if(is_true(self.isspeaking)) quote = "^3YES";
+    else if(is_true(self.dontspeak)) quote = "^1BLOCKED";
+    return "^7STORY VO: " + vo + "\n^7PLAYER QUOTE: " + quote;
 }
 
 /*##############################################################################

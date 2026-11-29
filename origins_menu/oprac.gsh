@@ -142,7 +142,8 @@
 #define STORY_HUD_LOCK_HOLD_MS  15000   // and this long after a lock
 #define STORY_HUD_X       34
 #define STORY_HUD_WIDTH   170
-#define STORY_HUD_VO_Y    12    // Story VO panel middle (92 high: -34 to 58)
+#define STORY_HUD_VO_TOP     -34   // Story VO panel top edge
+#define STORY_HUD_VO_HEIGHT  98    // INTERRUPTIBLE, YES or NO, two detail lines (-34 to 64)
 #define STORY_HUD_CLUE_Y  -83   // clue panel middle (80 high: -123 to -43)
 #define TANK_CLUE_RANGE   500   // tank_drop_powerups: distance2dsquared < 250000
 #define GIANT_CLUE_RANGE  1500  // giant robot rumble_and_shake: distance < 1500
