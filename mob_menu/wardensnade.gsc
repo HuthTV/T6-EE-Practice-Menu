@@ -54,7 +54,7 @@ wardensnade_default_cfg()
 
 wardensnade_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         create_option(settings, "Reset Gate", ::wardensnade_reset);
         create_option(settings, "Round: ^3" + get_cfg_int("start_round"), ::cfg_increment_int, "start_round", array(WARDENSNADE_ROUND, 6));
         create_option(settings, "Zombies Left: ^3" + mob_start_zombies_text(), ::cfg_increment_int, "start_zombies", array(START_ZOMBIES_RANDOM, START_ZOMBIES_MAX));

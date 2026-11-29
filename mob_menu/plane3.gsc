@@ -45,7 +45,7 @@ plane3_run()
 
 plane3_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         mob_plane_settings_menu(settings, 3, PLANE3_MAX_ROUND);
         add_cfg_toggle(settings, "Tomahawk", "tomahawk");
 }

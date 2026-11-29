@@ -7,6 +7,7 @@
 #include scripts\zm\utility_core\basegame;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\utility_core\saveslots;
+#include scripts\zm\utility_core\splits;
 
 /*##############################################################################
                               Menu panel layout
@@ -40,7 +41,8 @@
 #define MENU_HOLD_VALUES    10      // A row with this many values or more repeats.
 #define MENU_HOLD_DELAY     400     // Milliseconds held before the first repeat.
 #define MENU_HOLD_STEP      100     // Milliseconds between repeats.
-#define MENU_HOLD_LABEL     "REPEAT" // Controls box text for frag on a row with no hold action (set_option_hold).
+#define MENU_HOLD_LABEL     "REPEAT" // Controls box text for frag held on a row that repeats (menu_row_repeats).
+#define MENU_SELECT_LABEL   "SELECT" // and for frag on any other row: it acts as Enter.
 
 // Two presses on a row that asks first must be this far apart, so a double tap
 // cannot pass (milliseconds).
@@ -50,11 +52,17 @@
 #define MENU_HELP_HEIGHT    83
 #define MENU_HELP_GAP       4       // Between the panel and the box under it.
 #define MENU_ICON_SIZE      56
+#define MENU_ICON_DROP      6       // The emblem sits this far below the box's middle, clear of the list position (user, 2026-11-29).
 
 #define MENU_CURSOR_ALPHA   .45
 #define MENU_CURSOR_HEIGHT  17
 
 #define MENU_TEXT_COLOR        (1, 1, 1)
+#define MENU_TAG_COLOR         "^3"    // Start Location tags: the value colour (user, 2026-11-29: not purple)
+#define MENU_LIVE_COLOR        "^1"    // [live]: red (user, 2026-11-29)
+// The tag column's left edge: just past the widest mode name with a tag, Post-Lightning (user, 2026-11-29), so it
+// stays put while scrolling. An estimate from the rows' font (about 5.8 units a character): tune it by eye.
+#define MENU_TAG_X             (MENU_LEFT + 96)
 #define MENU_BACKGROUND_COLOR  (0, 0, 0)
 
 /*##############################################################################
@@ -66,6 +74,9 @@
 build_menu_tree()
 {
 	root = self.menu.root;
+	// The cfg keys each row's label reads (create_option), for the Reset All rows.
+	self.menu.built = [];
+	level.menu_key_log = [];
 	create_menu(root, undefined, level.mode.label);
 
 	self build_modes_menu(root);
@@ -74,6 +85,8 @@ build_menu_tree()
 		self [[ level.mode.build_menu ]](root);
 	if(isDefined(level.practice_map.build_map_menu))
 		self [[ level.practice_map.build_map_menu ]](root);
+	self add_reset_rows();
+	level.menu_key_log = undefined;
 	self add_saveslots_menu();
 	self add_restore_defaults_option();
 	self build_hud_menu(root);
@@ -86,7 +99,8 @@ build_menu_tree()
 // empty is hidden (sort_root_menu), so each mode shows only the menus it has.
 root_menu_order()
 {
-	return array("gamemodes", "mapsettings", "loadout", "puzzles", "special_ai", "randomness", "victis", "teleport", "afterlife", "tomahawk", "HUD", "cheats", "presets", "general");
+	// Cheats under Settings, Voice Lines right above HUD (user, 2026-11-29).
+	return array("gamemodes", "mapsettings", "cheats", "loadout", "puzzles", "special_ai", "randomness", "victis", "teleport", "afterlife", "tomahawk", "voicelines", "HUD", "presets", "general");
 }
 
 // Stable sort of the root menu's rows by root_menu_order, leaving out submenus with
@@ -104,6 +118,8 @@ sort_root_menu()
 	for(row = 0; row < count; row++)
 	{
 		ranks[row] = unlisted;
+		// A row that asks first (Restore Defaults) goes last.
+		if(self.menu.option_func[root][row] == ::menu_confirm_press) ranks[row] = order.size;
 		if(self.menu.option_func[root][row] != ::enter_menu) continue;
 		for(i = 0; i < order.size; i++)
 			if(order[i] == self.menu.option_arg1[root][row]) ranks[row] = i;
@@ -120,21 +136,120 @@ sort_root_menu()
 		sorted[pos] = row;
 	}
 
-	text = [];
-	func = [];
-	arg1 = [];
-	arg2 = [];
-	for(i = 0; i < sorted.size; i++)
+	// Every per-row array moves with its row (a Settings row's right-hand tag, hold and frag actions).
+	foreach(field in array("text", "func", "arg1", "arg2", "right", "live", "keys", "hold_func", "hold_label", "frag_func", "frag_label"))
 	{
-		text[i] = self.menu.option_text[root][sorted[i]];
-		func[i] = self.menu.option_func[root][sorted[i]];
-		arg1[i] = self.menu.option_arg1[root][sorted[i]];
-		arg2[i] = self.menu.option_arg2[root][sorted[i]];
+		old = self menu_row_field(field, root);
+		moved = [];
+		for(i = 0; i < sorted.size; i++)
+			if(isDefined(old[sorted[i]])) moved[i] = old[sorted[i]];
+		self menu_row_field_set(field, root, moved);
 	}
-	self.menu.option_text[root] = text;
-	self.menu.option_func[root] = func;
-	self.menu.option_arg1[root] = arg1;
-	self.menu.option_arg2[root] = arg2;
+}
+
+// A per-row array of menu by name (sort_root_menu).
+menu_row_field(field, menu)
+{
+	switch(field)
+	{
+		case "text": return self.menu.option_text[menu];
+		case "func": return self.menu.option_func[menu];
+		case "arg1": return self.menu.option_arg1[menu];
+		case "arg2": return self.menu.option_arg2[menu];
+		case "right": return self.menu.option_right[menu];
+		case "live": return self.menu.option_live[menu];
+		case "keys": return self.menu.option_keys[menu];
+		case "hold_func": return self.menu.option_hold_func[menu];
+		case "hold_label": return self.menu.option_hold_label[menu];
+		case "frag_func": return self.menu.option_frag_func[menu];
+		case "frag_label": return self.menu.option_frag_label[menu];
+	}
+	return [];
+}
+
+menu_row_field_set(field, menu, rows)
+{
+	switch(field)
+	{
+		case "text": self.menu.option_text[menu] = rows; break;
+		case "func": self.menu.option_func[menu] = rows; break;
+		case "arg1": self.menu.option_arg1[menu] = rows; break;
+		case "arg2": self.menu.option_arg2[menu] = rows; break;
+		case "right": self.menu.option_right[menu] = rows; break;
+		case "live": self.menu.option_live[menu] = rows; break;
+		case "keys": self.menu.option_keys[menu] = rows; break;
+		case "hold_func": self.menu.option_hold_func[menu] = rows; break;
+		case "hold_label": self.menu.option_hold_label[menu] = rows; break;
+		case "frag_func": self.menu.option_frag_func[menu] = rows; break;
+		case "frag_label": self.menu.option_frag_label[menu] = rows; break;
+	}
+}
+
+/*##############################################################################
+                              Reset All rows
+##############################################################################*/
+// Loadout & Items, Puzzles & Map State, Special AI and RNG end with Reset All to Default (user, 2026-11-29): every
+// mode setting a row under that menu shows, its submenus included, goes back to the mode's default. A row's keys are
+// the cfg keys read while its label was built (get_cfg_int and get_cfg_float log them, create_option takes them) plus
+// a key or key array it acts on. A key that a row outside the menu also reads (a Start Location read while building)
+// is left alone, so the reset never moves a setting the menu does not own. Applies on restart, as any setting.
+reset_menu_ids()
+{
+	return array("loadout", "puzzles", "special_ai", "randomness");
+}
+
+add_reset_rows()
+{
+	if(!isDefined(level.mode_cfg) || !isDefined(level.mode_cfg_defaults)) return;
+	foreach(category in reset_menu_ids())
+	{
+		if(!isDefined(self.menu.option_text[category]) || !self.menu.option_text[category].size) continue;
+		if(!self menu_was_built(category)) continue;
+		inside = [];
+		outside = [];
+		foreach(menu in self.menu.built)
+		{
+			if(!isDefined(self.menu.option_keys[menu])) continue;
+			in_category = self menu_is_under(menu, category);
+			foreach(keys in self.menu.option_keys[menu])
+				foreach(key in keys)
+				{
+					if(in_category) inside[key] = true;
+					else outside[key] = true;
+				}
+		}
+		reset = [];
+		foreach(key in getArrayKeys(inside))
+			if(!isDefined(outside[key]) && isDefined(level.mode_cfg_defaults[key])) reset[reset.size] = key;
+		if(reset.size) self create_confirm_option(category, "Reset All to Default", "Confirm Reset All", ::menu_reset_keys, reset, self.menu.title[category]);
+	}
+}
+
+menu_was_built(menu)
+{
+	foreach(built in self.menu.built)
+		if(built == menu) return true;
+	return false;
+}
+
+// menu is category or one of its submenus, at any depth.
+menu_is_under(menu, category)
+{
+	for(depth = 0; isDefined(menu) && depth < 10; depth++)
+	{
+		if(menu == category) return true;
+		menu = self.menu.parent[menu];
+	}
+	return false;
+}
+
+menu_reset_keys(keys, title)
+{
+	foreach(key in keys)
+		level.mode_cfg[key] = level.mode_cfg_defaults[key];
+	write_config(level.mode_cfg, level.mode_cfg_str);
+	self iprintln(title + " reset to default");
+	self refresh_menu();
 }
 
 build_modes_menu(root)
@@ -147,7 +262,17 @@ build_modes_menu(root)
 	{
 		mode = level.modes[i];
 		if(mode_is_implemented(mode))
-			create_option(modes, mode.label + " " + gamemode_live_tag(mode.name), ::set_gamemode, mode.name);
+		{
+			// "Pre-Ice   [floor]   [live]": the Start Location it loads with (mode_location_tag) in the tag column,
+			// [live] at the right edge (user, 2026-11-29).
+			live = gamemode_live_tag(mode.name);
+			location = mode_location_tag(mode);
+			create_option(modes, mode.label, ::set_gamemode, mode.name);
+			if(location != "") set_option_right(modes, location);
+			if(live != "") set_option_live(modes, live);
+			// Frag steps the location before the mode is picked (mode_location_step).
+			if(location != "") set_option_frag(modes, ::mode_location_step, "START LOCATION");
+		}
 		else
 			create_option(modes, "-" + mode.label + " ", ::menu_not_implemented);
 	}
@@ -160,10 +285,8 @@ build_modes_menu(root)
 add_restore_defaults_option()
 {
 	if(!isDefined(self.menu.option_text["mapsettings"]) || !isDefined(level.mode_cfg_defaults)) return;
-	// A mode without slots has no Presets menu.
-	menu = "presets";
-	if(!saveslots_available()) menu = "mapsettings";
-	create_confirm_option(menu, "Restore " + level.mode.label + " Defaults", "Confirm Restore Defaults", ::restore_mode_defaults);
+	// In the main menu, its last row (user, 2026-11-29: was the last row of Presets).
+	create_confirm_option(self.menu.root, "Restore " + level.mode.label + " Defaults", "Confirm Restore Defaults", ::restore_mode_defaults);
 }
 
 // A row that asks first: the first press arms it, a second press runs func.
@@ -350,12 +473,7 @@ build_hud_menu(root)
 build_cheats_menu(root)
 {
 	cheats = add_submenu(root, "cheats", "Cheats");
-		add_cfg_toggle(cheats, "OOPA Death", "oopa");
-		create_option(cheats, "Demigod: " + int_compare(self.demigod), ::toggle_demigod);
-		create_option(cheats, "Docile Zombies: " + int_compare(self.docile), ::toggle_docile);
-		create_option(cheats, "Zombie Spawns: " + int_compare(flag("spawn_zombies")), ::toggle_zombie_spawns);
-		add_cfg_toggle(cheats, "Infinite Ammo", "infinite_ammo");
-		add_cfg_toggle(cheats, "Follow Throws", "follow_throws");
+		// Give Drop first, Open Doors second (user, 2026-11-29).
 		drops = add_submenu(cheats, "drops", "Give Drop");
 			add_drop_option(drops, "Nuke", "nuke");
 			add_drop_option(drops, "Max Ammo", "full_ammo");
@@ -364,9 +482,15 @@ build_cheats_menu(root)
 			add_drop_option(drops, "Zombie Blood", "zombie_blood");
 			add_drop_option(drops, "Fire Sale", "fire_sale");
 			add_drop_option(drops, "Blood Money", "bonus_points_player");
+		create_option(cheats, "Open Doors", ::open_all_doors);
+		add_cfg_toggle(cheats, "OOPA Death", "oopa");
+		create_option(cheats, "Demigod: " + int_compare(self.demigod), ::toggle_demigod);
+		create_option(cheats, "Docile Zombies: " + int_compare(self.docile), ::toggle_docile);
+		create_option(cheats, "Zombie Spawns: " + int_compare(flag("spawn_zombies")), ::toggle_zombie_spawns);
+		add_cfg_toggle(cheats, "Infinite Ammo", "infinite_ammo");
+		add_cfg_toggle(cheats, "Follow Throws", "follow_throws");
 		create_option(cheats, "PaP Weapon", ::upgrade_weapon);
 		create_option(cheats, "Max Points", ::set_points, 1000000);
-		create_option(cheats, "Open Doors", ::open_all_doors);
 	if(isDefined(level.practice_map.build_cheats))
 		self [[ level.practice_map.build_cheats ]](cheats);
 }
@@ -396,6 +520,12 @@ create_menu(menu, parent, title)
 	self.menu.option_arg2[menu] = [];
 	self.menu.option_hold_func[menu] = [];
 	self.menu.option_hold_label[menu] = [];
+	self.menu.option_frag_func[menu] = [];
+	self.menu.option_frag_label[menu] = [];
+	self.menu.option_right[menu] = [];
+	self.menu.option_live[menu] = [];
+	self.menu.option_keys[menu] = [];
+	if(isDefined(self.menu.built)) self.menu.built[self.menu.built.size] = menu;
 }
 
 create_option(menu, text, func, arg1, arg2)
@@ -405,6 +535,36 @@ create_option(menu, text, func, arg1, arg2)
 	self.menu.option_func[menu][index] = func;
 	self.menu.option_arg1[menu][index] = arg1;
 	self.menu.option_arg2[menu][index] = arg2;
+
+	// The cfg keys this row's label read (get_cfg_int, during build_menu_tree), plus the key it acts on.
+	keys = [];
+	if(isDefined(level.menu_key_log))
+	{
+		keys = level.menu_key_log;
+		level.menu_key_log = [];
+	}
+	if(isDefined(arg1) && isstring(arg1)) keys[keys.size] = arg1;
+	else if(isDefined(arg1) && isarray(arg1))
+	{
+		foreach(key in arg1)
+			if(isstring(key)) keys[keys.size] = key;
+	}
+	self.menu.option_keys[menu][index] = keys;
+}
+
+// Gives the last row of menu text in the right-hand column, right-aligned so every row's tag lines up (user,
+// 2026-11-29: Practice Modes' live and Start Location tags, a Settings row's Start Location).
+set_option_right(menu, text)
+{
+	index = self.menu.option_text[menu].size - 1;
+	self.menu.option_right[menu][index] = text;
+}
+
+// Gives the last row of menu text at the right edge, right-aligned (Practice Modes' [live]).
+set_option_live(menu, text)
+{
+	index = self.menu.option_text[menu].size - 1;
+	self.menu.option_live[menu][index] = text;
 }
 
 // Gives the last row of menu a hold action: a tap on frag still acts as Enter, but
@@ -416,6 +576,16 @@ set_option_hold(menu, func, label)
 	index = self.menu.option_text[menu].size - 1;
 	self.menu.option_hold_func[menu][index] = func;
 	self.menu.option_hold_label[menu][index] = label;
+}
+
+// Gives the last row of menu a frag action: a press on frag runs func(arg1, arg2) instead of acting as Enter, once
+// per press (Practice Modes: a mode's next Start Location, user 2026-11-29). label names it in the controls box while
+// the cursor is on the row.
+set_option_frag(menu, func, label)
+{
+	index = self.menu.option_text[menu].size - 1;
+	self.menu.option_frag_func[menu][index] = func;
+	self.menu.option_frag_label[menu][index] = label;
 }
 
 // Adds a ">label" row to parent that opens the new submenu id, and returns id.
@@ -592,7 +762,13 @@ initialize_menu()
 				arg2 = self.menu.option_arg2[menu][index];
 
 				hold_func = self.menu.option_hold_func[menu][index];
-				if(isDefined(hold_func) && self fragbuttonpressed() && !self actionslotthreebuttonpressed())
+				frag_func = self.menu.option_frag_func[menu][index];
+				if(isDefined(frag_func) && self fragbuttonpressed() && !self actionslotthreebuttonpressed())
+				{
+					// Frag on a row with a frag action: that action, not Enter's.
+					self thread [[ frag_func ]](arg1, arg2);
+				}
+				else if(isDefined(hold_func) && self fragbuttonpressed() && !self actionslotthreebuttonpressed())
 				{
 					// Frag on a row with a hold action: released early it steps as
 					// Enter does, held it runs the hold action.
@@ -674,7 +850,8 @@ menu_offhand_guard()
 	}
 	if(self menu_open() || holding_chord_key)
 	{
-		if(isDefined(self.menu.offhand_blocked)) return;
+		// Every tick, not once: the game re-enables offhands itself (a perk drink ending, a Crazy Place teleport),
+		// and a frag press on a Practice Modes row threw a grenade (user, 2026-11-29).
 		self disableoffhandweapons();
 		self.menu.offhand_blocked = true;
 	}
@@ -880,13 +1057,31 @@ menu_load_state()
 	}
 }
 
-// Adds " [tag]" to the row that opens menu.
+// Frag on the row that opens menu (the mode's Settings row) steps the live mode's Start Location, as on its
+// Practice Modes row (user, 2026-11-29). The mode must be registered with mode_locations.
+set_menu_location_frag(menu)
+{
+	parent = self.menu.parent[menu];
+	for(row = 0; row < self.menu.option_text[parent].size; row++)
+		if(self.menu.option_func[parent][row] == ::enter_menu && self.menu.option_arg1[parent][row] == menu)
+		{
+			self.menu.option_frag_func[parent][row] = ::mode_location_step_live;
+			self.menu.option_frag_label[parent][row] = "START LOCATION";
+		}
+}
+
+mode_location_step_live()
+{
+	self mode_location_step(level.gamemode);
+}
+
+// Adds " [tag]" to the row that opens menu, inline (the Settings row, user 2026-11-29: no tag column there).
 set_menu_tag(menu, tag)
 {
 	parent = self.menu.parent[menu];
 	for(row = 0; row < self.menu.option_text[parent].size; row++)
 		if(self.menu.option_func[parent][row] == ::enter_menu && self.menu.option_arg1[parent][row] == menu)
-			self.menu.option_text[parent][row] += " ^9[^3" + tag + "^9]";
+			self.menu.option_text[parent][row] += " ^9[" + MENU_TAG_COLOR + tag + "^9]";
 }
 
 // The game draws only so many HUD elements, and the player's own HUDs share them:
@@ -921,34 +1116,71 @@ draw_menu()
 	self.menu.hud["SubTitle"].color = level.practice_map.header_text_color;
 	self.menu.hud["SubTitle"] thread hud_fade(1, .1);
 
-	self.menu.help_label = MENU_HOLD_LABEL;
-	self.menu.hud["Help"] = self create_text(menu_help_text(MENU_HOLD_LABEL), "small", 1.2, "TOPLEFT", MENU_LEFT + 5, MENU_BOTTOM + MENU_HELP_GAP + 5, 1);
+	self.menu.help_label = menu_frag_line(MENU_SELECT_LABEL, true);
+	self.menu.hud["Help"] = self create_text(menu_help_text(menu_frag_line(MENU_SELECT_LABEL, true)), "small", 1.2, "TOPLEFT", MENU_LEFT + 5, MENU_BOTTOM + MENU_HELP_GAP + 5, 1);
 	// The map's emblem, right of the controls.
 	if(isDefined(level.practice_map.menu_icon))
-		self.menu.hud["Icon"] = self create_rectangle(MENU_RIGHT - MENU_ICON_SIZE / 2 - 10, MENU_BOTTOM + MENU_HELP_GAP + MENU_HELP_HEIGHT / 2, MENU_ICON_SIZE, MENU_ICON_SIZE, MENU_TEXT_COLOR, level.practice_map.menu_icon, 6, 1);
+		self.menu.hud["Icon"] = self create_rectangle(MENU_RIGHT - MENU_ICON_SIZE / 2 - 10, MENU_BOTTOM + MENU_HELP_GAP + MENU_HELP_HEIGHT / 2 + MENU_ICON_DROP, MENU_ICON_SIZE, MENU_ICON_SIZE, MENU_TEXT_COLOR, level.practice_map.menu_icon, 6, 1);
 
 	self.menu.hud["Rows"] = self create_text("", "objective", 1.4, "TOPLEFT", MENU_LEFT + 7, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2, 1);
 
-	// "5/13" on a list longer than the visible rows, in the last row's right corner.
-	self.menu.hud["Position"] = self create_text("", "small", 1.2, "RIGHT", MENU_RIGHT - 6, MENU_FIRST_ROW_Y + (MENU_ROWS - 1) * MENU_ROW_SPACING, 1);
+	// The tag column (set_option_right), one text left-aligned at MENU_TAG_X, and the right edge (set_option_live),
+	// one text right-aligned. They took the place of the "5/13" element, now in the header (update_scrollbar), so
+	// the menu has 13 elements. Separate texts also keep each short: the rows' one text went past the hud text
+	// limit on Practice Modes once every Start Location had a tag (every row vanished, user 2026-11-29).
+	self.menu.hud["RowsRight"] = self create_text("", "objective", 1.4, "TOPLEFT", MENU_TAG_X, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2, 1);
+	// "5/22" on a list longer than the visible rows, top right of the controls box (user, 2026-11-29).
+	self.menu.hud["Position"] = self create_text("", "small", 1.2, "TOPRIGHT", MENU_RIGHT - 6, MENU_BOTTOM + MENU_HELP_GAP + 5, 1);
+	self.menu.hud["RowsLive"] = self create_text("", "objective", 1.4, "TOPRIGHT", MENU_RIGHT - 7, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2, 1);
 }
 
-// The controls box. label is what holding frag does on the highlighted row.
-menu_help_text(label)
+// The controls box. frag_line is its first line (menu_frag_line).
+menu_help_text(frag_line)
 {
-	return "^7HOLD [^3[{+frag}]^7] " + label + "\n^7UP/DOWN [^3[{+actionslot 1}]^7]/[^3[{+actionslot 2}]^7]\n^7SELECT/EXIT [^3[{+actionslot 3}]^7]/[^3[{+actionslot 4}]^7]\n^7CLOSE [^3[{+melee}]^7]\n^3\"help\" ^7IN CHAT";
+	return frag_line + "\n^7UP/DOWN [^3[{+actionslot 1}]^7]/[^3[{+actionslot 2}]^7]\n^7SELECT/EXIT [^3[{+actionslot 3}]^7]/[^3[{+actionslot 4}]^7]\n^7CLOSE [^3[{+melee}]^7]\n^3\"help\" ^7IN CHAT";
 }
 
-// The controls box names the highlighted row's hold action, REPEAT on other rows.
-// Only a change rewrites the text.
+// What frag does on the highlighted row: "START LOCATION [G]" for a press (tap), "HOLD [G] REPEAT" for a hold.
+menu_frag_line(label, tap)
+{
+	if(tap) return "^7" + label + " [^3[{+frag}]^7]";
+	return "^7HOLD [^3[{+frag}]^7] " + label;
+}
+
+// The controls box names what frag does on the highlighted row (user, 2026-11-29: REPEAT on every row made no
+// sense): its frag action, its hold action, HOLD REPEAT on a row that repeats while held (menu_row_repeats), else
+// SELECT, as frag acts as Enter there. Only a change rewrites the text.
 menu_update_help(menu, cursor)
 {
-	label = MENU_HOLD_LABEL;
-	if(isDefined(self.menu.option_hold_label[menu]) && isDefined(self.menu.option_hold_label[menu][cursor]))
-		label = self.menu.option_hold_label[menu][cursor];
-	if(!isDefined(self.menu.hud["Help"]) || label == self.menu.help_label) return;
-	self.menu.help_label = label;
-	self.menu.hud["Help"] setTextUnlimited(menu_help_text(label));
+	line = menu_frag_line(MENU_SELECT_LABEL, true);
+	if(self menu_row_repeats(menu, cursor)) line = menu_frag_line(MENU_HOLD_LABEL, false);
+	if(isDefined(self.menu.option_frag_label[menu]) && isDefined(self.menu.option_frag_label[menu][cursor]))
+		line = menu_frag_line(self.menu.option_frag_label[menu][cursor], true);
+	else if(isDefined(self.menu.option_hold_label[menu]) && isDefined(self.menu.option_hold_label[menu][cursor]))
+		line = menu_frag_line(self.menu.option_hold_label[menu][cursor], false);
+	if(!isDefined(self.menu.hud["Help"]) || line == self.menu.help_label) return;
+	self.menu.help_label = line;
+	self.menu.hud["Help"] setTextUnlimited(menu_help_text(line));
+}
+
+// Whether holding frag repeats the row: what cfg_increment_int, cfg_increment_held and the map's own repeating
+// steps (level.practice_map.repeat_funcs) raise step_repeats for.
+menu_row_repeats(menu, cursor)
+{
+	if(!isDefined(self.menu.option_func[menu]) || !isDefined(self.menu.option_func[menu][cursor])) return false;
+	func = self.menu.option_func[menu][cursor];
+	if(func == ::cfg_increment_held || func == ::practice_custom_time_step) return true;
+	if(func == ::cfg_increment_int)
+	{
+		range = self.menu.option_arg2[menu][cursor];
+		return isDefined(range) && range[1] - range[0] + 1 >= MENU_HOLD_VALUES;
+	}
+	if(isDefined(level.practice_map.repeat_funcs))
+	{
+		foreach(repeat in level.practice_map.repeat_funcs)
+			if(func == repeat) return true;
+	}
+	return false;
 }
 
 update_scrollbar()
@@ -968,6 +1200,8 @@ update_scrollbar()
 
 	// One text for all rows. ^7 each line: a colour carries over the newline.
 	text = "";
+	right = "";
+	live = "";
 	percents = 0;
 	for(row = 0; row < MENU_ROWS; row++)
 	{
@@ -982,22 +1216,30 @@ update_scrollbar()
 				line = MENU_PERCENT_PAD + getsubstr(line, 2, line.size);
 			}
 			text += "^7" + line;
+			if(isDefined(self.menu.option_right[menu]) && isDefined(self.menu.option_right[menu][index])) right += "^7" + self.menu.option_right[menu][index];
+			if(isDefined(self.menu.option_live[menu]) && isDefined(self.menu.option_live[menu][index])) live += "^7" + self.menu.option_live[menu][index];
 		}
 		text += "\n";
+		right += "\n";
+		live += "\n";
 
 		if(index == cursor && isDefined(self.menu.hud["Cursor"]))
 			self.menu.hud["Cursor"] setPoint("CENTER", "CENTER", MENU_X, MENU_FIRST_ROW_Y + row * MENU_ROW_SPACING);
 	}
 	if(isDefined(self.menu.hud["Rows"])) self.menu.hud["Rows"] setTextUnlimited(text);
+	if(isDefined(self.menu.hud["RowsRight"])) self.menu.hud["RowsRight"] setTextUnlimited(right);
+	if(isDefined(self.menu.hud["RowsLive"])) self.menu.hud["RowsLive"] setTextUnlimited(live);
 	self menu_update_help(menu, cursor);
 	self menu_hide_percents(percents);
 
 	self menu_save_state();
-	if(!isDefined(self.menu.hud["Position"])) return;
+	if(!isDefined(self.menu.hud["SubTitle"])) return;
 
+	self.menu.hud["SubTitle"] setTextUnlimited(self.menu.title[menu]);
+	// "5/22": numbers in the value colour, the slash white.
 	position = "";
-	if(count > MENU_ROWS) position = "^3" + (cursor + 1) + "/" + count;
-	self.menu.hud["Position"] setTextUnlimited(position);
+	if(count > MENU_ROWS) position = "^3" + (cursor + 1) + "^7/^3" + count;
+	if(isDefined(self.menu.hud["Position"])) self.menu.hud["Position"] setTextUnlimited(position);
 
 	// The title makes way for the note: no element of its own.
 	title = level.menu_title;
@@ -1083,7 +1325,7 @@ menu_not_implemented()
 gamemode_live_tag( mode )
 {
 	if(level.gamemode == mode)
-		return "^9[^3live^9]";
+		return "^9[" + MENU_LIVE_COLOR + "live^9]";
 	else
 		return "";
 }

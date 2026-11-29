@@ -85,7 +85,7 @@ buriedfullgame_default_cfg()
 
 buriedfullgame_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         add_cfg_toggle(settings, "3% Drops", "percent_drops");
         add_cfg_toggle(settings, "Ghost Vulture", "ghost_vulture", "^2yes", "^3no");
 

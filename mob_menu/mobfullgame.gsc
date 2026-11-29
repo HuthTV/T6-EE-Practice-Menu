@@ -42,7 +42,7 @@ mobfullgame_run()
 
 mobfullgame_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         add_cfg_choice(settings, "Key Location", "key_location", array("random", "east (cafe)", "west"));
         add_cfg_choice(settings, "Door Spawn", "door_spawn_spot", array("random", "1", "2", "3", "4"));
         add_cfg_toggle(settings, "Second Drop Nuke", "second_drop_nuke");

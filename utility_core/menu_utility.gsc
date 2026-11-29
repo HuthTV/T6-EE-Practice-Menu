@@ -105,6 +105,111 @@ register_mode(name, label, initialize, run, build_menu)
 }
 
 /*##############################################################################
+                              Start Location tags
+##############################################################################*/
+// A mode with Start Locations shows the one it loads with after its row in Practice Modes (user, 2026-11-29), so
+// picking a mode tells which start it gives. A map registers each such mode's info function after its modes:
+// mode_locations(name, ::<mode>_locations). The mode's own Start Location row uses the same info.
+
+// The cfg key, its values and labels in row order, and the default value. presets (optional) is a function of a
+// location value returning other settings that location sets, as an array of key to value (Panzer Start's discs).
+mode_location_info(key, values, labels, default_value, presets)
+{
+    info = spawnstruct();
+    info.key = key;
+    info.values = values;
+    info.labels = labels;
+    info.default_value = default_value;
+    info.presets = presets;
+    return info;
+}
+
+mode_locations(name, info_func)
+{
+    foreach(mode in level.modes)
+        if(mode.name == name) mode.location_info = info_func;
+}
+
+// The index of a saved value (a cfg string or an int: made a string first, comparing the two types is a script error),
+// the default's for a value no longer listed.
+mode_location_index(info, value)
+{
+    text = "";
+    if(isdefined(value)) text = "" + value;
+    if(text != "")
+    {
+        for(i = 0; i < info.values.size; i++)
+            if(int(text) == info.values[i]) return i;
+    }
+    for(i = 0; i < info.values.size; i++)
+        if(info.values[i] == info.default_value) return i;
+    return 0;
+}
+
+mode_location_label(info, value)
+{
+    return info.labels[mode_location_index(info, value)];
+}
+
+// The location a mode loads with: the live mode's current setting, another mode's saved one (read once a game and kept
+// up to date by mode_location_step, nothing else writes it before that mode loads), undefined for the default.
+mode_location_value(mode, info)
+{
+    if(level.gamemode == mode.name) return level.mode_cfg[info.key];
+    if(!isdefined(level.mode_location_saved)) level.mode_location_saved = [];
+    if(!isdefined(level.mode_location_saved[mode.name]))
+    {
+        saved = "";
+        file_name = level.practice_map.cfg_dir + mode.name + ".cfg";
+        if(fs_testfile(file_name))
+        {
+            settings = read_config(file_name);
+            if(isdefined(settings[info.key])) saved = settings[info.key];
+        }
+        level.mode_location_saved[mode.name] = saved;
+    }
+    return level.mode_location_saved[mode.name];
+}
+
+// Frag on a Practice Modes row (user, 2026-11-29): the mode's next Start Location, before picking the mode. The live
+// mode sets it as its own Settings row does, another mode gets it written into its cfg (a mode never opened gets a cfg
+// holding only these keys, its defaults fill the rest when it loads). Applies when that mode loads.
+mode_location_step(name)
+{
+    mode = undefined;
+    foreach(m in level.modes)
+        if(m.name == name) mode = m;
+    if(!isdefined(mode) || !isdefined(mode.location_info)) return;
+    info = [[ mode.location_info ]]();
+    next = info.values[(mode_location_index(info, mode_location_value(mode, info)) + 1) % info.values.size];
+    presets = [];
+    if(isdefined(info.presets)) presets = [[ info.presets ]](next);
+
+    if(level.gamemode == name)
+    {
+        self cfg_set_int(info.key, next);
+        foreach(key in getarraykeys(presets)) self cfg_set_int(key, presets[key]);
+        return;
+    }
+    file_name = level.practice_map.cfg_dir + name + ".cfg";
+    settings = [];
+    if(fs_testfile(file_name)) settings = read_config(file_name);
+    settings[info.key] = next;
+    foreach(key in getarraykeys(presets)) settings[key] = presets[key];
+    write_config(settings, file_name);
+    level.mode_location_saved[name] = "" + next;
+    self refresh_menu();
+}
+
+// "[location]" for a mode's Practice Modes row (mode_location_value), "" for a mode without locations.
+mode_location_tag(mode)
+{
+    if(!isdefined(mode.location_info)) return "";
+    info = [[ mode.location_info ]]();
+    return "^9[^3" + mode_location_label(info, mode_location_value(mode, info)) + "^9]";
+}
+
+/*##############################################################################
                               HUD placement
 ##############################################################################*/
 // An element anchored past a screen edge (a negative x on the left, a positive x
@@ -283,6 +388,9 @@ get_mode(name)
 set_gamemode(mode)
 {
     setDvar(level.practice_map.mode_dvar, mode);
+    // The new mode opens on the main page, never back in Practice Modes (user, 2026-11-29): its root is the mode name
+    // (menu_load_state reads "mode|current menu|cursors").
+    setDvar(level.practice_map.mode_dvar + "_state", mode + "|" + mode + "|");
     setDvar("timescale", 1);
     map_restart();
 }
@@ -321,6 +429,8 @@ destroy_array(array)
 
 get_cfg_int(setting)
 {
+    // While the menu builds, the keys a row's label reads (create_option, Reset All rows).
+    if(isDefined(level.menu_key_log)) level.menu_key_log[level.menu_key_log.size] = setting;
     // Check mode_cfg first (primary), then fallback to base_cfg
     if(isDefined(level.mode_cfg) && isDefined(level.mode_cfg[setting]))
         return int(level.mode_cfg[setting]);
@@ -332,6 +442,7 @@ get_cfg_int(setting)
 
 get_cfg_float(setting)
 {
+    if(isDefined(level.menu_key_log)) level.menu_key_log[level.menu_key_log.size] = setting;
     if(isDefined(level.mode_cfg[setting]))
         return float(level.mode_cfg[setting]);
     else if(isDefined(level.base_cfg[setting]))

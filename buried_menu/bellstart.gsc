@@ -46,7 +46,7 @@ bellstart_run()
 
 bellstart_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         practice_custom_time_menu(settings);
         create_option(settings, "Zombies Left: ^3" + get_cfg_int("start_zombies"), ::cfg_increment_int, "start_zombies", array(1, 3));
         add_cfg_toggle(settings, "Trample Steam", "springpad_placed", "^2placed", "^3in hand");

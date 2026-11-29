@@ -80,7 +80,7 @@ endingemp_default_cfg()
 
 endingemp_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         practice_custom_time_menu(settings);
         add_cfg_choice(settings, "Second Gun", "emp_second_gun", array("pistol", "MP5"));
         add_cfg_toggle(settings, "Bowie Knife", "emp_bowie");

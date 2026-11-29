@@ -72,7 +72,7 @@ dierisefullgame_default_cfg()
 
 dierisefullgame_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         add_cfg_choice(settings, "Spawn Building Perk", "spawn_perk", array("random", "Speed Cola", "Who's Who"));
 
         elevators = add_submenu(settings, "elevators", "Elevators", "Elevators");

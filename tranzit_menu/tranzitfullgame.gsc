@@ -92,7 +92,7 @@ tranzitfullgame_default_cfg()
 
 tranzitfullgame_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", level.mode.label + " Settings", level.mode.label);
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         tranzit_drop_menu(settings);
 
         box = add_submenu(settings, "box", "Mystery Box", "Box");
