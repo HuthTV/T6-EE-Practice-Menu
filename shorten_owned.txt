@@ -70,6 +70,7 @@ hud_aspect
 hud_left_shift
 ice_parts
 ice_route
+ironfist_last_panzer
 kill_plane
 last_disc_aligned
 last_round

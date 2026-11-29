@@ -77,6 +77,7 @@ register_modes()
 	mode_locations("prelightning",  ::prelightning_locations);
 	mode_locations("postlightning", ::postlightning_locations);
 	mode_locations("endingprac",    ::endingprac_locations);
+	mode_locations("ironfist",      ::ironfist_locations);
 
 	// Template for new modes (origins_menu\examplemode.gsc); uncomment it and its
 	// #include to try it.
