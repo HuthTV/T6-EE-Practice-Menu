@@ -5,6 +5,7 @@
 #include maps\mp\gametypes_zm\_hud_message;
 
 #include scripts\zm\utility_core\basegame;
+#include scripts\zm\utility_core\giveitems;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\utility_core\saveslots;
 #include scripts\zm\utility_core\splits;
@@ -483,6 +484,8 @@ build_cheats_menu(root)
 			add_drop_option(drops, "Fire Sale", "fire_sale");
 			add_drop_option(drops, "Blood Money", "bonus_points_player");
 		create_option(cheats, "Open Doors", ::open_all_doors);
+		self build_give_weapon_menu(cheats);
+		self build_give_perk_menu(cheats);
 		add_cfg_toggle(cheats, "OOPA Death", "oopa");
 		create_option(cheats, "Demigod: " + int_compare(self.demigod), ::toggle_demigod);
 		create_option(cheats, "Docile Zombies: " + int_compare(self.docile), ::toggle_docile);

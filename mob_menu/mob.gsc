@@ -28,6 +28,7 @@ mob_practice_map()
     map.initialize = ::mob_initialize;
     map.build_hud = ::mob_build_hud;
     map.build_cheats = ::mob_build_cheats;
+    map.give_weapon = ::mob_give_listed_weapon;
     map.build_map_menu = ::mob_build_root_menus;
     map.base_cfg_defaults = ::mob_base_cfg_defaults;
     map.character_names = array("Finn", "Sal", "Billy", "Arlington");
@@ -322,6 +323,35 @@ mob_give_tomahawk()
     self takeweapon("zombie_tomahawk_flourish");
     self giveweapon("bouncing_tomahawk_zm");
     self givemaxammo("bouncing_tomahawk_zm");
+}
+
+// Give Weapon's map hook: the game reads the tomahawk from its own fields, not only from the weapon.
+mob_give_listed_weapon(weapon)
+{
+    switch(weapon)
+    {
+        case "bouncing_tomahawk_zm":
+            self mob_give_tomahawk();
+            return true;
+        case "upgraded_tomahawk_zm":
+            self mob_give_upgraded_tomahawk();
+            return true;
+    }
+    return false;
+}
+
+// As its pickup (vanilla tomahawk_pickup_trigger), without the flourish. It replaces the normal one.
+mob_give_upgraded_tomahawk()
+{
+    if(self hasweapon("upgraded_tomahawk_zm")) return;
+    old = self get_player_tactical_grenade();
+    if(isdefined(old) && self hasweapon(old)) self takeweapon(old);
+    self.current_tomahawk_weapon = "upgraded_tomahawk_zm";
+    self giveweapon("upgraded_tomahawk_zm");
+    self givemaxammo("upgraded_tomahawk_zm");
+    self set_player_tactical_grenade("upgraded_tomahawk_zm");
+    self setclientfieldtoplayer("tomahawk_in_use", 1);
+    self setclientfieldtoplayer("upgraded_tomahawk_in_use", 1);
 }
 
 /*##############################################################################

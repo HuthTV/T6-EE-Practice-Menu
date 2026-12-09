@@ -3932,19 +3932,25 @@ shared_segment()
     return segment;
 }
 
-// Vanilla one_inch_punch_melee_attack for an upgraded punch, without the flourish
-// (no weapon switch, no animation, user 2026-11-04): the elemental punch replaces
-// the melee weapon at once. Waits like shared_starting_weapons, so vanilla's spawn
-// loadout cannot give the knife back.
+// Waits like shared_starting_weapons, so vanilla's spawn loadout cannot give the
+// knife back.
 shared_give_upgraded_punch(element)
 {
     self endon("disconnect");
     while(self.sessionstate != "playing" || (!self hasweapon("c96_zm") && !self hasweapon("c96_upgraded_zm"))) wait 0.05;
+    self shared_set_punch("one_inch_punch_" + element + "_zm");
+}
+
+// Vanilla one_inch_punch_melee_attack without the flourish (no weapon switch, no
+// animation, user 2026-11-04): the punch replaces the melee weapon at once.
+shared_set_punch(weapon)
+{
     if(!is_true(self.one_inch_punch_flag_has_been_init)) self ent_flag_init("melee_punch_cooldown");
     self.one_inch_punch_flag_has_been_init = 1;
-    self.b_punch_upgraded = 1;
-    self.str_punch_element = element;
-    weapon = "one_inch_punch_" + element + "_zm";
+    // one_inch_punch_<element>_zm. Vanilla's element of the plain upgraded one is "upgraded".
+    self.b_punch_upgraded = weapon != "one_inch_punch_zm";
+    self.str_punch_element = undefined;
+    if(self.b_punch_upgraded) self.str_punch_element = strtok(weapon, "_")[3];
     self takeweapon(self get_player_melee_weapon());
     self giveweapon(weapon);
     self set_player_melee_weapon(weapon);

@@ -4,6 +4,7 @@
 #include maps\mp\gametypes_zm\_hud_util;
 
 #include scripts\zm\utility_core\basegame;
+#include scripts\zm\utility_core\giveitems;
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\origins_menu\segmentutil;
@@ -27,6 +28,8 @@ shared_practice_map()
     map.initialize = ::shared_map_initialize;
     map.run = ::shared_map_run;
     map.build_cheats = ::shared_build_cheats;
+    map.extra_weapons = "one_inch_punch_zm=Iron Fist,one_inch_punch_upgraded_zm=Iron Fist=upgraded,one_inch_punch_ice_zm=Iron Fist=ice,one_inch_punch_air_zm=Iron Fist=wind,one_inch_punch_fire_zm=Iron Fist=fire,one_inch_punch_lightning_zm=Iron Fist=lightning";
+    map.give_weapon = ::shared_give_listed_weapon;
     map.build_map_menu = ::shared_build_voice_menu;
     map.base_cfg_defaults = ::shared_base_cfg_defaults;
     map.character_names = array("Dempsey", "Nikolai", "Richtofen", "Takeo");
@@ -234,6 +237,27 @@ give_gem(staff_id)
     }
     if(isdefined(self.current_craftable_piece) && self.current_craftable_piece == piece) return;
     self maps\mp\zombies\_zm_craftables::player_take_piece(piece);
+}
+
+// Give Weapon's map hook: the staffs and the Iron Fist need more than the weapon.
+shared_give_listed_weapon(weapon)
+{
+    if(issubstr(weapon, "one_inch_punch"))
+    {
+        self shared_set_punch(weapon);
+        return true;
+    }
+    if(!issubstr(weapon, "staff_")) return false;
+
+    // One staff at a time, as the native pickup.
+    foreach(gun in self getweaponslistprimaries())
+        if(issubstr(gun, "staff_") && gun != weapon) self takeweapon(gun);
+    self giveitems_make_room(weapon);
+    self maps\mp\zombies\_zm_weapons::weapon_give(weapon, undefined, undefined, 0);
+    // With no wait after the give: this adds the revive staff, and vanilla (watch_staff_usage) takes an upgraded
+    // staff away at the next weapon change when the player has none.
+    maps\mp\zm_tomb_craftables::set_player_staff(weapon, self);
+    return true;
 }
 
 // Modes that replace the vanilla robot_cycling with shared_robot_cycling.

@@ -21,6 +21,8 @@
 //   build_hud_top(menu)        HUD rows right after the Speedometer
 //   build_hud(menu)            HUD rows after the core rows
 //   build_cheats(menu)         Cheats rows after the core rows
+//   extra_weapons              Give Weapon rows the core cannot see (giveitems.gsc)
+//   give_weapon(weapon)        Give Weapon: true when the map gave it itself (self = player)
 //   build_map_menu(root)       the map's own root menus, in every mode (Victis)
 //   base_cfg_defaults(cfg)     returns cfg plus the map's basegame.cfg settings
 //   say_command(message)       chat words the core does not know (self = player)
