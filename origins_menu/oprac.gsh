@@ -14,6 +14,11 @@
 #define MOUND          "junk_nml_ruins"
 #define CHURCH_BOX     "junk_village_0"
 #define CHURCH_STAIRS  "junk_village_7"
+// Solo prices (map cost less zm_tomb_utility door_price_reduction_for_solo's 250) of the doors a run has bought before
+// Panzer 1: a spawn door 500, its second door 750, both workshop doors 2 x 1000, the workshop top 1250, the Mound
+// 2250, Gen 5 1000, the first church door (CHURCH_BOX) 1250. CHURCH_STAIRS (top church) is still closed.
+#define SPENT_DOORS    9000
+#define SPENT_MP40_REFILLS 2   // MP40 ammo buys by then (user, 2026-12-08: at least 2)
 
 /*##############################################################################
                               Staff indexes

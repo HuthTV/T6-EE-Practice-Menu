@@ -34,7 +34,10 @@
 // Every location (user, 2026-11-28): Ice and Wind staff parts and the ice gem collected, no Fire part, the R2L
 // lightning part with the R2L Route, the Ice route's doors (R2L Route, Cycle 1 Foot), the dirty tablet carried
 // (No Man's Land is open), Gens 1, 2 and 3 captured (Gen 5 too on the Gen 5 start), the gramophone in hand. Kept
-// from Panzer Practice: perks by spawn box, 10000 points, claymore, Hud Info. Not set up: plane, tank, challenges.
+// from Panzer Practice: perks by spawn box, 10000 points, claymore, Hud Info. Not set up: plane, tank, the headshot and
+// generator challenges. Points spent (Double Tap) is at a run's progress (shared_points_spent).
+// Tester feedback (Snowy, 2026-12-07, confirmed by the user 2026-12-08): the top church door closed and the dial behind
+// it unsolved, the Ice disc and the Maxis body and brain collected (the engine stays on the map).
 // After release, native: Panzer 1 on round 8 (it drops the Fire staff's lower part), the Templar schedule from round
 // 10. Filling the last box gives the One Inch Punch and the Boxes split, as in a run.
 // F4B Church is its own mode (f4bchurch.gsc, user 2026-11-29).
@@ -95,6 +98,7 @@ panzerstart_initialize()
     puzzle_rng_install(PUZZLE_RNG_ICE);
     level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("panzerstart", panzerstart_default_cfg());
+    panzerstart_update_saved();
     // 5th Robot is saved per location, shared_robot_cycling reads cycle_5 (in memory, not a saved choice).
     level.mode_cfg["cycle_" + PANZERSTART_FIFTH_CYCLE] = get_cfg_int(panzerstart_key("robot5"));
     shared_segment_install(panzerstart_segment());
@@ -108,6 +112,17 @@ panzerstart_initialize()
     // Hud Info: Panzer health rows, a vanilla copy with the HUD added.
     if(get_cfg_int("hud")) replacefunc( maps\mp\zombies\_zm_ai_mechz::mechz_spawn, ::panzerstart_mechz_spawn );
     level thread panzerstart_auto_round_end();
+}
+
+// Settings saved before 2026-12-08 hold the old defaults of the rows the tester feedback changed: put them on the new
+// ones once, then the player's choices stay.
+panzerstart_update_saved()
+{
+    level.mode_cfg_defaults["route_update"] = 1; // Restore Defaults and presets count as updated
+    if(get_cfg_int("route_update")) return;
+    foreach(key in array("route_update", "vinyl_ice", "maxis_body", "relay_village"))
+        level.mode_cfg[key] = level.mode_cfg_defaults[key];
+    write_config(level.mode_cfg, level.mode_cfg_str);
 }
 
 // Auto Round End (as Pre-Ice's): the delay after release, every zombie still alive dies if round 7 is still on
@@ -147,6 +162,7 @@ panzerstart_segment()
     segment.panzer_health_hud = true;
     segment.gems = [];
     shared_ice_route_doors(segment);    // The Ice route's doors and AK chalk.
+    segment.excluded_doors[segment.excluded_doors.size] = CHURCH_STAIRS; // the top church is bought later
     segment.generators = ::panzerstart_generators;
     segment.tablet = ::shared_tablet_dirty;
     segment.leave_gramophone = false;   // in hand (user, 2026-11-28)
@@ -177,6 +193,7 @@ panzerstart_setup()
     level.segment.spots = shared_start_spots(spawn.spot, spawn.angles, spawn.spot, spawn.angles);
     self panzerstart_get_parts();
     self panzerstart_soul_boxes();
+    self shared_points_spent(panzerstart_generator_names().size);
     if(get_cfg_int("hud")) self thread panzerstart_slowed_hud();
 }
 
@@ -221,8 +238,8 @@ panzerstart_start_time_choices()
 
 // The mound opening needs the gramophone and the master disc in hand, whatever
 // their location settings say. Then the Wind and Ice staff parts and the ice gem (as shared_get_parts), the R2L
-// lightning part with the R2L Route, never a Fire part, and the discs and Maxis and shield parts whose location is
-// "collected".
+// lightning part with the R2L Route, never a Fire part, the Maxis brain, and the discs and Maxis and shield parts whose
+// location is "collected".
 panzerstart_get_parts()
 {
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_player");
@@ -244,18 +261,25 @@ panzerstart_get_parts()
     }
     if(get_cfg_int("r2l"))
         self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_lightning", "upper_staff");
+    self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("equip_dieseldrone_zm", "brain");
     self shared_give_collected_items();
 }
 
 // Gens 1 (start bunker), 2 (tank trench) and 3 (mid trench) captured, plus the generator of every full box (Gen 4
 // nml_right, Gen 5 nml_left, genprac's numbering). The start's own generator stays off: the player ends the round,
 // then turns it on (user, 2026-11-28). Gen 6 is never set up here. The rest stays native.
-panzerstart_generators()
+panzerstart_generator_names()
 {
     names = array("generator_start_bunker", "generator_tank_trench", "generator_mid_trench");
     loc = panzerstart_loc();
     if(panzerstart_box_range(loc, 0)[0] >= PANZERSTART_BOX_SOULS) names[names.size] = "generator_nml_right";
     if(panzerstart_box_range(loc, 1)[0] >= PANZERSTART_BOX_SOULS) names[names.size] = "generator_nml_left";
+    return names;
+}
+
+panzerstart_generators()
+{
+    names = panzerstart_generator_names();
     foreach(gen in getstructarray("s_generator", "targetname"))
     {
         if(!isinarray(names, gen.script_noteworthy)) continue;
@@ -293,10 +317,12 @@ panzerstart_perks()
 {
     switch(panzerstart_spawn_box())
     {
-        case 0:  return array("specialty_longersprint");
-        case 1:  return array("specialty_armorvest");
-        default: return array("specialty_longersprint", "specialty_armorvest");
+        case 0:  perks = array("specialty_longersprint"); break;
+        case 1:  perks = array("specialty_armorvest"); break;
+        default: perks = array("specialty_longersprint", "specialty_armorvest"); break;
     }
+    if(get_cfg_int("dt_start")) perks[perks.size] = "specialty_rof"; // Fizz DT
+    return perks;
 }
 
 /*##############################################################################
@@ -728,6 +754,7 @@ panzerstart_build_menu(root)
 
     self shared_build_categories(root);
     add_cfg_toggle("loadout", "Claymore", "clay");
+    add_cfg_toggle("loadout", "Fizz DT", "dt_start");
     self shared_build_segment_menus();
 }
 
@@ -756,6 +783,7 @@ panzerstart_default_cfg()
     settings_ar["r2l"] = 1;
     settings_ar["trench_path"] = 0;
     settings_ar["clay"] = 1;
+    settings_ar["dt_start"] = 0;    // Fizz DT: Double Tap from the Wunderfizz
     settings_ar["hud"] = 0;         // Slowed and Panzer health rows.
     settings_ar["auto_round_end"] = 1;       // On by default, as Pre-Ice
     settings_ar["auto_round_end_delay"] = 10; // user, 2026-11-28
@@ -768,9 +796,13 @@ panzerstart_default_cfg()
     // The Wind disc is collected by every start (user, 2026-11-28), the Lightning disc on the Gen 5 start
     // (panzerstart_location_step presets it, the default location is Gen 4).
     settings_ar["vinyl_air"] = shared_part_collected_value("vinyl_air");
+    settings_ar["vinyl_ice"] = shared_part_collected_value("vinyl_ice");
+    settings_ar["maxis_body"] = shared_part_collected_value("maxis_body");
+    settings_ar["route_update"] = 0; // panzerstart_update_saved
 
     settings_ar = shared_schedule_defaults(settings_ar);
     settings_ar = shared_relay_defaults(settings_ar, false);
+    settings_ar["relay_village"] = 0; // Top Church: behind the closed door
     settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
     settings_ar = shared_disc_defaults(settings_ar, 1);
     settings_ar = puzzle_rng_defaults(settings_ar);

@@ -663,6 +663,29 @@ shared_box_reward_state(name, consumed)
         self setclientfieldtoplayer(stat.s_parent.cf_complete, !consume);
 }
 
+// The Double Tap challenge (zc_points_spent, 30000) at what a solo run has spent by a start around Panzer 1 (user,
+// 2026-12-08): doors, captured generators, the first wall gun (AK74u on the R2L Route, else MP40), MP40 ammo, the
+// machine perks the start gives, a Wunderfizz spin for Fizz DT, claymores. Call on the player in the mode's setup.
+shared_points_spent(generators)
+{
+    self endon("disconnect");
+    level endon("end_game");
+    while(!isdefined(self.characterindex) || !isdefined(level._challenges) || !isdefined(level._challenges.a_players[self.characterindex])) wait 0.05;
+
+    gun = "mp40_zm";
+    if(get_cfg_int("r2l")) gun = "ak74u_zm";
+    points = SPENT_DOORS;
+    points += generators * maps\mp\zm_tomb_capture_zones::get_generator_capture_start_cost();
+    points += maps\mp\zombies\_zm_weapons::get_weapon_cost(gun);
+    points += SPENT_MP40_REFILLS * maps\mp\zombies\_zm_weapons::get_ammo_cost("mp40_zm");
+    if(isinarray(level.segment.perks, "specialty_longersprint")) points += 2000;
+    if(isinarray(level.segment.perks, "specialty_armorvest")) points += 2500;
+    if(get_cfg_int("dt_start")) points += level._random_zombie_perk_cost;
+    if(level.segment.claymore) points += 1000;
+    self maps\mp\zombies\_zm_challenges::set_stat("zc_points_spent", points);
+    shared_setup_trace("points spent challenge at " + points);
+}
+
 /*##############################################################################
                               Hud timer
 ##############################################################################*/

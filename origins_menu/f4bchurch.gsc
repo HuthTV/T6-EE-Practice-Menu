@@ -22,7 +22,8 @@
 // Stamin-Up and Jugg (user, 2026-11-29: it needs Stamin-Up, Panzer Start gave it Jugg only).
 // The rest as Panzer Start: Ice and Wind parts plus the ice gem, never another Fire part, the R2L lightning part with
 // the R2L Route row (and Cycle 1 Foot), the Ice route's doors, the dirty tablet, Gens 1-5 captured (Gen 6 never), the
-// gramophone in hand, Early Gram row, the Wind disc collected, Primary Weapon row, 10000 points, claymore.
+// gramophone in hand, Early Gram row, the Wind disc collected, Primary Weapon row, 10000 points, claymore, the Double
+// Tap challenge at a run's progress (shared_points_spent, user 2026-12-08: 5 generators, both perks).
 
 #define F4BCHURCH_FOOT         (328.672, -1989.32, 275.909)  // Freya's left foot, +63.85 s, zone_village_0
 #define F4BCHURCH_FOOT_OFFSET  63.85
@@ -72,6 +73,7 @@ f4bchurch_segment()
     segment.kill_plane = false;
     segment.claymore = get_cfg_int("clay");
     segment.perks = array("specialty_longersprint", "specialty_armorvest");
+    if(get_cfg_int("dt_start")) segment.perks[segment.perks.size] = "specialty_rof"; // Fizz DT
     segment.score = F4BCHURCH_SCORE;
     segment.use_exit = false;
     segment.setup = ::f4bchurch_setup;
@@ -91,6 +93,7 @@ f4bchurch_setup()
     }
     self f4bchurch_get_parts();
     self f4bchurch_fill_boxes();
+    self shared_points_spent(5);
 }
 
 /*##############################################################################
@@ -221,6 +224,7 @@ f4bchurch_build_menu(root)
 
     self shared_build_categories(root);
     add_cfg_toggle("loadout", "Claymore", "clay");
+    add_cfg_toggle("loadout", "Fizz DT", "dt_start");
     self shared_build_segment_menus();
 }
 
@@ -235,6 +239,7 @@ f4bchurch_default_cfg()
     settings_ar["r2l"] = 1;
     settings_ar["trench_path"] = 0;
     settings_ar["clay"] = 1;
+    settings_ar["dt_start"] = 0;    // Fizz DT: Double Tap from the Wunderfizz
     settings_ar["f4b_weapon"] = 0;  // Primary Weapon: 0 MP40, 1 SCAR, 2 Mk II
     settings_ar["church_left"] = 1; // zombies of round 9 left, 1 to 5
     settings_ar["early_gram"] = 1;  // the mound open at the start, else closed with the gramophone in hand
