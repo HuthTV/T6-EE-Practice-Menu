@@ -149,8 +149,10 @@
 #define STORY_HUD_X       34
 #define STORY_HUD_WIDTH   170
 #define STORY_HUD_VO_TOP     -34   // Story VO panel top edge
-#define STORY_HUD_VO_HEIGHT  98    // INTERRUPTIBLE, YES or NO, two detail lines (-34 to 64)
-#define STORY_HUD_CLUE_Y  -83   // clue panel middle (80 high: -123 to -43)
+#define STORY_HUD_VO_HEIGHT  112   // INTERRUPTIBLE, YES or NO, three detail lines (-34 to 78)
+#define STORY_HUD_CLUE_Y  -83   // lowest clue box, its middle (80 high: -123 to -43)
+#define STORY_HUD_BOXES     2   // clue boxes at most, stacked upwards (user, 2026-12-08)
+#define STORY_HUD_BOX_STEP  84  // from one box to the next (the second: -207 to -127)
 #define TANK_CLUE_RANGE   500   // tank_drop_powerups: distance2dsquared < 250000
 #define GIANT_CLUE_RANGE  1500  // giant robot rumble_and_shake: distance < 1500
 

@@ -41,8 +41,6 @@ quoteskipplane_initialize()
     shared_quoteskip_sprint();
     level thread quoteskipplane_no_nuke();
     level thread quoteskipplane_blood_drop();
-    // The plane clue's own loop, with its rolled delay kept for the HUD
-    replacefunc(maps\mp\zm_tomb_main_quest::biplane_clue, ::quoteskipplane_biplane_clue);
 }
 
 quoteskipplane_segment()
@@ -134,34 +132,6 @@ quoteskipplane_blood_drop()
         if(left > 0) level thread shared_blood_on_kill(randomint(left) + 1);
         level waittill("start_of_round");
         wait 2; // zombie_total is set for the new round by then
-    }
-}
-
-/*##############################################################################
-                              Plane clue delay
-##############################################################################*/
-// Vanilla zm_tomb_main_quest biplane_clue, unchanged but for keeping its rolled delay: it notices the round change
-// within 1 s (polls every second), waits 5 to 15 s, then triggers the plane clue for every player. It starts at the
-// release: the setup's jump from round 1 to 11 is not a round end (live 2026-11-26, it rolled a delay and triggered
-// after release, and the wait hid the real round 11 end).
-quoteskipplane_biplane_clue()
-{
-    self endon("death");
-    level endon("biplane_down");
-
-    release = level.segment.story_release;
-    while(!isdefined(level.flag) || !isdefined(level.flag[release])) wait 0.05;
-    flag_wait(release);
-    while(true)
-    {
-        cur_round = level.round_number;
-        while(level.round_number == cur_round) wait 1.0;
-
-        delay = randomfloatrange(5.0, 15.0);
-        shared_story_clue_roll("sam_clue_biplane", delay);
-        wait(delay);
-        a_players = getplayers();
-        foreach(e_player in a_players) level notify("sam_clue_biplane", e_player);
     }
 }
 

@@ -11,6 +11,7 @@
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\staffutil;
 #include scripts\zm\origins_menu\puzzlerng;
+#include scripts\zm\origins_menu\storyvo;
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
@@ -1023,9 +1024,14 @@ shared_story_install()
     replacefunc( maps\mp\zm_tomb_vo::game_start_solo_vo, ::shared_story_game_start );
     replacefunc( maps\mp\zm_tomb_vo::round_one_end_solo_vo, ::shared_story_no_line );
     replacefunc( maps\mp\zm_tomb_vo::round_two_end_solo_vo, ::shared_story_no_line );
-    replacefunc( maps\mp\zm_tomb_vo::start_samantha_intro_vo, ::shared_story_no_line );
-    replacefunc( maps\mp\zm_tomb_vo::samantha_intro_3, ::shared_story_no_line );
     replacefunc( maps\mp\zm_tomb_vo::wait_and_play_first_magic_box_seen_vo, ::shared_story_no_line_arg );
+    level thread shared_story_release();
+}
+
+// Every mode (shared_map_initialize): vanilla's lines, silent while shared_story_live is false, with a note of who speaks
+// for the Story VO HUD (storyvo.gsc). With no segment start they are always live.
+shared_story_lines_install()
+{
     replacefunc( maps\mp\zm_tomb_vo::watch_one_shot_samantha_line, ::shared_story_find_line );
     replacefunc( maps\mp\zm_tomb_vo::say_puzzle_completion_line, ::shared_story_puzzle_line );
     replacefunc( maps\mp\zm_tomb_vo::run_staff_crafted_vo, ::shared_story_staff_crafted );
@@ -1033,13 +1039,6 @@ shared_story_install()
     replacefunc( maps\mp\zm_tomb_vo::richtofenrespondvoplay, ::shared_story_richtofen );
     replacefunc( maps\mp\zm_tomb_capture_zones::all_zones_captured_vo, ::shared_story_all_zones );
     replacefunc( maps\mp\zm_tomb_ee_main::ee_samantha_say, ::shared_story_ee_say );
-    level thread shared_story_release();
-}
-
-// True once the player is released: lines play natively from then on.
-shared_story_live()
-{
-    return is_true(level.shared_story_live);
 }
 
 shared_story_release()
@@ -1053,6 +1052,7 @@ shared_story_release()
     if(lock != QUOTE_LOCK_NONE) level.shared_story_stuck = true; // the Story VO panel shows STUCK
     if(lock == QUOTE_LOCK_FULL)
     {
+        level.shared_story_full = true;
         level.sam_talking = 1;
         maps\mp\zm_tomb_vo::set_players_dontspeak(1);
     }
@@ -1175,12 +1175,11 @@ shared_story_staff_crafted(str_sam_line)
         self maps\mp\zm_tomb_vo::all_staffs_crafted_vo();
     else if(isdefined(str_sam_line))
     {
-        flag_waitopen("story_vo_playing");
-        flag_set("story_vo_playing");
+        shared_vo_take("SAMANTHA");
         maps\mp\zm_tomb_vo::set_players_dontspeak(1);
-        maps\mp\zm_tomb_vo::samanthasay(str_sam_line, self, 1);
+        shared_vo_story_sam(str_sam_line, self, 1);
         maps\mp\zm_tomb_vo::set_players_dontspeak(0);
-        flag_clear("story_vo_playing");
+        shared_vo_release();
     }
 }
 
@@ -1194,9 +1193,9 @@ shared_story_drone_built(s_craftable)
         if(shared_quote_lock() == QUOTE_LOCK_NONE) flag_set("maxis_crafted_intro_done");
         return;
     }
-    flag_waitopen("story_vo_playing");
-    flag_set("story_vo_playing");
+    shared_vo_take("MAXIS");
     maps\mp\zm_tomb_vo::set_players_dontspeak(1);
+    shared_vo_says("MAXIS");
     wait 1;
     foreach(vox_line in array("vox_maxi_maxis_drone_1_0", "vox_maxi_maxis_drone_4_0"))
     {
@@ -1208,12 +1207,13 @@ shared_story_drone_built(s_craftable)
     }
     if(isdefined(self) && self.character_name == "Richtofen")
     {
+        shared_vo_says("RICHTOFEN");
         vox_line = "vox_plr_2_maxis_drone_5_0";
         self playsoundwithnotify(vox_line, "sound_done" + vox_line);
         self waittill("sound_done" + vox_line);
     }
     maps\mp\zm_tomb_vo::set_players_dontspeak(0);
-    flag_clear("story_vo_playing");
+    shared_vo_release();
     flag_set("maxis_crafted_intro_done");
 }
 
@@ -1228,6 +1228,7 @@ shared_story_richtofen(vox_category, b_richtofen_first, str_flag)
     }
     if(flag("story_vo_playing")) return;
     flag_set("story_vo_playing");
+    shared_vo_hold(self shared_vo_name());
     maps\mp\zm_tomb_vo::set_players_dontspeak(1);
 
     // Vanilla order: Richtofen first when asked, else the caller first, others within 800 units
@@ -1259,11 +1260,12 @@ shared_story_richtofen(vox_category, b_richtofen_first, str_flag)
 
     if(isdefined(str_flag)) flag_set(str_flag);
     maps\mp\zm_tomb_vo::set_players_dontspeak(0);
-    flag_clear("story_vo_playing");
+    shared_vo_release();
 }
 
 shared_story_plr_line(vox_category)
 {
+    shared_vo_says(self shared_vo_name());
     str_vox_line = "vox_plr_" + self.characterindex + "_" + vox_category + "_0";
     self playsoundwithnotify(str_vox_line, "rich_done");
     self waittill("rich_done");
@@ -1285,12 +1287,20 @@ shared_story_all_zones()
 {
     flag_wait("all_zones_captured");
     if(!shared_story_live()) return;
+    // Vanilla order: the players are blocked before the flag is taken. The line itself is an ordinary quote (isspeaking).
+    who = shared_vo_crew();
+    q = shared_vo_queue(who);
     flag_waitopen("story_vo_playing");
+    level.shared_vo_mute_who = who;
     maps\mp\zm_tomb_vo::set_players_dontspeak(1);
     flag_set("story_vo_playing");
+    shared_vo_unqueue(q);
+    level.shared_vo_quotes = true;
     e_speaker = maps\mp\zm_tomb_capture_zones::get_closest_player_to_richtofen();
     if(isdefined(e_speaker))
     {
+        shared_vo_says(e_speaker shared_vo_name());
+        level.shared_vo_quoter = e_speaker; // its hold can be the silent 15 s
         e_speaker maps\mp\zm_tomb_vo::set_player_dontspeak(0);
         e_speaker maps\mp\zombies\_zm_audio::create_and_play_dialog("zone_capture", "all_generators_captured");
         e_speaker waittill_any("done_speaking", "disconnect");
@@ -1302,19 +1312,18 @@ shared_story_all_zones()
         e_richtofen maps\mp\zombies\_zm_audio::create_and_play_dialog("zone_capture", "all_generators_captured");
     }
     maps\mp\zm_tomb_vo::set_players_dontspeak(0);
-    flag_clear("story_vo_playing");
+    shared_vo_release();
 }
 
 // ee_samantha_say (EE step announcements, portal souls, freedom): a step the setup runs was heard
 shared_story_ee_say(str_vox)
 {
     if(!shared_story_live()) return;
-    flag_waitopen("story_vo_playing");
-    flag_set("story_vo_playing");
+    shared_vo_take("SAMANTHA");
     maps\mp\zm_tomb_vo::set_players_dontspeak(1);
-    maps\mp\zm_tomb_vo::samanthasay(str_vox, get_players()[0]);
+    shared_vo_story_sam(str_vox, get_players()[0]);
     maps\mp\zm_tomb_vo::set_players_dontspeak(0);
-    flag_clear("story_vo_playing");
+    shared_vo_release();
 }
 
 /*##############################################################################

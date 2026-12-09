@@ -23,7 +23,6 @@
 
 quoteskipchurch_initialize()
 {
-    replacefunc( maps\mp\zm_tomb_main_quest::zone_capture_clue, ::quoteskipchurch_zone_capture_clue );
     replacefunc( maps\mp\zm_tomb_capture_zones::monitor_capture_zombies, ::quoteskipchurch_no_capture_zombies );
     shared_start_time_add("release", "release", "release", "8:00", "9:00", 5, "8:30");
     mode_cfg_load("quoteskipchurch", quoteskipchurch_default_cfg());
@@ -85,29 +84,6 @@ quoteskipchurch_release()
         spot.dug = undefined;
         spot thread maps\mp\zm_tomb_dig::dig_spot_spawn();
         wait_network_frame();
-    }
-}
-
-// OVERRIDE: maps\mp\zm_tomb_main_quest::zone_capture_clue, vanilla's loop, keeping its poll for the church clue panel
-quoteskipchurch_zone_capture_clue( str_zone )
-{
-    level endon( "staff_piece_capture_complete" );
-
-    while ( true )
-    {
-        shared_story_clue_poll("sam_clue_zonecap", 5000, true);
-        wait 5.0;
-        // Then every 1 s until a player is in the zone
-        while ( !level.zones[str_zone].is_occupied )
-        {
-            shared_story_clue_poll("sam_clue_zonecap", 1000, false);
-            wait 1.0;
-        }
-
-        a_players = getplayers();
-
-        foreach ( e_player in a_players )
-            level notify( "sam_clue_zonecap", e_player );
     }
 }
 

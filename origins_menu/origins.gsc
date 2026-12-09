@@ -44,10 +44,11 @@ shared_practice_map()
     return map;
 }
 
-// At load in every mode: the clue threads run through shared_story_clue (storyvo.gsc).
+// At load in every mode: the clue threads run through shared_story_clue (storyvo.gsc), the story lines note who speaks.
 shared_map_initialize()
 {
     shared_story_map_install();
+    shared_story_lines_install();
 }
 
 // With the core HUDs, every mode
