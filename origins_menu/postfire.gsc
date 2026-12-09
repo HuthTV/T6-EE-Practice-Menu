@@ -14,7 +14,7 @@
                               Post-Fire
 ##############################################################################*/
 // Ice and Wind completed and placed, Ice with "Ice prefills" souls (0 by default)
-// and Wind with none, Gen4 relay solved, the player on round 12 with 1 zombie left,
+// and Wind with none, Gen4 relay solved, the player on a fresh round 13,
 // the Fire staff crafted and in hand, the gramophone at the Lightning portal (open).
 // By Start Location (fire_spawn, user 2026-11-04): fire kills enter, in the Lightning
 // tunnel about to go in for the Crazy Place kills, and torches, in the Crazy Place
@@ -59,9 +59,8 @@ postfire_segment()
     // The Fire split is behind: a split on it would start the run clock at once,
     // ahead of the start condition. The next split is the Lightning craft.
     segment.split = SPLIT_LIGHTNING;
-    // Round 12 with 1 zombie left, as Pre-Fire.
-    segment.round = 12;
-    segment.round_zombies = 1;
+    // A fresh round 13 (user, 2026-12-08, was round 12 with 1 left): a 5 rounder Panzer 2 still comes in it.
+    segment.round = 13;
     segment.tank_trips = 1; // One setup trip (church to bunkers), not two (user, 2026-10-20).
     segment.staffs = array(ICE, WIND);
     segment.gems = array(ICE, FIRE, WIND);

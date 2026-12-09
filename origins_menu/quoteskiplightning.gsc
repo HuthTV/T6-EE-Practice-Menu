@@ -15,7 +15,7 @@
                               Quote Skip: Lightning
 ##############################################################################*/
 // Maxis quote skip on the tank (lightning) clue (user, 2026-11-26, footage for ..\T6-Origins-Video first): a copy of
-// Post-Fire's torches start (round 12 with 1 zombie left, Fire crafted, in the Crazy Place at the open Ice exit, the
+// Post-Fire's torches start (here round 12 with 1 zombie left, Fire crafted, in the Crazy Place at the open Ice exit, the
 // R2L lightning part collected, the mound and church parts still out). Vanilla zm_tomb_tank tank_drop_powerups: every
 // 2 s while the tank moves within 500 units (2D) of one of its three powerup drop nodes with a rider zombies may target
 // (get_players_on_tank(1): zombie blood sets ignoreme, so a rider in zombie blood never counts), it sends
