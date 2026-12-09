@@ -524,6 +524,7 @@ create_menu(menu, parent, title)
 	self.menu.option_frag_label[menu] = [];
 	self.menu.option_right[menu] = [];
 	self.menu.option_live[menu] = [];
+	self.menu.option_percent[menu] = [];
 	self.menu.option_keys[menu] = [];
 	if(isDefined(self.menu.built)) self.menu.built[self.menu.built.size] = menu;
 }
@@ -565,6 +566,14 @@ set_option_live(menu, text)
 {
 	index = self.menu.option_text[menu].size - 1;
 	self.menu.option_live[menu][index] = text;
+}
+
+// Draws value and a percent sign inside the last row of menu, x units from the row's left edge (the width of the text
+// before it). The row's text leaves room there with spaces.
+set_option_percent(menu, value, x)
+{
+	index = self.menu.option_text[menu].size - 1;
+	self.menu.option_percent[menu][index] = array(value, x);
 }
 
 // Gives the last row of menu a hold action: a tap on frag still acts as Enter, but
@@ -1211,9 +1220,15 @@ update_scrollbar()
 			line = self.menu.option_text[menu][index];
 			if(menu_row_has_percent(line))
 			{
-				self menu_show_percent(percents, row, int(getsubstr(line, 0, 1)));
+				self menu_show_percent(percents, row, int(getsubstr(line, 0, 1)), 0);
 				percents++;
 				line = MENU_PERCENT_PAD + getsubstr(line, 2, line.size);
+			}
+			else if(isDefined(self.menu.option_percent[menu]) && isDefined(self.menu.option_percent[menu][index]))
+			{
+				percent = self.menu.option_percent[menu][index];
+				self menu_show_percent(percents, row, percent[0], percent[1]);
+				percents++;
 			}
 			text += "^7" + line;
 			if(isDefined(self.menu.option_right[menu]) && isDefined(self.menu.option_right[menu][index])) right += "^7" + self.menu.option_right[menu][index];
@@ -1253,8 +1268,8 @@ menu_row_has_percent(line)
 	return line.size > 1 && getsubstr(line, 1, 2) == "%";
 }
 
-// The slot-th percent on screen, on row, showing value.
-menu_show_percent(slot, row, value)
+// The slot-th percent on screen, on row, showing value, x units from the row's left edge.
+menu_show_percent(slot, row, value, x)
 {
 	key = "Percent" + slot;
 	if(!isDefined(self.menu.hud[key]))
@@ -1267,7 +1282,7 @@ menu_show_percent(slot, row, value)
 		hud.label = &"MPUI_PERCENT";
 		self.menu.hud[key] = hud;
 	}
-	self.menu.hud[key] setPoint("TOPLEFT", "CENTER", MENU_LEFT + 7, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2 + row * MENU_ROW_SPACING);
+	self.menu.hud[key] setPoint("TOPLEFT", "CENTER", MENU_LEFT + 7 + x, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2 + row * MENU_ROW_SPACING);
 	self.menu.hud[key] setValue(value);
 	self.menu.hud[key].alpha = 1;
 }

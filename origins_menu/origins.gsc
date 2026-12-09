@@ -121,7 +121,9 @@ shared_build_voice_menu(root)
 			if(level.shared_quote_lock_row) add_cfg_choice(voice, "Quote Skip Lock", "quote_lock", array("none", "partial"));
 			else add_cfg_choice(voice, "Quote Skip Lock", "quote_lock", array("none", "partial", "full"));
 		}
-		add_cfg_toggle(voice, "Samantha Promises", "sam_promises");
+		// Reads "Samantha Promises (20%s)" (user, 2026-12-08). 102: width of the text before the 20, 8 spaces: its own width
+		add_cfg_toggle(voice, "Samantha Promises (        s)", "sam_promises");
+		set_option_percent(voice, 20, 102);
 		add_cfg_choice(voice, "Story VO HUD", "hud_story_vo", array("^3off", "^2on", "^3Quote Skip"));
 }
 
@@ -129,7 +131,7 @@ shared_base_cfg_defaults(settings_ar)
 {
     settings_ar["hud_oopa"] = 2; // OOPA Countdown: R2L only by default (user, 2026-10-26).
     settings_ar["hud_story_vo"] = STORY_HUD_OFF; // Story VO and clue panels, every mode (user, 2026-11-26), off by default (user, 2026-11-28)
-    settings_ar["sam_promises"] = 1; // Samantha's 20% promise conversations on zombie blood, as vanilla (user, 2026-11-26)
+    settings_ar["sam_promises"] = 0; // Samantha's 20% promise conversations on zombie blood, off by default in every mode (user, 2026-12-08)
     return settings_ar;
 }
 
