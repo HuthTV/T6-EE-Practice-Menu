@@ -3428,6 +3428,7 @@ shared_robot_projected_cycle(cycle, round12_trio, craft_ms)
     end_ms = shared_robot_cycle_start_ms(cycle + 1, round12_trio) - 5000; // The loop waits 5 s after each cycle.
     robot = "Single";
     if(round12_trio && cycle == ROUND12_TRIO_CYCLE) robot = "Trios";
+    if(isdefined(level.segment.robot_trio_cycle) && cycle == level.segment.robot_trio_cycle) robot = "Trios";
 
     if(craft_ms < end_ms)
     {

@@ -40,6 +40,11 @@
 // Staff kills start spot (user, 2026-11-28, from the position HUD), facing the exit portal.
 #define ENDING_STAFF_KILLS_ORIGIN (9705, -8654, -420)
 #define ENDING_SCORE       100000
+// Eject: the run clock at the exit press (tester Dank Slushie, 2026-12-06: the cycle that starts at 29 minutes). Robot
+// steps give 30:16.6 and 30:20.3: cycle 15 (29:12.80, a trio, Odin 4.90 s in), his foot's step, F4B_EXIT_DELAY.
+#define ENDING_EJECT_FAST  "30:17"
+#define ENDING_EJECT_SLOW  "30:21"
+#define ENDING_EJECT_CYCLE 15
 // Zombie blood drops until the drone is retrieved: the plane step needs it.
 #define ENDING_DROP_INCREMENT  7414.44
 
@@ -78,7 +83,14 @@ endingprac_segment()
     segment.split = SPLIT_FREEDOM;
     segment.round = get_cfg_int("ending_round");
     segment.round_zombies_keys = array("ending_round", "ending_zombies"); // Counted once the player is in.
-    if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) segment.start_split_label = "^8EJECT ^7";
+    if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD)
+    {
+        segment.start_split_label = "^8EJECT ^7";
+        segment.start_seconds_func = ::endingprac_eject_clock;
+        // The Rain Fire trio the run rode up is behind: the next cycle is 9.90 s later and this round has no other trio.
+        segment.robot_trio_cycle = ENDING_EJECT_CYCLE;
+        segment.no_trio_round = segment.round;
+    }
     segment.staffs = array(ICE, WIND, FIRE, LIGHTNING);
     segment.gems = array(ICE, FIRE, WIND, LIGHTNING);
     // Exit start: ending_exit 0 the Lightning exit, 1 the Wind exit.
@@ -181,6 +193,18 @@ endingprac_place_player()
     }
 }
 
+// The clock at the eject, by the Foot row.
+endingprac_eject_time()
+{
+    if(get_cfg_int("ending_head_foot")) return ENDING_EJECT_SLOW;
+    return ENDING_EJECT_FAST;
+}
+
+endingprac_eject_clock()
+{
+    return shared_time_text_to_seconds(endingprac_eject_time());
+}
+
 // Robot head (user, 2026-11-28, as Panzer Start's F4B): vanilla's eject from one of Odin's head tubes at release,
 // landing on the Foot row's hatch foot (fast right, slow left).
 endingprac_eject_from_head()
@@ -242,9 +266,11 @@ endingprac_head_ignoreme()
 
 // The robots walk from the release, whatever starts the run clock (a foot or
 // the button needs them walking): the first cycle starts at once, as the old
-// ending practice sent them. Scheduled on the picked start time.
+// ending practice sent them. Scheduled on the picked start time. Eject: no robot is needed, the next cycle comes when
+// a run's would (shared_start_clock schedules it from the eject's clock).
 endingprac_start_robots()
 {
+    if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) return;
     shared_robot_schedule(shared_start_time_seconds(), true);
     level.segment_robot_wait = 0;
     flag_set("start_robots");
@@ -298,8 +324,9 @@ endingprac_build_menu(root)
         // Exit is folded into Crazy Place leave (user, 2026-11-28).
         shared_add_location_choice(settings, endingprac_locations());
         if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) add_cfg_toggle(settings, "Foot", "ending_head_foot", "^3slow (left)", "^3fast (right)");
-        self shared_start_time_menu(settings);
         spawn = get_cfg_int("ending_spawn");
+        if(spawn == ENDING_SPAWN_HEAD) create_option(settings, "Start Time: ^3" + endingprac_eject_time() + " ^7(eject)", ::endingprac_no_action);
+        else self shared_start_time_menu(settings);
         if(spawn == ENDING_SPAWN_EXIT || spawn == ENDING_SPAWN_LEAVE || spawn == ENDING_SPAWN_STAFF_KILLS) add_cfg_choice(settings, "Exit Portal", "ending_exit", array("lightning", "wind"));
         create_option(settings, "Round: ^3" + get_cfg_int("ending_round"), ::cfg_increment_int, "ending_round", array(15, 16));
         shared_add_round_zombies_option(settings, "ending_round", "ending_zombies");
@@ -312,6 +339,11 @@ endingprac_build_menu(root)
     add_cfg_toggle("loadout", "Maxis Drone", "maxis_drone_crafted", "^2crafted", "^3not crafted");
     shared_add_quote_lock_row("puzzles", true);
     self shared_build_ai_menus(false);
+}
+
+// Info row (the eject's Start Time).
+endingprac_no_action()
+{
 }
 
 endingprac_default_cfg()
