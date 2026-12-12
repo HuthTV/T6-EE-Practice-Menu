@@ -8,6 +8,7 @@ armed_time
 base_cfg
 base_cfg_defaults
 base_cfg_str
+basegame_round1_percent_drops
 basegame_shield_damage
 basegame_shield_deployed_damage
 basegame_shield_installed
@@ -21,7 +22,7 @@ build_map_menu
 build_menu
 buried_color
 buried_ows_misses_left
-buried_start_stage
+buried_start_announce_stage
 buried_start_t0
 buriedfullgame_bell_labels
 buriedfullgame_ghost_perks
@@ -208,6 +209,7 @@ setup_puzzles_done
 setup_trigger
 shared_dig_blood_on
 shared_dig_count
+shared_dig_override_func
 shared_dig_staff_pieces
 shared_dig_zombie_blood
 shared_kill_watch_on
@@ -286,7 +288,7 @@ tranzit_teleport_rows
 tranzit_teleports
 tranzitfullgame_avogadro_forced
 tranzitfullgame_box_check
-tranzitfullgame_jetgun_labels
+tranzitfullgame_jetgun_spot_labels
 unitrigger_debug_huds
 upgrade_mauser
 use_exit

@@ -6,9 +6,6 @@
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
 
-#include scripts\zm\utility_core\menu_base;
-#include scripts\zm\utility_core\menu_utility;
-#include scripts\zm\utility_core\splits;
 #include scripts\zm\mob_menu\planeutil;
 #inline scripts\zm\mob_menu\mob;
 
@@ -21,36 +18,15 @@
 
 plane2_initialize()
 {
-    mob_plane_install();
-    practice_start_time_setup("Plane Time", PLANE2_TIME_FIRST, PLANE2_TIME_LAST, 5, PLANE2_TIME_DEFAULT);
-    mode_cfg_load("plane2", plane2_default_cfg());
+    mob_plane_flown_initialize("plane2", PLANE2_TIME_FIRST, PLANE2_TIME_LAST, PLANE2_TIME_DEFAULT, PLANE2_ROUND);
 }
 
 plane2_run()
 {
-    segment = mob_plane_segment();
-    segment.cycles = PLANE2_CYCLES;
-    segment.split = MOB_SPLIT_PLANE_2;
-    segment.start_round = get_cfg_int("start_round");
-    segment.start_zombies = get_cfg_int("start_zombies");
-    segment.all_wolves = true;
-    segment.tomahawk = get_cfg_int("tomahawk");
-    segment.perks = mob_plane_cfg_perks();
-    level mob_run_plane_segment(segment);
+    mob_plane_flown_run(PLANE2_CYCLES, MOB_SPLIT_PLANE_2);
 }
 
 plane2_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        mob_plane_settings_menu(settings, 3, PLANE2_MAX_ROUND);
-        add_cfg_toggle(settings, "Tomahawk", "tomahawk");
-}
-
-plane2_default_cfg()
-{
-    settings_ar = [];
-    settings_ar = mob_plane_default_cfg(settings_ar, PLANE2_ROUND, START_ZOMBIES_RANDOM);
-    settings_ar["tomahawk"] = 1;
-    settings_ar["perk_jugg"] = 1;
-    return settings_ar;
+    mob_plane_flown_build_menu(root, PLANE2_MAX_ROUND);
 }

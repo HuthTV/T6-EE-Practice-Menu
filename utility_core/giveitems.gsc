@@ -147,8 +147,8 @@ build_give_weapon_menu(parent)
     list = giveitems_weapon_list();
     for(row = 0; row < list.weapons.size; row++)
     {
-        create_option(menu, list.names[row], ::giveitems_weapon_row, row);
-        if(list.tags[row] != "") set_option_right(menu, "^3" + list.tags[row]);
+        create_option(menu, list.names[row], ::giveitems_give_weapon, row);
+        if(list.tags[row] != "") set_option_tag(menu, "^3" + list.tags[row]);
         set_option_frag(menu, ::giveitems_next_type, "NEXT TYPE");
     }
 }
@@ -161,7 +161,7 @@ giveitems_next_type(row)
     while(next < list.types.size && list.types[next] == list.types[row]) next++;
     if(next >= list.types.size) next = 0;
     self.menu.cursor[self.menu.current] = next;
-    self update_scrollbar();
+    self redraw_menu();
 }
 
 // Only perks the map runs: another map's perk icon is not registered, and setting it is a script error.
@@ -185,15 +185,15 @@ build_give_perk_menu(parent)
 giveitems_add_perk(menu, label, perk, on_map)
 {
     if(!is_true(on_map)) return;
-    create_option(menu, label, ::giveitems_perk_row, perk);
-    if(self hasperk(perk)) set_option_right(menu, "^2owned");
+    create_option(menu, label, ::giveitems_give_perk, perk);
+    if(self hasperk(perk)) set_option_tag(menu, "^2owned");
 }
 
 /*##############################################################################
                               Giving
 ##############################################################################*/
 // False (with a message) while down, in afterlife or drinking: the game restores the old weapons afterwards.
-giveitems_ready()
+giveitems_can_give()
 {
     drinking = isdefined(self.is_drinking) && self.is_drinking > 0;
     if(is_player_valid(self) && !drinking && !is_true(self.afterlife)) return true;
@@ -201,10 +201,10 @@ giveitems_ready()
     return false;
 }
 
-giveitems_perk_row(perk)
+giveitems_give_perk(perk)
 {
     if(self hasperk(perk) || self maps\mp\zombies\_zm_perks::has_perk_paused(perk)) return;
-    if(!self giveitems_ready()) return;
+    if(!self giveitems_can_give()) return;
 
     // Given as vanilla's free solo Quick Revive (as Who's Who does), so none of the solo machine's three uses is spent.
     if(perk == "specialty_quickrevive" && maps\mp\zombies\_zm_perks::use_solo_revive())
@@ -213,10 +213,10 @@ giveitems_perk_row(perk)
     self refresh_menu();
 }
 
-giveitems_weapon_row(row)
+giveitems_give_weapon(row)
 {
     self endon("disconnect");
-    if(!self giveitems_ready()) return;
+    if(!self giveitems_can_give()) return;
 
     weapon = giveitems_weapon_list().weapons[row];
     if(isdefined(level.practice_map.give_weapon) && self [[ level.practice_map.give_weapon ]](weapon)) return;
@@ -229,7 +229,7 @@ giveitems_weapon_row(row)
     }
     if(is_melee_weapon(weapon))
     {
-        self giveitems_melee(weapon);
+        self giveitems_give_melee(weapon);
         return;
     }
     // A time bomb is placed: its detonator holds the slot.
@@ -240,7 +240,7 @@ giveitems_weapon_row(row)
 }
 
 // Swaps the melee weapon as the wall buy does, without the flourish (as vanilla buried_start_loadout).
-giveitems_melee(weapon)
+giveitems_give_melee(weapon)
 {
     if(self hasweapon(weapon)) return;
     self giveweapon(weapon);

@@ -11,6 +11,7 @@
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\utility_core\rounds;
+#include scripts\zm\utility_core\splits;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\staffutil;
 #include scripts\zm\origins_menu\puzzlerng;
@@ -228,7 +229,7 @@ shared_open_doors(excluded_targets)
 /*##############################################################################
                               Relay functions
 ##############################################################################*/
-shared_relays()
+shared_apply_relays()
 {
 	if(shared_relay_solved("relay_start"))   level.electric_relays["start"].position = 1;         // vanilla 3
 	if(shared_relay_solved("relay_tank"))    level.electric_relays["tank_platform"].position = 0; // vanilla 1
@@ -572,7 +573,7 @@ shared_set_round(target_round, remaining_zombies)
                               Crazy Place gem functions
 ##############################################################################*/
 // Unlocks the Crazy Place gem and chamber exit of each staff index in gem_array.
-shared_unlock_gem(gem_array)
+shared_unlock_gems(gem_array)
 {
     foreach(staff_index in gem_array)
     {
@@ -610,7 +611,7 @@ shared_perks(perks)
 }
 
 // Completes a challenge box reward on the player. consumed: its reward is taken.
-shared_box_rewards(reward_name, consumed)
+shared_give_box_reward(reward_name, consumed)
 {
     self endon("disconnect");
     level endon("end_game");
@@ -709,7 +710,7 @@ shared_segment_timer(start_split, clock_start)
     timer_segment_hud(level.timer["segment"]);
     level thread shared_segment_end();
 
-    if(!isdefined(clock_start)) level thread shared_segment_running();
+    if(!isdefined(clock_start)) level thread shared_segment_live_row();
 
     // Ending start: every staff is already crafted, so no split starts the
     // clock (its start condition does) and the only row is the live Freedom one.
@@ -768,7 +769,7 @@ shared_segment_clock_go()
     if(level.segment_clock_started) return;
     level.segment_clock_started = true;
     [[ level.segment_clock_start ]]();
-    level thread shared_segment_running();
+    level thread shared_segment_live_row();
 }
 
 shared_segment_split(split)
@@ -834,10 +835,10 @@ shared_add_plane_spawn_row(menu)
 // Plane Spawn row value: the random range, or the set time and its offset from the base.
 shared_plane_spawn_text()
 {
-    base = shared_time_text_to_seconds(level.segment.plane_spawn_base);
+    base = practice_time_text_to_seconds(level.segment.plane_spawn_base);
     value = get_cfg_int("plane_spawn");
     if(value < 1 || value > PLANE_SPAWN_MAX)
-        return "^3random ^7(" + shared_seconds_to_time_text(base - PLANE_SPAWN_SPAN) + "-" + shared_seconds_to_time_text(base + PLANE_SPAWN_SPAN) + ")";
+        return "^3random ^7(" + practice_seconds_to_time_text(base - PLANE_SPAWN_SPAN) + "-" + practice_seconds_to_time_text(base + PLANE_SPAWN_SPAN) + ")";
     offset = value - PLANE_SPAWN_ZERO;
     sign = "+";
     if(offset < 0)
@@ -845,7 +846,7 @@ shared_plane_spawn_text()
         sign = "-";
         offset = 0 - offset;
     }
-    return "^3" + shared_seconds_to_time_text(base + value - PLANE_SPAWN_ZERO) + " ^7(" + sign + offset + "s)";
+    return "^3" + practice_seconds_to_time_text(base + value - PLANE_SPAWN_ZERO) + " ^7(" + sign + offset + "s)";
 }
 
 // At load: picks the Plane Spawn time. The plane waits for shared_plane_presync instead of a round change
@@ -854,7 +855,7 @@ shared_plane_sync_install()
 {
     flag_init("shared_plane_go");
     flag_clear("shared_plane_go");
-    base_ms = shared_time_text_to_seconds(level.segment.plane_spawn_base) * 1000;
+    base_ms = practice_time_text_to_seconds(level.segment.plane_spawn_base) * 1000;
     value = get_cfg_int("plane_spawn");
     if(value < 1 || value > PLANE_SPAWN_MAX)
         level.shared_plane_spawn_ms = base_ms + randomintrange(0 - PLANE_SPAWN_SPAN * 1000, PLANE_SPAWN_SPAN * 1000 + 1);
@@ -971,7 +972,7 @@ shared_plane_shift(gap_ms, tolerance_ms)
 // The row and the display: a mode where the plane can fly (its Plane Shot setting decides at load).
 shared_plane_display_offered()
 {
-    if(!mode_has_robot_cycles()) return false;
+    if(!shared_mode_has_robot_cycles()) return false;
     return !isdefined(level.segment) || !level.segment.kill_plane;
 }
 
@@ -1189,7 +1190,7 @@ shared_segment_start_row(label)
 }
 
 // Live time for the next split, one row below the last recorded split.
-shared_segment_running()
+shared_segment_live_row()
 {
     level endon("end_game");
     level.segment_running = createServerFontString("default", 1.4);
@@ -1226,7 +1227,7 @@ shared_segment_end()
                               Cycle display
 ##############################################################################*/
 // HUD text of level.cycle_string beside the game's Musical Parts title.
-shared_cycle_tracker()
+shared_cycle_display_create()
 {
     // The menu toggle and a mode's start can both create it, keep one.
     if(isdefined(level.cycle_display)) level.cycle_display destroy();
@@ -1262,7 +1263,7 @@ shared_toggle_cycle_display()
     new_status = 1 - get_cfg_int(setting);
     level.mode_cfg[setting] = new_status;
     write_config(level.mode_cfg, level.mode_cfg_str);
-    if(new_status) level thread shared_cycle_tracker();
+    if(new_status) level thread shared_cycle_display_create();
     else if(isdefined(level.cycle_display)) level.cycle_display destroy();
     self refresh_menu();
 }
@@ -1286,7 +1287,7 @@ shared_kill_plane()
 }
 
 // Powers only the named generators (start_bunker, tank_trench, mid_trench, nml_right, nml_left, church) as
-// shared_generators does, with no round 10 hold.
+// shared_power_all_generators does, with no round 10 hold.
 shared_power_generators(keys)
 {
     foreach(key in keys)
@@ -1333,9 +1334,9 @@ shared_robot_head_eject(robot, foot)
 // At the release (segment.story_release) samantha_intro_done is set, as round 7 does in a run, and the one-shot
 // lines a run hears without a setup trigger are marked played (first staff piece, soul box Richtofen, chamber when
 // the mound is open with the gramophone in hand). No clue is assumed played: the 5 minute clue cooldown starts at 0.
-// Clues whose step the route has done are in level.shared_story_heard (set by shared_get_parts). After the release
+// Clues whose step the route has done are in level.shared_story_heard (set by shared_give_start_items). After the release
 // everything is vanilla.
-shared_story_install()
+shared_story_segment_install()
 {
     level.shared_story_heard = [];
     replacefunc( maps\mp\zm_tomb_vo::game_start_solo_vo, ::shared_story_game_start );
@@ -1705,7 +1706,7 @@ shared_quoteskip_sprint()
 }
 
 // The tablet picked up at the bunker and not cleaned yet (vanilla bunker_trigger_thread, stage 0 -> 1)
-shared_tablet_dirty()
+shared_tablet_carried_dirty()
 {
     while(!isDefined(level.n_tablets_remaining) || !isDefined(self.sq_one_inch_punch_stage)) wait 0.05;
     self.sq_one_inch_punch_stage++;
@@ -1770,7 +1771,7 @@ shared_gen_spot(name)
                               Segment start state and items
 ##############################################################################*/
 // Powers every generator and holds off the round 10 generator attack.
-shared_generators()
+shared_power_all_generators()
 {
     generators = getstructarray("s_generator", "targetname");
     foreach(gen in generators)
@@ -1839,7 +1840,7 @@ shared_shovel()
 
 // Gives the items every segment start has, plus the conditional ones its Items menu declares. Uncollected items are
 // placed by shared_part_location. Each mode's setup handles the crystals.
-shared_get_parts()
+shared_give_start_items()
 {
     // Taking a crystal deletes its model, so the native plinth watcher stores it first.
     plinth = getent("crystal_plinth4", "targetname");
@@ -1883,13 +1884,13 @@ shared_get_parts()
 }
 
 // Gives every disc, Maxis part and shield part whose location setting is "collected".
-// Full Game gives them at the black screen, segment starts in shared_get_parts.
+// Full Game gives them at the black screen, segment starts in shared_give_start_items.
 shared_give_collected_items()
 {
     foreach(key in shared_item_keys())
     {
         if(!shared_item_collected(key)) continue;
-        part = shared_part(key);
+        part = shared_item_info(key);
         self maps\mp\zombies\_zm_craftables::player_get_craftable_piece(part.craftable, part.piece);
     }
 }
@@ -2288,7 +2289,7 @@ shared_robot_cycling() // OVERRIDE: maps\mp\zm_tomb_giant_robot::robot_cycling
             if ( random_number < 0 ) //MODIFIED: vanilla always rolls
                 random_number = randomint( 3 );
 
-            shared_robot_cycle_string( 1, 3 ); //MODIFIED: cycle tracker
+            shared_robot_cycle_report( 1, 3 ); //MODIFIED: cycle tracker
 
             if ( random_number == 2 )
                 level thread shared_giant_robot_start_walk( 2 ); //MODIFIED: shared walk
@@ -2312,7 +2313,7 @@ shared_robot_cycling() // OVERRIDE: maps\mp\zm_tomb_giant_robot::robot_cycling
             level waittill( "giant_robot_walk_cycle_complete" );
             level waittill( "giant_robot_walk_cycle_complete" );
             level waittill( "giant_robot_walk_cycle_complete" );
-            shared_robot_cycle_string( 0, 3 ); //MODIFIED: cycle tracker
+            shared_robot_cycle_report( 0, 3 ); //MODIFIED: cycle tracker
             wait 5;
             level.zombie_ai_limit = 24;
             three_robot_round = level.round_number;
@@ -2335,10 +2336,10 @@ shared_robot_cycling() // OVERRIDE: maps\mp\zm_tomb_giant_robot::robot_cycling
             //MODIFIED END
 
             last_robot = random_number;
-            shared_robot_cycle_string( 1, random_number ); //MODIFIED: cycle tracker
+            shared_robot_cycle_report( 1, random_number ); //MODIFIED: cycle tracker
             level thread shared_giant_robot_start_walk( random_number ); //MODIFIED: shared walk
             level waittill( "giant_robot_walk_cycle_complete" );
-            shared_robot_cycle_string( 0, random_number ); //MODIFIED: cycle tracker
+            shared_robot_cycle_report( 0, random_number ); //MODIFIED: cycle tracker
             wait 5;
         }
     }
@@ -2434,11 +2435,11 @@ shared_giant_robot_start_walk( n_robot_id, b_has_hatch ) // COPY: maps\mp\zm_tom
 }
 
 // Cycle tracker line: time, cycle start or end and robot (3 = trio), on the cycle display and console.
-shared_robot_cycle_string(starting, robot, decimals = 0)
+shared_robot_cycle_report(starting, robot, decimals = 0)
 {
     robots = array("Odin", "Thor", "Freya", "Trios");
     level.cycle_string = game_time_string(get_cfg_int("cycle_tracker_ms"));
-    level.cycle_string = level.cycle_string + " | Cycle " + level.robot_cycle + bool_compare_string(starting, " Start", " End");
+    level.cycle_string = level.cycle_string + " | Cycle " + level.robot_cycle + pick_string(starting, " Start", " End");
     level.cycle_string = level.cycle_string + " | " + robots[robot];
     if(isDefined(level.cycle_display))  level.cycle_display setTextUnlimited(CYCLE_DISPLAY_PIPE + level.cycle_string);
     print(level.cycle_string);
@@ -2447,7 +2448,8 @@ shared_robot_cycle_string(starting, robot, decimals = 0)
 /*##############################################################################
                               Dig spots
 ##############################################################################*/
-// Vanilla dig spot respawn, except dig spots 16, 18, 19 and 20 respawn first.
+// Vanilla dig spot respawn, except some spots respawn first, within the vanilla
+// per-round limit: level.shared_dig_override_func's spots if set, else 16, 18, 19 and 20.
 shared_dig_spots_respawn( a_dig_spots )
 {
 	while(!isDefined(level.a_dig_spots)) wait 0.05;
@@ -2470,7 +2472,12 @@ shared_dig_spots_respawn( a_dig_spots )
         if ( level.weather_snow == 0 )
             n_respawned_max += randomint( get_players().size );
 
-		override_dig_spots = array(16, 18, 19, 20);
+		//MODIFIED: a mode's level.shared_dig_override_func picks the spots (undefined = none)
+		if(isDefined(level.shared_dig_override_func))
+			override_dig_spots = self [[level.shared_dig_override_func]]();
+		else
+			override_dig_spots = array(16, 18, 19, 20);
+		//MODIFIED END
 		if(isDefined(override_dig_spots))
 		{
 			for ( i = 0; i < override_dig_spots.size; i++ )
@@ -2881,7 +2888,7 @@ shared_part_location(key)
 
 	// A collected item is picked up at setup, wherever it spawned.
 	value = get_cfg_int(key);
-	if(value >= shared_part(key).locations.size) return PART_RANDOM;
+	if(value >= shared_item_info(key).locations.size) return PART_RANDOM;
 	if(value == PART_WHITELIST)
 	{
 		mask = shared_whitelist_mask(key);
@@ -2896,7 +2903,7 @@ shared_whitelist_key(key)
 }
 
 // Whitelist mask bit of spot <index> (2 to the power index).
-shared_location_bit(index)
+shared_whitelist_bit(index)
 {
 	bit = 1;
 	for(i = 0; i < index; i++) bit *= 2;
@@ -2906,7 +2913,7 @@ shared_location_bit(index)
 // The mask with every spot of the item on.
 shared_whitelist_all(key)
 {
-	return shared_location_bit(shared_part(key).locations.size) - 1;
+	return shared_whitelist_bit(shared_item_info(key).locations.size) - 1;
 }
 
 shared_whitelist_mask(key)
@@ -2916,14 +2923,14 @@ shared_whitelist_mask(key)
 
 shared_whitelist_has(key, index)
 {
-	return (shared_whitelist_mask(key) & shared_location_bit(index)) != 0;
+	return (shared_whitelist_mask(key) & shared_whitelist_bit(index)) != 0;
 }
 
 // The spots set to yes, in index order.
 shared_whitelist_indexes(key)
 {
 	indexes = [];
-	for(i = 0; i < shared_part(key).locations.size; i++)
+	for(i = 0; i < shared_item_info(key).locations.size; i++)
 		if(shared_whitelist_has(key, i)) indexes[indexes.size] = i;
 	return indexes;
 }
@@ -2959,7 +2966,7 @@ shared_whitelist_spawns(key, spawns)
 
 shared_part_collected_value(key)
 {
-	return shared_part(key).locations.size;
+	return shared_item_info(key).locations.size;
 }
 
 // What a setup cannot finish without: the gramophone and master disc open the
@@ -3027,7 +3034,7 @@ shared_drone_crafted()
 // Item description: .locations names the spots in index order, .short is the row
 // label, .label the whitelist page title and console name, .craftable and .piece
 // the vanilla craftable and piece names.
-shared_part(key)
+shared_item_info(key)
 {
 	part = spawnstruct();
 	switch(key)
@@ -3132,7 +3139,7 @@ shared_segment_item_defaults(settings_ar)
 // Not a switch: gsc-tool stores case -1 as 16777215 (24 bits), which may never match.
 shared_part_location_text(key)
 {
-	part = shared_part(key);
+	part = shared_item_info(key);
 	value = get_cfg_int(key);
 	if(value == PART_WHITELIST)
 	{
@@ -3160,7 +3167,7 @@ shared_part_spawns(craftablename, piecename, spawns)
 {
 	foreach(key in shared_part_keys())
 	{
-		part = shared_part(key);
+		part = shared_item_info(key);
 		if(part.craftable != craftablename || part.piece != piecename) continue;
 
 		value = shared_part_location(key);
@@ -3235,14 +3242,14 @@ shared_add_stg_choice(menu, always_acquired = false)
     create_option(menu, "STG: ^3" + names[get_cfg_int("stg_start")], ::cfg_increment_int, "stg_start", array(first, STG_PAPPED));
 }
 
-// Items with no location setting (shared_get_parts). Discs, Maxis and shield
+// Items with no location setting (shared_give_start_items). Discs, Maxis and shield
 // parts are collected through Part Locations and Vinyl Locations.
 shared_add_item_rows(items)
 {
     if(level.segment.plane_rows)
     {
         add_cfg_toggle(items, "Plane Shot", "kill_plane");
-        create_option(items, "Plane Part: " + cfgint_compare("plane_part", "^2collected", "^3not collected"), ::shared_plane_part_toggle);
+        create_option(items, "Plane Part: " + cfg_on_off_label("plane_part", "^2collected", "^3not collected"), ::shared_plane_part_toggle);
         if(!get_cfg_int("kill_plane")) shared_add_plane_spawn_row(items);
     }
     if(shared_drone_option()) add_cfg_toggle(items, "Maxis Drone", "maxis_drone_crafted", "^2crafted", "^3not crafted");
@@ -3283,8 +3290,7 @@ shared_plane_part_toggle()
 	value = 1 - get_cfg_int(setting);
 	level.mode_cfg[setting] = value;
 	if(value) level.mode_cfg["kill_plane"] = 1;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 // Sets every robot cycle random and leaves the Rain fire robot unchanged.
@@ -3292,8 +3298,7 @@ shared_segment_all_random_cycles()
 {
     for(cycle = 1; cycle <= ROBOT_CYCLE_COUNT; cycle++)
         level.mode_cfg["cycle_" + cycle] = ROBOT_RANDOM;
-    write_config(level.mode_cfg, level.mode_cfg_str);
-    self refresh_menu();
+    self mode_cfg_write_refresh();
 }
 
 /*##############################################################################
@@ -3339,8 +3344,8 @@ shared_segment_all_random_cycles()
 shared_start_time_add(key, condition, label, first_time, last_time, step_seconds, default_time)
 {
     if(!isdefined(level.start_times)) level.start_times = [];
-    first_seconds = shared_time_text_to_seconds(first_time);
-    last_seconds = shared_time_text_to_seconds(last_time);
+    first_seconds = practice_time_text_to_seconds(first_time);
+    last_seconds = practice_time_text_to_seconds(last_time);
 
     entry = spawnstruct();
     entry.key = key;
@@ -3351,7 +3356,7 @@ shared_start_time_add(key, condition, label, first_time, last_time, step_seconds
     entry.first_seconds = first_seconds;
     entry.step_seconds = step_seconds;
     entry.preset_count = int((last_seconds - first_seconds) / step_seconds) + 1;
-    entry.default_seconds = shared_time_text_to_seconds(default_time);
+    entry.default_seconds = practice_time_text_to_seconds(default_time);
     entry.custom_last_seconds = first_seconds + START_TIME_CUSTOM_SPAN;
     level.start_times[level.start_times.size] = entry;
 }
@@ -3359,7 +3364,7 @@ shared_start_time_add(key, condition, label, first_time, last_time, step_seconds
 // Start Time back to the entry's default preset, custom off (a row's hold action).
 shared_start_time_reset()
 {
-    entry = shared_start_time();
+    entry = shared_start_time_entry();
     self cfg_set_int(entry.cfg + "_time", int((entry.default_seconds - entry.first_seconds) / entry.step_seconds));
     self cfg_set_int("custom_" + entry.cfg, 0);
 }
@@ -3368,7 +3373,7 @@ shared_start_time_reset()
 shared_start_time_custom_end(key, last_time)
 {
     foreach(entry in level.start_times)
-        if(entry.key == key) entry.custom_last_seconds = shared_time_text_to_seconds(last_time);
+        if(entry.key == key) entry.custom_last_seconds = practice_time_text_to_seconds(last_time);
 }
 
 // The forced entry key, or undefined when the player's choice applies.
@@ -3390,7 +3395,7 @@ shared_start_time_entries()
 }
 
 // The entry that applies: forced, else the "Clock starts" choice.
-shared_start_time()
+shared_start_time_entry()
 {
     key = shared_start_time_forced_key();
     if(isdefined(key))
@@ -3448,7 +3453,7 @@ shared_start_time_custom_time(entry)
 // (13:20 is 800).
 shared_start_time_seconds()
 {
-    entry = shared_start_time();
+    entry = shared_start_time_entry();
     if(get_cfg_int("custom_" + entry.cfg)) return shared_start_time_custom_time(entry);
 
     preset = get_cfg_int(entry.cfg + "_time");
@@ -3461,8 +3466,8 @@ shared_start_time_seconds()
 // Every mode calls it right after its Start Location row.
 shared_start_time_menu(menu, hold_default)
 {
-    entry = shared_start_time();
-    time_text = shared_seconds_to_time_text(shared_start_time_seconds());
+    entry = shared_start_time_entry();
+    time_text = practice_seconds_to_time_text(shared_start_time_seconds());
     if(get_cfg_int("custom_" + entry.cfg)) time_text += " ^7(custom)";
     label = "Start Time";
     if(entry.label != "") label = label + " (" + entry.label + ")";
@@ -3490,7 +3495,7 @@ shared_start_time_menu(menu, hold_default)
 shared_custom_minute_step()
 {
     self.menu.step_repeats = true;
-    entry = shared_start_time();
+    entry = shared_start_time_entry();
     custom_time = shared_start_time_custom_time(entry);
     minutes = int(custom_time / 60) + 1;
     if(minutes > int(entry.custom_last_seconds / 60)) minutes = int(entry.first_seconds / 60);
@@ -3502,7 +3507,7 @@ shared_custom_minute_step()
 shared_custom_second_step()
 {
     self.menu.step_repeats = true;
-    entry = shared_start_time();
+    entry = shared_start_time_entry();
     custom_time = shared_start_time_custom_time(entry);
     minute_start = custom_time - custom_time % 60;
     stepped = custom_time + 1;
@@ -3525,12 +3530,11 @@ shared_custom_time_set(entry, custom_time)
 shared_set_start_time(minutes, seconds)
 {
     if(!isdefined(level.start_times)) return false;
-    entry = shared_start_time();
+    entry = shared_start_time_entry();
     level.mode_cfg["custom_" + entry.cfg] = 1;
     level.mode_cfg["custom_" + entry.cfg + "_minutes"] = minutes;
     level.mode_cfg["custom_" + entry.cfg + "_seconds"] = seconds;
-    write_config(level.mode_cfg, level.mode_cfg_str);
-    self refresh_menu();
+    self mode_cfg_write_refresh();
     return true;
 }
 
@@ -3538,7 +3542,7 @@ shared_set_start_time(minutes, seconds)
 // After the last preset it goes back to the first.
 shared_start_time_next_preset()
 {
-    entry = shared_start_time();
+    entry = shared_start_time_entry();
     level.mode_cfg["custom_" + entry.cfg] = 0;
     self cfg_increment_int(entry.cfg + "_time", array(0, entry.preset_count - 1));
 }
@@ -3548,7 +3552,7 @@ shared_start_time_next_preset()
 shared_start_time_begin()
 {
     level thread shared_segment_timer(level.segment.split, ::shared_start_clock);
-    entry = shared_start_time();
+    entry = shared_start_time_entry();
     if(entry.condition != "craft") self thread shared_start_condition_wait(entry.condition);
 }
 
@@ -3624,22 +3628,6 @@ shared_start_clock()
     level.game_start_time = int(getTime() - start_seconds * 1000);
     print("O-Prac run clock started at " + start_seconds + " s (game_start_time " + level.game_start_time + ", getTime " + getTime() + ")");
     if(robots_waiting) flag_set("start_robots");
-}
-
-// "13:20" -> 800
-shared_time_text_to_seconds(time_text)
-{
-    parts = strtok(time_text, ":");
-    return int(parts[0]) * 60 + int(parts[1]);
-}
-
-// 800 -> "13:20". Seconds below 10 get a leading zero: 785 -> "13:05".
-shared_seconds_to_time_text(total_seconds)
-{
-    minutes = int(total_seconds / 60);
-    seconds = total_seconds % 60;
-    if(seconds < 10) return minutes + ":0" + seconds;
-    return minutes + ":" + seconds;
 }
 
 /*##############################################################################
@@ -3726,14 +3714,14 @@ shared_robot_projected_cycle(cycle, round12_trio, craft_ms)
 
     if(craft_ms < end_ms)
     {
-        shared_robot_projected_cycle_string(cycle, "Start", start_ms, robot);
+        shared_robot_projected_cycle_report(cycle, "Start", start_ms, robot);
         wait (end_ms - craft_ms) / 1000.0;
     }
-    shared_robot_projected_cycle_string(cycle, "End", end_ms, robot);
+    shared_robot_projected_cycle_report(cycle, "End", end_ms, robot);
 }
 
 // Writes a projected cycle line to the cycle display.
-shared_robot_projected_cycle_string(cycle, state, time_ms, robot)
+shared_robot_projected_cycle_report(cycle, state, time_ms, robot)
 {
     level.cycle_string = game_time_string(get_cfg_int("cycle_tracker_ms"), time_ms) + " | Cycle " + cycle + " " + state + " | " + robot;
     if(isDefined(level.cycle_display)) level.cycle_display setTextUnlimited(CYCLE_DISPLAY_PIPE + level.cycle_string);
@@ -3890,18 +3878,6 @@ shared_chamber_exit_spots(element)
     return shared_start_spots(origin, angles, origin, angles);
 }
 
-// In the middle of the Crazy Place (vanilla chamber_center), facing the element's
-// exit portal.
-shared_chamber_center_spots(element)
-{
-    center = getstruct("chamber_center", "targetname");
-    origin = groundpos(center.origin + (0, 0, 30));
-    portal = level.a_teleport_exits[element].origin;
-    angles = (0, vectortoangles(portal - origin)[1], 0);
-    shared_setup_trace("chamber center " + origin + " angles " + angles);
-    return shared_start_spots(origin, angles, origin, angles);
-}
-
 /*##############################################################################
                               Mode pieces shared by segment starts
 ##############################################################################*/
@@ -4010,7 +3986,7 @@ shared_ice_route(segment)
     if(get_cfg_int("dt_start")) segment.perks[segment.perks.size] = "specialty_rof";
     segment.perks[segment.perks.size] = "specialty_armorvest";
     shared_plane_option(segment);
-    segment.tablet = ::shared_tablet_carried;
+    segment.tablet = ::shared_tablet_carried_clean;
     segment.disc_shortcut_gem = "crypt_gem_ice";
 }
 
@@ -4031,7 +4007,7 @@ shared_ice_route_doors(segment)
 }
 
 // tablet: picked up at the bunker and carried, still dirty (the Ice route).
-shared_tablet_carried()
+shared_tablet_carried_clean()
 {
     while(!isDefined(level.n_tablets_remaining) || !isDefined(self.sq_one_inch_punch_stage)) wait 0.05;
     self.sq_one_inch_punch_stage++;
@@ -4118,7 +4094,7 @@ shared_round_zombies_max(round_key)
 }
 
 // The saved zombies left, kept within 1 and the round's maximum.
-shared_round_zombies(round_key, zombies_key)
+shared_round_zombies_left(round_key, zombies_key)
 {
     zombies = get_cfg_int(zombies_key);
     max = shared_round_zombies_max(round_key);
@@ -4130,7 +4106,7 @@ shared_round_zombies(round_key, zombies_key)
 // Menu action: one more zombie left, wrapping to 1 after the maximum.
 shared_next_round_zombies(round_key, zombies_key)
 {
-    zombies = shared_round_zombies(round_key, zombies_key) + 1;
+    zombies = shared_round_zombies_left(round_key, zombies_key) + 1;
     if(zombies > shared_round_zombies_max(round_key)) zombies = 1;
     self.menu.step_repeats = true;
     self cfg_set_int(zombies_key, zombies);
@@ -4138,7 +4114,7 @@ shared_next_round_zombies(round_key, zombies_key)
 
 shared_add_round_zombies_option(menu, round_key, zombies_key)
 {
-    create_option(menu, "Zombies Left: ^3" + shared_round_zombies(round_key, zombies_key) + " ^7(of " + shared_round_zombies_max(round_key) + ")", ::shared_next_round_zombies, round_key, zombies_key);
+    create_option(menu, "Zombies Left: ^3" + shared_round_zombies_left(round_key, zombies_key) + " ^7(of " + shared_round_zombies_max(round_key) + ")", ::shared_next_round_zombies, round_key, zombies_key);
 }
 
 /*##############################################################################
@@ -4194,14 +4170,14 @@ shared_segment()
     segment = spawnstruct();
     segment.staffs = [];                    // staffs the setup completes (shared_staff_install)
     segment.tank_trips = 2;                 // shared_tank_setup_trips
-    segment.story_release = "segment_ready"; // flag of the release: story lines play natively from it (shared_story_install)
+    segment.story_release = "segment_ready"; // flag of the release: story lines play natively from it (shared_story_segment_install)
     segment.excluded_doors = undefined;     // doors left closed (shared_open_doors)
     segment.open_mound = true;              // false: the mound stays closed for the player, with native timing
     segment.leave_gramophone = false;       // shared_open_mound
     segment.required_items = shared_required_items(array()); // always collected: the setup needs them (shared_item_required)
-    segment.generators = ::shared_generators; // the generator step after the black screen (undefined: none captured)
+    segment.generators = ::shared_power_all_generators; // the generator step after the black screen (undefined: none captured)
     segment.wallbuy_ak = false;             // shared_wallbuy_outlines
-    segment.box_rewards = true;             // false: no challenge is filled or claimed (shared_box_rewards), no One Inch Punch
+    segment.box_rewards = true;             // false: no challenge is filled or claimed (shared_give_box_reward), no One Inch Punch
     segment.points_spent_claimed = true;    // "points spent" box reward already claimed
     segment.claymore = true;                // shared_starting_weapons gives claymores
     segment.perks = array("specialty_longersprint", "specialty_armorvest", "specialty_additionalprimaryweapon", "specialty_rof");
@@ -4215,7 +4191,7 @@ shared_segment()
     segment.tablet = ::shared_tablet_cleaned;   // undefined: left where the map puts it
     segment.score = 6500;                   // points on release
     segment.round_kills = undefined;        // instead of round_zombies: zombies of the round already killed
-    segment.round_zombies_keys = undefined; // instead of round_zombies: (round key, zombies key) of a "Zombies" setting (shared_round_zombies)
+    segment.round_zombies_keys = undefined; // instead of round_zombies: (round key, zombies key) of a "Zombies" setting (shared_round_zombies_left)
     segment.place_player = undefined;       // optional: the player's one move, just before release (held start)
     segment.start_split_label = undefined;  // optional: a split row when the start condition starts the clock (shared_segment_start_row)
     segment.start_time_before_place = false; // true: the start condition is watched from before place_player (a portal teleport there)
@@ -4273,7 +4249,7 @@ shared_segment_install(segment)
     flag_init("shared_tank_setup_done"); // Set when the setup trips are done.
     shared_schedules_init(11); // The route's skip pushes the first Templars to round 11.
     shared_segment_replacefuncs();
-    shared_story_install();
+    shared_story_segment_install();
     shared_mechz_delay_install();
     // The fast unlock shortens the opening: only for a mound the setup opens.
     if(segment.open_mound) replacefunc( maps\mp\zm_tomb_main_quest::run_gramophone_door, ::shared_fast_mound_unlock );
@@ -4306,18 +4282,18 @@ shared_run_segment()
     //Map state
     level thread shared_open_doors(segment.excluded_doors);
     if(segment.open_mound) level thread shared_open_mound(segment.leave_gramophone);
-    level thread shared_relays();
+    level thread shared_apply_relays();
     level thread shared_wallbuy_outlines(segment.wallbuy_ak);
-    level thread shared_unlock_gem(segment.gems);
+    level thread shared_unlock_gems(segment.gems);
 
     //Box rewards
     if(segment.box_rewards)
     {
         if(get_cfg_int("headshot_reward"))
-            attaining27 thread shared_box_rewards("zc_headshots");
-        attaining27 thread shared_box_rewards("zc_boxes_filled", true);
-        attaining27 thread shared_box_rewards("zc_points_spent", segment.points_spent_claimed);
-        attaining27 thread shared_box_rewards("zc_zone_captures");
+            attaining27 thread shared_give_box_reward("zc_headshots");
+        attaining27 thread shared_give_box_reward("zc_boxes_filled", true);
+        attaining27 thread shared_give_box_reward("zc_points_spent", segment.points_spent_claimed);
+        attaining27 thread shared_give_box_reward("zc_zone_captures");
         if(isdefined(segment.punch_element))
             attaining27 thread shared_give_upgraded_punch(segment.punch_element);
         else
@@ -4385,7 +4361,7 @@ shared_held_start_round()
     {
         flag_wait("initial_players_connected");
         keys = level.segment.round_zombies_keys;
-        zombies = shared_round_zombies(keys[0], keys[1]);
+        zombies = shared_round_zombies_left(keys[0], keys[1]);
     }
     shared_set_round(level.segment.round, zombies);
     // Spawning resumes when the player is released. Release waits for this so
@@ -4456,7 +4432,7 @@ shared_held_start()
     if(!level.segment.start_time_before_place) self shared_start_time_begin(); // A "release" start condition starts the run clock now.
     level.segment_setup_running = undefined; // An open Crazy Place exit starts its 20 seconds.
     flag_set("segment_ready");
-    if(get_cfg_int("cycle_tracker")) level thread shared_cycle_tracker();
+    if(get_cfg_int("cycle_tracker")) level thread shared_cycle_display_create();
 
     self disableinvulnerability();
     self.ignoreme = 0;

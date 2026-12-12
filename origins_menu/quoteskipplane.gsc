@@ -42,7 +42,7 @@ quoteskipplane_initialize()
     shared_schedule_advance(level.templar_schedule, 11);
     shared_quoteskip_sprint();
     level thread quoteskipplane_no_nuke();
-    level thread quoteskipplane_blood_drop();
+    level thread quoteskipplane_late_kill_blood();
 }
 
 quoteskipplane_segment()
@@ -74,7 +74,7 @@ quoteskipplane_kills()
 
 quoteskipplane_setup()
 {
-    self shared_get_parts();
+    self shared_give_start_items();
     shared_setup_trace("parts given, waiting chamber_entrance_opened");
     flag_wait("chamber_entrance_opened");
     self shared_portals_begin(FIRE, true, false, FIRE);
@@ -112,17 +112,17 @@ quoteskipplane_solve_tiles()
 quoteskipplane_no_nuke()
 {
     while(!isdefined(level.zombie_powerups) || !isdefined(level.zombie_powerups["nuke"])) wait 0.05;
-    level.zombie_powerups["nuke"].func_should_drop_with_regular_powerups = ::quoteskipplane_never;
+    level.zombie_powerups["nuke"].func_should_drop_with_regular_powerups = ::quoteskipplane_nuke_never_drops;
 }
 
-quoteskipplane_never()
+quoteskipplane_nuke_never_drops()
 {
     return false;
 }
 
 // Zombie blood from a random one of the round's last 10 player kills, where that zombie dies. Starts at the release
 // (round 11 under way), then once per round.
-quoteskipplane_blood_drop()
+quoteskipplane_late_kill_blood()
 {
     level endon("end_game");
     while(!isdefined(level.segment) || !isdefined(level.flag) || !isdefined(level.flag[level.segment.story_release])) wait 0.05;

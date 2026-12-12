@@ -28,11 +28,12 @@ fullgame_initialize()
 	replacefunc( maps\mp\zombies\_zm_craftables::generate_zombie_craftable_piece, ::shared_generate_zombie_craftable_piece);
 	replacefunc( maps\mp\zm_tomb_craftables::randomize_craftable_spawns, ::shared_randomize_craftable_spawns);
 
-	replacefunc( maps\mp\zm_tomb_capture_zones::get_recapture_zone, ::fullgame_get_recapture_zone);
+	replacefunc( maps\mp\zm_tomb_capture_zones::get_recapture_zone, ::shared_get_recapture_zone);
 	replacefunc( maps\mp\zm_tomb_capture_zones::recapture_round_tracker, ::shared_recapture_round_tracker);
 	replacefunc( maps\mp\zombies\_zm_ai_mechz_ffotd::mechz_round_tracker_loop_start, ::shared_mechz_round_tracker_loop_start);
 
-	replacefunc( maps\mp\zm_tomb_dig::dig_spots_respawn, ::fullgame_dig_spots_respawn);
+	level.shared_dig_override_func = ::fullgame_dig_override_spots;
+	replacefunc( maps\mp\zm_tomb_dig::dig_spots_respawn, ::shared_dig_spots_respawn);
 	replacefunc( maps\mp\zm_tomb_dig::waittill_dug, ::fullgame_waittill_dug);
 	replacefunc( maps\mp\zm_tomb_dig::bonus_points_powerup_override, ::fullgame_bonus_points_powerup_override);
 
@@ -130,13 +131,13 @@ fullgame_run()
 	level thread fullgame_force_weather();
 
 	fizz_loc = get_cfg_int("fizz_location");
-	if(fizz_loc) level thread fullgame_fizz_start_location(fizz_loc);
+	if(fizz_loc) level thread fullgame_move_start_fizz(fizz_loc);
 
 	box_loc = get_cfg_int("box_location");
-	if(box_loc) level thread fullgame_start_box_location(box_loc - 1);
+	if(box_loc) level thread fullgame_move_start_box(box_loc - 1);
 
 	box_tier = get_cfg_int("box_tier");
-	if(box_tier) level thread fullgame_box_patch(box_tier);
+	if(box_tier) level thread fullgame_box_limit_tier(box_tier);
 	else if(get_cfg_int("box_no_stock_mp40")) level thread fullgame_box_no_stock_mp40();
 	level.fullgame_box_hits = 0;
 	level.customrandomweaponweights = ::fullgame_box_hit_weights;
@@ -159,7 +160,7 @@ fullgame_run()
 
 	// Part and Vinyl Locations offer "collected" in every mode, this one included.
 	get_players()[0] shared_give_collected_items();
-	if(get_cfg_int("cycle_tracker")) level thread shared_cycle_tracker();
+	if(get_cfg_int("cycle_tracker")) level thread shared_cycle_display_create();
 }
 
 
@@ -178,7 +179,7 @@ fullgame_force_weather()
 
 
 // Moves the Wunderfizz ball to the chosen start machine (1 Gen 4, 2 Gen 5).
-fullgame_fizz_start_location(loc)
+fullgame_move_start_fizz(loc)
 {
 	level waittill("initial_players_connected");
 	wait 3;
@@ -202,7 +203,7 @@ fullgame_fizz_start_location(loc)
 }
 
 // Moves the starting box to Gen 3 (1) or Gen 2 (2).
-fullgame_start_box_location( box_loc_val )
+fullgame_move_start_box( box_loc_val )
 {
 	level waittill("initial_players_connected");
 	if(box_loc_val)
@@ -240,7 +241,7 @@ fullgame_start_box_location( box_loc_val )
 
 // Box Tier: 1 to 5 limit the box to tier S down to D (cases fall through to add
 // every better tier), 6 is the Mark II only.
-fullgame_box_patch(tier)
+fullgame_box_limit_tier(tier)
 {
 	box_guns = [];
 	foreach(weapon in level.zombie_weapons)
@@ -419,8 +420,7 @@ fullgame_all_random_cycles()
 	level.mode_cfg["rain_robot"] = ROBOT_RANDOM;
 	for(i = 1; i <= ROBOT_CYCLE_COUNT; i++)
 		level.mode_cfg["cycle_" + i] = ROBOT_RANDOM;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-    self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 
@@ -746,19 +746,19 @@ fullgame_waittill_dug(s_dig_spot)
 				n_prize_roll = randomint(100);
 				if(flag("ee_mech_zombie_hole_opened") && !level.dig_n_zombie_bloods_spawned && get_cfg_int("blood_dig"))
 				{
-					self thread first_dig(player, "zombie_blood");
+					self thread fullgame_dig_up_powerup(player, "zombie_blood");
 				}
 				else if(player.dig_vars["n_spots_dug"] == 0 && get_cfg_int("1st_dig"))
 				{
 					value = get_cfg_int("1st_dig");
 					if(value < 5)
-						self thread first_dig(player, level.first_dig_list[value]);
+						self thread fullgame_dig_up_powerup(player, level.first_dig_list[value]);
 					else if(value < 10)
-						self thread weapon_first(player, level.first_dig_list[value]);
+						self thread fullgame_dig_up_weapon(player, level.first_dig_list[value]);
 				}
 				else if(get_cfg_int("250_digs"))
 				{
-					self thread first_dig(player, "bonus_points_player");
+					self thread fullgame_dig_up_powerup(player, "bonus_points_player");
 				}
 				else if(n_prize_roll > n_good_chance)
 				{
@@ -804,7 +804,7 @@ fullgame_waittill_dug(s_dig_spot)
 }
 
 // Digs up a chosen powerup, as vanilla dig_up_powerup with a fixed item.
-first_dig( player, powerup_item)
+fullgame_dig_up_powerup( player, powerup_item)
 {
     powerup = spawn( "script_model", self.origin );
     powerup endon( "powerup_grabbed" );
@@ -841,7 +841,7 @@ first_dig( player, powerup_item)
 }
 
 // Digs up a chosen weapon, as vanilla dig_up_weapon with a fixed weapon.
-weapon_first( digger, weapon )
+fullgame_dig_up_weapon( digger, weapon )
 {
 	str_spec_model = undefined;
 	v_spawnpt = self.origin + ( 0, 0, 40 );
@@ -920,192 +920,31 @@ fullgame_dig_spot_get_staff_piece(e_player)
 }
 
 /*##############################################################################
-                              Templar recapture
-##############################################################################*/
-
-// Copy of vanilla get_recapture_zone. For Templar rounds 1 to 3 the first zone
-// is rolled among the generators enabled in temps_<round>_gen_<1-6>, giving up
-// after 30 rolls.
-fullgame_get_recapture_zone(s_last_recapture_zone)
-{
-	a_s_player_zones = [];
-	foreach ( str_key, s_zone in level.zone_capture.zones )
-	{
-		if(s_zone ent_flag("player_controlled"))
-		{
-			a_s_player_zones[str_key] = s_zone;
-		}
-	}
-	s_recapture_zone = undefined;
-	if(a_s_player_zones.size)
-	{
-		if(isDefined(s_last_recapture_zone))
-		{
-			n_distance_closest = undefined;
-			foreach(s_zone in a_s_player_zones)
-			{
-				n_distance = distancesquared(s_zone.origin, s_last_recapture_zone.origin);
-				if(!isDefined(n_distance_closest) || n_distance < n_distance_closest)
-				{
-					s_recapture_zone = s_zone;
-					n_distance_closest = n_distance;
-				}
-			}
-		}
-		else if(level.n_templar_rounds < 4)
-		{
-			possible_gens = [];
-			possible_gens[possible_gens.size] = "generator_start_bunker";
-			possible_gens[possible_gens.size] = "generator_tank_trench";
-			possible_gens[possible_gens.size] = "generator_mid_trench";
-			possible_gens[possible_gens.size] = "generator_nml_right";
-			possible_gens[possible_gens.size] = "generator_nml_left";
-			possible_gens[possible_gens.size] = "generator_church";
-			non_wanted_gens = [];
-			for(i = 1; i < 7; i++)
-			{
-				setting = "temps_" + level.n_templar_rounds + "_gen_" + i;
-				gen_enabled = get_cfg_int(setting);
-				if(gen_enabled == 0)
-				{
-					non_wanted_gens[non_wanted_gens.size] = possible_gens[i - 1];
-				}
-			}
-			invalid_gen = 1;
-			timeout = 0;
-			while(invalid_gen)
-			{
-				if(timeout == 30)
-				{
-					s_recapture_zone = random(a_s_player_zones);
-					break;
-				}
-				invalid_gen = 0;
-				s_recapture_zone = random(a_s_player_zones);
-				foreach(loc in non_wanted_gens)
-				{
-					if(s_recapture_zone == level.zone_capture.zones[loc])
-					{
-						invalid_gen = 1;
-					}
-				}
-				timeout++;
-			}
-		}
-		else
-		{
-			s_recapture_zone = random(a_s_player_zones);
-		}
-	}
-	return s_recapture_zone;
-}
-
-/*##############################################################################
                               Dig spot respawn
 ##############################################################################*/
 
-// Copy of vanilla dig_spots_respawn. The route's spots for the current phase
-// (Early Ice Spots, Round 10 Spots, Ending Spots) respawn first, within the
-// vanilla per-round limit.
-fullgame_dig_spots_respawn( a_dig_spots )
+// Route spots that respawn first in shared_dig_spots_respawn for the current
+// phase (Early Ice Spots, Round 10 Spots, Ending Spots), indexes into
+// level.a_dig_spots. Undefined when no phase applies.
+fullgame_dig_override_spots()
 {
-	while(!isDefined(level.a_dig_spots)) wait 0.05;
-	o_dig_spots = level.a_dig_spots;
-
-    while ( true )
-    {
-        level waittill( "end_of_round" );
-
-        wait 2;
-        a_dig_spots = array_randomize( level.a_dig_spots );
-        n_respawned = 0;
-        n_respawned_max = 3;
-
-        if ( level.weather_snow > 0 )
-            n_respawned_max = 0;
-        else if ( level.weather_rain > 0 )
-            n_respawned_max = 5;
-
-        if ( level.weather_snow == 0 )
-            n_respawned_max += randomint( get_players().size );
-
-		override_dig_spots = undefined;
-        // Route spots by round, indexes into level.a_dig_spots
-		if(get_cfg_int("early_ice") && level.round_number < 5)
-		{
-			// exca box, mp40, nml door
-			override_dig_spots = array(1, 17, 21);
-		}
-		else if(get_cfg_int("r10_digs") && level.round_number < 11)
-		{
-			// slow fast dig, cutch box, fast dig, far freya, front tank
-			override_dig_spots = array(2, 12, 13, 14, 27);
-		}
-		else if(get_cfg_int("ending_digs") && level.round_number < 16)
-		{
-			// slow foot, rain dig, gen5 box, old bulb2 line
-			override_dig_spots = array(16, 18, 19, 20);
-		}
-
-		if(isDefined(override_dig_spots))
-		{
-			for ( i = 0; i < override_dig_spots.size; i++ )
-			{
-				dig_index = override_dig_spots[i];
-				if ( isDefined( o_dig_spots[dig_index].dug ) && o_dig_spots[dig_index].dug && n_respawned < n_respawned_max && level.n_dig_spots_cur <= level.n_dig_spots_max )
-				{
-					o_dig_spots[dig_index].dug = undefined;
-					o_dig_spots[dig_index] thread maps\mp\zm_tomb_dig::dig_spot_spawn();
-					wait_network_frame();
-					n_respawned++;
-				}
-			}
-		}
-
-        for ( i = 0; i < a_dig_spots.size; i++ )
-        {
-            if ( isDefined( a_dig_spots[i].dug ) && a_dig_spots[i].dug && n_respawned < n_respawned_max && level.n_dig_spots_cur <= level.n_dig_spots_max )
-            {
-                a_dig_spots[i].dug = undefined;
-                a_dig_spots[i] thread maps\mp\zm_tomb_dig::dig_spot_spawn();
-                wait_network_frame();
-                n_respawned++;
-            }
-        }
-
-        if ( level.weather_snow > 0 && level.ice_staff_pieces.size > 0 )
-        {
-            foreach ( s_staff in level.ice_staff_pieces )
-            {
-                a_staff_spots = [];
-                n_active_mounds = 0;
-
-                foreach ( s_dig_spot in level.a_dig_spots )
-                {
-                    if ( isDefined( s_dig_spot.str_zone ) && issubstr( s_dig_spot.str_zone, s_staff.zone_substr ) )
-                    {
-                        if ( !( isDefined( s_dig_spot.dug ) && s_dig_spot.dug ) )
-                        {
-                            n_active_mounds++;
-                            continue;
-                        }
-
-                        a_staff_spots[a_staff_spots.size] = s_dig_spot;
-                    }
-                }
-
-                if ( n_active_mounds < 2 && a_staff_spots.size > 0 && level.n_dig_spots_cur <= level.n_dig_spots_max )
-                {
-                    n_index = randomint( a_staff_spots.size );
-                    a_staff_spots[n_index].dug = undefined;
-                    a_staff_spots[n_index] thread maps\mp\zm_tomb_dig::dig_spot_spawn();
-                    arrayremoveindex( a_staff_spots, n_index );
-                    n_active_mounds++;
-                    wait_network_frame();
-                }
-            }
-        }
-    }
+	override_dig_spots = undefined;
+	if(get_cfg_int("early_ice") && level.round_number < 5)
+	{
+		// exca box, mp40, nml door
+		override_dig_spots = array(1, 17, 21);
+	}
+	else if(get_cfg_int("r10_digs") && level.round_number < 11)
+	{
+		// slow fast dig, cutch box, fast dig, far freya, front tank
+		override_dig_spots = array(2, 12, 13, 14, 27);
+	}
+	else if(get_cfg_int("ending_digs") && level.round_number < 16)
+	{
+		// slow foot, rain dig, gen5 box, old bulb2 line
+		override_dig_spots = array(16, 18, 19, 20);
+	}
+	return override_dig_spots;
 }
 
 /*##############################################################################
@@ -1200,21 +1039,21 @@ fullgame_randomize_powerups()
 	{
 		powerups = array("random", "nuke", "double_points", "full_ammo", "zombie_blood", "insta_kill");
 		powerup = powerups[get_cfg_int("fullgame_first_powerup")];
-		powerup_index = get_powerup_index(powerup);
+		powerup_index = fullgame_powerup_array_index(powerup);
 		level.zombie_powerup_array[powerup_index] = level.zombie_powerup_array[0];
 		level.zombie_powerup_array[0] = powerup;
 	}
 
 	if(get_cfg_int("fullgame_fist_of_iron_nuke") && !flag("fullgame_fist_of_iron_nuke_dropped") && level.round_number >= 13)
 	{
-		nuke_index = get_powerup_index("nuke");
+		nuke_index = fullgame_powerup_array_index("nuke");
 		level.zombie_powerup_array[nuke_index] = level.zombie_powerup_array[level.zombie_powerup_array.size - 1];
 		level.zombie_powerup_array[level.zombie_powerup_array.size - 1] = "nuke";
 	}
 }
 
 // Index of a powerup in level.zombie_powerup_array, -1 if absent.
-get_powerup_index(powerup)
+fullgame_powerup_array_index(powerup)
 {
 	for(i = 0; i < level.zombie_powerup_array.size; i++)
 	{
@@ -1249,7 +1088,7 @@ fullgame_powerup_drop( drop_point )
 	if(get_cfg_int("fullgame_fist_of_iron_nuke") && !flag("fullgame_fist_of_iron_nuke_dropped") && isDefined(p1.n_ee_punch_souls) && p1.n_ee_punch_souls >= 20 && level.zombie_total <= 2)
 	{
 		rand_drop = 0;
-		nuke_index = get_powerup_index("nuke");
+		nuke_index = fullgame_powerup_array_index("nuke");
 		if(nuke_index >= level.zombie_powerup_index)
 		{
 			level.zombie_powerup_array[nuke_index] = level.zombie_powerup_array[level.zombie_powerup_index];

@@ -88,15 +88,15 @@ buried_start_setup(start)
     self buried_start_loadout(start);
     self thread open_all_doors();
 
-    buried_start_stage("tower");
+    buried_start_announce_stage("tower");
     self buried_start_build_tower(start.side);
     buried_start_wait_stage("mta", deadline);
 
-    buried_start_stage("amplifiers");
+    buried_start_announce_stage("amplifiers");
     buried_start_amplifiers(start.side);
     buried_start_wait_stage("gl", deadline);
 
-    buried_start_stage("lantern");
+    buried_start_announce_stage("lantern");
     while(!isdefined(level.vh_lantern) && gettime() < deadline) wait 0.05;
     self buried_start_take_lantern();
     buried_start_wait_stage("ftl", deadline);
@@ -107,13 +107,13 @@ buried_start_setup(start)
 
     if(isdefined(start.springpad) || is_true(start.springpad_hand))
     {
-        buried_start_stage("Trample Steam");
+        buried_start_announce_stage("Trample Steam");
         self buried_start_springpad(start.springpad, start.springpad_angles);
     }
 
     self buried_start_place(start);
 
-    buried_start_stage("round");
+    buried_start_announce_stage("round");
     while(!flag("buried_start_round") && gettime() < deadline) wait 0.05;
     while(!get_current_zombie_count() && gettime() < deadline) wait 0.05;
 
@@ -135,7 +135,7 @@ buried_start_watchdog(deadline, was_demigod)
     level endon("buried_start_released");
     while(gettime() < deadline + BURIED_START_WATCHDOG_MS) wait 0.05;
     stage = "start";
-    if(isdefined(level.buried_start_stage)) stage = level.buried_start_stage;
+    if(isdefined(level.buried_start_announce_stage)) stage = level.buried_start_announce_stage;
     iprintln("^1Quest setup stuck at " + stage + ": released anyway");
     println("B-Prac: setup stuck at " + stage + ", quest stage " + level._cur_stage_name);
     setdvar("timescale", 1);
@@ -144,10 +144,10 @@ buried_start_watchdog(deadline, was_demigod)
 }
 
 // The setup message, also kept for the watchdog.
-buried_start_stage(name)
+buried_start_announce_stage(name)
 {
     if(!isdefined(level.buried_start_t0)) level.buried_start_t0 = gettime();
-    level.buried_start_stage = name;
+    level.buried_start_announce_stage = name;
     seconds = (gettime() - level.buried_start_t0) / 1000;
     iprintln("Quest setup: " + name + " (" + seconds + " s)");
     println("B-Prac: setup " + name + " at " + seconds + " s game time");
@@ -276,7 +276,7 @@ buried_start_take_lantern()
 // of its own to wait for here.
 buried_start_past_lamp(side, deadline)
 {
-    buried_start_stage("lamp");
+    buried_start_announce_stage("lamp");
     flag_set("sq_wisp_success");
     wait 0.05;
     self maps\mp\zombies\_zm_buildables::player_build(level.sq_lamp_generator_unitrig.buildablezone);

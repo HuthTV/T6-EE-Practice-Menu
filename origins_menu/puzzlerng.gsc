@@ -71,14 +71,14 @@ puzzle_rng_defaults(settings_ar)
 }
 
 // Whether the puzzle has rows to set: still ahead and not solved at setup.
-puzzle_rng_shows(puzzle)
+puzzle_rng_has_rows(puzzle)
 {
     return puzzle_rng_has(puzzle) && !is_true(level.puzzle_rng_solved[puzzle]);
 }
 
 puzzle_rng_build_menus(parent)
 {
-    if(puzzle_rng_shows("ice"))
+    if(puzzle_rng_has_rows("ice"))
     {
         ice = add_submenu(parent, "ice_code", "Ice Code " + puzzle_rng_ice_summary(), "Ice Code");
             // Row = a tile, left to right as seen from the shooting spot, value =
@@ -93,7 +93,7 @@ puzzle_rng_build_menus(parent)
             create_option(ice, "Optimal (1 6 5 4 3 2)", ::puzzle_rng_ice_optimal);
             create_option(ice, "All Random", ::puzzle_rng_ice_random);
     }
-    if(puzzle_rng_shows("wind"))
+    if(puzzle_rng_has_rows("wind"))
     {
         wind = add_submenu(parent, "wind_rings", "Wind Rings " + puzzle_rng_wind_summary(), "Wind Rings");
             // Shots each ring needs. The game gives every ring 1 to 3, so one shot
@@ -147,7 +147,7 @@ puzzle_rng_build_menus(parent)
             wall_keys = [];
             for(visit = puzzle_rng_first_visit(); visit <= puzzle_rng_visit_count(); visit++)
             {
-                page = add_submenu(walls, "chamber_visit_" + visit, puzzle_rng_visit_row(visit) + puzzle_rng_visit_text(visit), puzzle_rng_visit_title(visit));
+                page = add_submenu(walls, "chamber_visit_" + visit, puzzle_rng_visit_row(visit) + puzzle_rng_visit_cleared_text(visit), puzzle_rng_visit_title(visit));
                     add_cfg_choice(page, "Clear Plinth 1", "chamber_v" + visit + "_a", choices);
                     add_cfg_choice(page, "Clear Plinth 2", "chamber_v" + visit + "_b", choices);
                 wall_keys[wall_keys.size] = "chamber_v" + visit + "_a";
@@ -182,8 +182,7 @@ puzzle_rng_fire_optimal(cfg)
 puzzle_rng_fire_set_optimal()
 {
     level.mode_cfg = puzzle_rng_fire_optimal(level.mode_cfg);
-    write_config(level.mode_cfg, level.mode_cfg_str);
-    self refresh_menu();
+    self mode_cfg_write_refresh();
 }
 
 // The best staff puzzle RNG: Ice code 1 6 5 4 3 2, every Wind ring 1 shot,
@@ -272,8 +271,7 @@ puzzle_rng_set_keys(keys, value)
 {
     foreach(key in keys)
         level.mode_cfg[key] = value;
-    write_config(level.mode_cfg, level.mode_cfg_str);
-    self refresh_menu();
+    self mode_cfg_write_refresh();
 }
 
 /*##############################################################################
@@ -307,15 +305,13 @@ puzzle_rng_ice_optimal()
     // Shots go tile 1, then 6 5 4 3 2: the values by tile are 1 6 5 4 3 2.
     level.mode_cfg["ice_tile_1"] = 1;
     for(tile = 2; tile <= 6; tile++) level.mode_cfg["ice_tile_" + tile] = 8 - tile;
-    write_config(level.mode_cfg, level.mode_cfg_str);
-    self refresh_menu();
+    self mode_cfg_write_refresh();
 }
 
 puzzle_rng_ice_random()
 {
     for(tile = 1; tile <= 6; tile++) level.mode_cfg["ice_tile_" + tile] = 0;
-    write_config(level.mode_cfg, level.mode_cfg_str);
-    self refresh_menu();
+    self mode_cfg_write_refresh();
 }
 
 // Vanilla change_ice_gem_value picks a random unsolved tile as the next answer. A
@@ -542,7 +538,7 @@ puzzle_rng_chamber_is_cleared(cleared, element)
 }
 
 // " [Fire, Ice]" for the row of a visit that clears staffs, else "".
-puzzle_rng_visit_text(visit)
+puzzle_rng_visit_cleared_text(visit)
 {
     names = puzzle_rng_chamber_names();
     text = "";

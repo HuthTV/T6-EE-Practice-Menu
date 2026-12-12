@@ -98,7 +98,7 @@ mob_build_hud(hud)
 mob_build_cheats(cheats)
 {
 	create_option(cheats, "Spawns: " + int_compare(!flag("spawn_zombies"), "^5frozen", "^2running"), ::mob_toggle_spawns);
-	create_option(cheats, "Give Plane Parts", ::mob_get_plane_parts);
+	create_option(cheats, "Give Plane Parts", ::mob_give_plane_parts);
 	create_option(cheats, "Give MP5", ::mob_give_weapon, "mp5k_zm");
 	add_cfg_toggle(cheats, "Plane Timescale", "plane_timescale");
 }
@@ -116,7 +116,7 @@ mob_build_root_menus(root)
 		create_option(afterlife, "Infinite Mana: " + int_compare(is_true(self.infinite_mana)), ::mob_toggle_infinite_mana);
 		create_option(afterlife, "Refill Afterlives", ::mob_refill_afterlives);
 		add_cfg_toggle(afterlife, "Best Roof Spawn", "force_mantle_spawn");
-		create_option(afterlife, "Save Last Spawn: " + mob_mantle_spawn_text(), ::mob_set_mantle_spawn);
+		create_option(afterlife, "Save Last Spawn: " + mob_best_roof_spawn_text(), ::mob_save_best_roof_spawn);
 
 	tomahawk = add_submenu(root, "tomahawk", "Tomahawk");
 		create_option(tomahawk, "Give Tomahawk", ::mob_give_tomahawk);
@@ -140,12 +140,12 @@ mob_run()
     level thread mob_wolves_hud();
     level thread mob_mana_hud();
     level thread mob_teleport_return_watcher();
-    level thread mob_force_mantle_spawn();
+    level thread mob_claim_best_roof_spawn_watcher();
     if(is_true(level.is_forever_solo_game))
     {
         level thread mob_plane_timescale();
-        level thread mob_countdown_dryer();
-        level thread mob_countdown_bridge();
+        level thread mob_dryer_countdown_hud();
+        level thread mob_bridge_countdown_hud();
     }
 }
 
@@ -253,7 +253,18 @@ mob_give_weapon(weapon)
     self maps\mp\zombies\_zm_weapons::weapon_give(weapon, undefined, undefined, 0);
 }
 
-mob_get_plane_parts()
+// A drop cycle with a nuke second, the other four drops in random order.
+mob_second_drop_nuke_cycle()
+{
+    drops = array_randomize(array("full_ammo", "insta_kill", "double_points", "fire_sale"));
+    level.zombie_powerup_array[0] = drops[0];
+    level.zombie_powerup_array[1] = "nuke";
+    level.zombie_powerup_array[2] = drops[1];
+    level.zombie_powerup_array[3] = drops[2];
+    level.zombie_powerup_array[4] = drops[3];
+}
+
+mob_give_plane_parts()
 {
     foreach(piece in array("cloth", "fueltanks", "engine", "steering", "rigging"))
         self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("plane", piece);
@@ -275,11 +286,11 @@ mob_refill_afterlives()
 mob_fill_wolves()
 {
     for(i = 0; i < level.soul_catchers.size; i++)
-        mob_fill_wolf(i, WOLF_SOULS);
+        mob_set_wolf_souls(i, WOLF_SOULS);
 }
 
 // Wakes soul catcher i and gives it souls (WOLF_SOULS fills it).
-mob_fill_wolf(i, souls)
+mob_set_wolf_souls(i, souls)
 {
     level.soul_catchers[i].souls_received = 1;
     level.soul_catchers[i] notify("first_zombie_killed_in_zone");
@@ -389,7 +400,7 @@ mob_open_doors()
     mob_run_dryer_skipped();
     self mob_unlock_afterlife_doors();
     level notify("gondola_powered_on_roof");
-    mob_complete_code();
+    mob_enter_nixie_code();
     self mob_open_key_locks();
     self mob_open_elevator();
 }
@@ -431,7 +442,7 @@ mob_complete_key_quest()
 }
 
 // Enters the nixie tube code (vanilla nixie_tube_add_code makes it a*100+b*10+c).
-mob_complete_code()
+mob_enter_nixie_code()
 {
     // Vanilla rolls the code shortly after the start: waits for it (at most 20 s).
     for(i = 0; i < 400 && !(isdefined(level.a_nixie_tube_solution) && isdefined(level.a_nixie_tube_solution[3])); i++)
@@ -599,158 +610,14 @@ mob_mana_hud()
 }
 
 /*##############################################################################
-                              Afterlife spawn prediction
-##############################################################################*/
-// Where vanilla afterlife_get_spawnpoint would put this player if they died now.
-// Its steps:
-//   1. check_for_valid_spawn_in_zone: the death zone's spawn group, closest
-//      first: the first spot 500+ units away that no player stands on, else the
-//      farthest free one. Fixed by the death spot.
-//   2. If the zone has no group or no spot (zone_infirmary_roof, under the
-//      plane, has none): check_for_valid_spawn_near_position picks the nearest
-//      unlocked group (fixed by the death spot), and get_valid_spawn_location a
-//      spot in it: the one already claimed by this player (.plyr = entity
-//      number), else a random free one, which it then claims. So the first death
-//      that uses a group rolls the spot, later ones reuse it.
-// Returns a struct with
-//   zone     the death zone
-//   group    the spawn group's struct (step 2)
-//   spawns   the group's spots in map order
-//   index    the predicted spot (step 1)
-//   claimed  this player's claimed spot (step 2), undefined means a random roll
-mob_predict_afterlife_spawn()
-{
-    prediction = spawnstruct();
-    prediction.spawns = [];
-    prediction.zone = self mob_afterlife_death_zone();
-
-    // Step 1: the zone's own group.
-    if(isdefined(prediction.zone))
-    {
-        foreach(spawn_point in maps\mp\gametypes_zm\_zm_gametype::get_player_spawns_for_gametype())
-        {
-            if(spawn_point.script_noteworthy != prediction.zone) continue;
-            spawns = getstructarray(spawn_point.target, "targetname");
-            index = self mob_zone_spawn_index(spawns);
-            if(isdefined(index))
-            {
-                prediction.spawns = spawns;
-                prediction.index = index;
-                return prediction;
-            }
-        }
-    }
-
-    // Step 2: the nearest group.
-    prediction.group = mob_nearest_spawn_group(self.origin);
-    if(!isdefined(prediction.group)) return prediction;
-    prediction.spawns = getstructarray(prediction.group.target, "targetname");
-    num = self getentitynumber();
-    for(i = 0; i < prediction.spawns.size; i++)
-        if(isdefined(prediction.spawns[i].plyr) && prediction.spawns[i].plyr == num && !positionwouldtelefrag(prediction.spawns[i].origin))
-            prediction.claimed = i;
-    return prediction;
-}
-
-// Step 1 of mob_predict_afterlife_spawn: vanilla check_for_valid_spawn_in_zone's
-// pick from the zone's spots, or undefined.
-mob_zone_spawn_index(spawns)
-{
-    closest = get_array_of_closest(self.origin, spawns);
-    foreach(s_spawn in closest)
-    {
-        if(!flag("afterlife_start_over") && isdefined(s_spawn.en_num) && s_spawn.en_num != self.playernum) continue;
-        if(positionwouldtelefrag(s_spawn.origin) || distancesquared(self.origin, s_spawn.origin) < 250000) continue;
-        return mob_array_index(spawns, s_spawn);
-    }
-    foreach(s_spawn in maps\mp\zm_alcatraz_utility::get_array_of_farthest(self.origin, closest, undefined, 250000))
-    {
-        if(positionwouldtelefrag(s_spawn.origin)) continue;
-        return mob_array_index(spawns, s_spawn);
-    }
-    return undefined;
-}
-
-// COPY: maps\mp\zombies\_zm::check_for_valid_spawn_near_position's group choice
-// (its quirks included), returning the group instead of a spot in it.
-mob_nearest_spawn_group(v_position)
-{
-    spawn_points = maps\mp\gametypes_zm\_zm_gametype::get_player_spawns_for_gametype();
-
-    if ( spawn_points.size == 0 )
-        return undefined;
-
-    closest_group = undefined;
-    closest_distance = 100000000;
-    backup_group = undefined;
-    backup_distance = 100000000;
-
-    for ( i = 0; i < spawn_points.size; i++ )
-    {
-        if ( isdefined( spawn_points[i].script_int ) )
-            ideal_distance = spawn_points[i].script_int;
-        else
-            ideal_distance = 1000;
-
-        if ( spawn_points[i].locked == 0 )
-        {
-            dist = distancesquared( v_position, spawn_points[i].origin );
-
-            if ( dist < ideal_distance * ideal_distance )
-            {
-                if ( dist < closest_distance )
-                {
-                    closest_distance = dist;
-                    closest_group = i;
-                }
-            }
-            else if ( dist < backup_distance )
-            {
-                backup_group = i;
-                backup_distance = dist;
-            }
-        }
-
-        if ( !isdefined( closest_group ) )
-            closest_group = backup_group;
-    }
-
-    if ( !isdefined( closest_group ) ) //MODIFIED: return the group itself.
-        return undefined;
-    return spawn_points[closest_group];
-}
-
-// The zone vanilla uses: on a moving gondola, the end it is heading to.
-mob_afterlife_death_zone()
-{
-    if(isdefined(level.e_gondola) && is_true(level.e_gondola.is_moving) && self maps\mp\zm_alcatraz_travel::is_player_on_gondola())
-    {
-        switch(level.e_gondola.destination)
-        {
-            case "roof":  return "zone_cellblock_west_gondola";
-            case "docks": return "zone_dock";
-        }
-    }
-    return self maps\mp\zombies\_zm_zonemgr::get_player_zone();
-}
-
-mob_array_index(array, item)
-{
-    for(i = 0; i < array.size; i++)
-        if(array[i] == item)
-            return i;
-    return undefined;
-}
-
-/*##############################################################################
                               Best roof spawn (under the plane)
 ##############################################################################*/
 // Dying under the plane (zone_infirmary_roof) uses the nearest spawn group, where
 // the first death rolls a spot and later ones reuse it. "Best Roof Spawn" claims
 // a spot for the player before every death, as if they had rolled it: the spawn
 // struct nearest the plane, or the one saved in game (die there until the ghost
-// lands on the spot wanted, then "Save Last Spawn"). Cfg keys and functions call
-// it the mantle spawn.
+// lands on the spot wanted, then "Save Last Spawn"). Its cfg keys call it the
+// mantle spawn.
 
 // After each afterlife spawn, remembers the spawn struct the ghost landed on
 // (afterlife_fake_revive puts the player on it 1 s after the corpse appears).
@@ -759,10 +626,10 @@ mob_track_afterlife_spawns()
     level endon("end_game");
     flag_wait("initial_players_connected");
     foreach(player in get_players())
-        player thread mob_track_afterlife_spawn();
+        player thread mob_remember_last_afterlife_spawn();
 }
 
-mob_track_afterlife_spawn()
+mob_remember_last_afterlife_spawn()
 {
     self endon("disconnect");
     level endon("end_game");
@@ -790,7 +657,7 @@ mob_track_afterlife_spawn()
 
 // Menu action: saves the spot of the player's last afterlife spawn as the mantle
 // spawn.
-mob_set_mantle_spawn()
+mob_save_best_roof_spawn()
 {
     s_spawn = self.practice_last_afterlife_spawn;
     if(!isdefined(s_spawn))
@@ -806,7 +673,7 @@ mob_set_mantle_spawn()
 }
 
 // The spawn struct nearest the plane and its group's spots.
-mob_roof_spawn()
+mob_spawn_nearest_plane()
 {
     best = undefined;
     best_dist = undefined;
@@ -827,9 +694,9 @@ mob_roof_spawn()
 }
 
 // The saved spawn struct and its group's spots, else the one nearest the plane.
-mob_mantle_spawn()
+mob_best_roof_spawn()
 {
-    if(!get_cfg_int("mantle_spawn_set")) return mob_roof_spawn();
+    if(!get_cfg_int("mantle_spawn_set")) return mob_spawn_nearest_plane();
     origin = (get_cfg_int("mantle_spawn_x"), get_cfg_int("mantle_spawn_y"), get_cfg_int("mantle_spawn_z"));
     foreach(spawn_point in maps\mp\gametypes_zm\_zm_gametype::get_player_spawns_for_gametype())
     {
@@ -843,12 +710,12 @@ mob_mantle_spawn()
             return mantle;
         }
     }
-    return mob_roof_spawn();
+    return mob_spawn_nearest_plane();
 }
 
 // Keeps the mantle spot claimed for the host while the setting is on, and no
 // other spot in its group (vanilla returns the first claimed one it finds).
-mob_force_mantle_spawn()
+mob_claim_best_roof_spawn_watcher()
 {
     level endon("end_game");
     flag_wait("initial_blackscreen_passed");
@@ -857,7 +724,7 @@ mob_force_mantle_spawn()
         player = get_players()[0];
         if(isdefined(player) && get_cfg_int("force_mantle_spawn"))
         {
-            mantle = mob_mantle_spawn();
+            mantle = mob_best_roof_spawn();
             if(isdefined(mantle))
             {
                 num = player getentitynumber();
@@ -871,7 +738,7 @@ mob_force_mantle_spawn()
     }
 }
 
-mob_mantle_spawn_text()
+mob_best_roof_spawn_text()
 {
     if(!get_cfg_int("mantle_spawn_set")) return "^3nearest plane";
     return "^3saved";
@@ -898,9 +765,9 @@ mob_plane_timescale()
 }
 
 // The dryer's 33 s cycle, once it starts.
-mob_countdown_dryer()
+mob_dryer_countdown_hud()
 {
-    hud = mob_countdown_hud(145, &"dryer ^3");
+    hud = mob_create_countdown_hud(145, &"dryer ^3");
     while(level getclientfield("dryer_stage") < 2)
         wait 0.05;
     if(get_cfg_int("hud_autoscroll") && !is_true(level.practice_hide_dryer_timer))
@@ -913,10 +780,10 @@ mob_countdown_dryer()
 }
 
 // The bridge's 60 s, each time a player lands on it.
-mob_countdown_bridge()
+mob_bridge_countdown_hud()
 {
     level endon("end_game");
-    hud = mob_countdown_hud(160, &"bridge ^3");
+    hud = mob_create_countdown_hud(160, &"bridge ^3");
     while(true)
     {
         while(!maps\mp\zm_alcatraz_sq_vo::get_players_touching("zone_golden_gate_bridge"))
@@ -934,7 +801,7 @@ mob_countdown_bridge()
     }
 }
 
-mob_countdown_hud(y, label)
+mob_create_countdown_hud(y, label)
 {
     hud = newhudelem();
     hud.alignx = "center";

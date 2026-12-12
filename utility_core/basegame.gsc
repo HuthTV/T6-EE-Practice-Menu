@@ -82,7 +82,7 @@ practice_init()
 {
     level thread [[ level.mode.run ]]();
     level thread basegame_run();
-    level thread on_player_connect_menu();
+    level thread basegame_player_connect_monitor();
     if(isDefined(level.practice_map.menu_icon)) precacheshader(level.practice_map.menu_icon);
     // A release shows its version at start-up only, a dev build keeps it in the title.
     level.menu_title = level.practice_map.menu_title;
@@ -92,18 +92,18 @@ practice_init()
 /*##############################################################################
                               Player spawn
 ##############################################################################*/
-on_player_connect_menu()
+basegame_player_connect_monitor()
 {
 	while(true)
 	{
 		level waittill("connecting", player);
-		player thread on_player_spawned_menu();
+		player thread basegame_player_spawned_monitor();
 	}
 }
 
 // Per spawn: damage and throw watchers, the menu once, and the speedometer
 // (host: basegame.cfg, client: its own <name>_speedometer dvar).
-on_player_spawned_menu()
+basegame_player_spawned_monitor()
 {
 	self endon("disconnect");
 	level endon("game_ended");
@@ -117,7 +117,7 @@ on_player_spawned_menu()
 		if(!isDefined(self.has_menu))
 		{
 			self.has_menu = true;
-			self thread initialize_menu();
+			self thread menu_input_loop();
 		}
 
 		flag_wait("initial_blackscreen_passed");
@@ -320,7 +320,7 @@ basegame_initialize()
 // After the black screen: start-up message, then the core HUD and cheat monitors.
 basegame_run()
 {
-    level thread say_command_monitor();
+    level thread basegame_say_command_monitor();
     flag_wait("initial_blackscreen_passed");
     iPrintLn( "^7" + level.practice_map.tool_name + " ^3" + level.practice_version );
     if(menu_equipment_chord()) iPrintLn( "^7Press [^6[{+melee}]^7] + [^6[{+actionslot " + menu_chord_slot() + "}]^7] ^7to open" );
@@ -328,7 +328,7 @@ basegame_run()
     wait 1.8;
 
     level thread basegame_unitrigger_hud_monitor();
-    level thread basegame_optional_hud_monitor();
+    level thread basegame_counter_health_hud_monitor();
     level thread basegame_zone_hud_monitor();
     level thread basegame_oopa_hud_monitor();
     if(isDefined(level.practice_map.run)) level thread [[ level.practice_map.run ]]();
@@ -395,7 +395,7 @@ basegame_overrides()
 }
 
 // Spawns the powerup at the player, with the normal timeout.
-give_drop( drop )
+basegame_give_drop( drop )
 {
     powerup = level maps\mp\zombies\_zm_powerups::specific_powerup_drop( drop, self.origin );
     powerup thread maps\mp\zombies\_zm_powerups::powerup_timeout();
@@ -483,7 +483,7 @@ basegame_character_install()
 basegame_give_character()
 {
     index = get_cfg_int(self basegame_character_key()) - 1;
-    if(index >= 0 && !basegame_character_held(self, index))
+    if(index >= 0 && !basegame_character_taken_by_other(self, index))
     {
         self.characterindex = index;
         if(isDefined(level.practice_map.character_chosen)) [[ level.practice_map.character_chosen ]](index);
@@ -502,7 +502,7 @@ basegame_character_key()
 
 // Whether another player already has this characterindex, so two never share one
 // (a choice made before the other player picked falls back to vanilla's).
-basegame_character_held(player, index)
+basegame_character_taken_by_other(player, index)
 {
     foreach(other in get_players())
         if(other != player && isDefined(other.characterindex) && other.characterindex == index) return true;
@@ -510,7 +510,7 @@ basegame_character_held(player, index)
 }
 
 // Whether another connected player has chosen this value (1 + characterindex).
-basegame_character_chosen(value)
+basegame_character_chosen_by_other(value)
 {
     foreach(other in get_players())
         if(other != self && get_cfg_int(other basegame_character_key()) == value) return true;
@@ -527,7 +527,7 @@ basegame_next_character(last)
     {
         value++;
         if(value > last) value = 0;
-        if(!value || !self basegame_character_chosen(value)) break;
+        if(!value || !self basegame_character_chosen_by_other(value)) break;
     }
     self cfg_set_int(key, value);
     self iprintln("Character applies on restart");
@@ -659,6 +659,82 @@ basegame_watch_for_drop()
 
         wait 0.5;
     }
+}
+
+// "percent_drops" off: only point drops (vanilla also drops on 3% of kills).
+// With round1_setting, "round1_percent_drops" off does the same on round 1 only.
+basegame_percent_drops_install(round1_setting)
+{
+    level.basegame_round1_percent_drops = round1_setting;
+    replacefunc(maps\mp\zombies\_zm_powerups::powerup_drop, ::basegame_powerup_drop);
+}
+
+// OVERRIDE: maps\mp\zombies\_zm_powerups::powerup_drop
+basegame_powerup_drop( drop_point )
+{
+    if ( level.powerup_drop_count >= level.zombie_vars["zombie_powerup_drop_max_per_round"] )
+    {
+        return;
+    }
+
+    if ( !isdefined( level.zombie_include_powerups ) || level.zombie_include_powerups.size == 0 )
+        return;
+
+    rand_drop = randomint( 100 );
+
+    //MODIFIED: 3% drops can be turned off, always or on round 1 only.
+    if ( !get_cfg_int( "percent_drops" ) || level.basegame_round1_percent_drops && level.round_number == 1 && !get_cfg_int( "round1_percent_drops" ) )
+        rand_drop = 69;
+    //MODIFIED END
+
+    if ( rand_drop > 2 )
+    {
+        if ( !level.zombie_vars["zombie_drop_item"] )
+            return;
+
+        debug = "score";
+    }
+    else
+        debug = "random";
+
+    playable_area = getentarray( "player_volume", "script_noteworthy" );
+    level.powerup_drop_count++;
+    powerup = maps\mp\zombies\_zm_net::network_safe_spawn( "powerup", 1, "script_model", drop_point + vectorscale( ( 0, 0, 1 ), 40.0 ) );
+    valid_drop = 0;
+
+    for ( i = 0; i < playable_area.size; i++ )
+    {
+        if ( powerup istouching( playable_area[i] ) )
+            valid_drop = 1;
+    }
+
+    if ( valid_drop && level.rare_powerups_active )
+    {
+        pos = ( drop_point[0], drop_point[1], drop_point[2] + 42 );
+
+        if ( maps\mp\zombies\_zm_powerups::check_for_rare_drop_override( pos ) )
+        {
+            level.zombie_vars["zombie_drop_item"] = 0;
+            valid_drop = 0;
+        }
+    }
+
+    if ( !valid_drop )
+    {
+        level.powerup_drop_count--;
+        powerup delete();
+        return;
+    }
+
+    powerup maps\mp\zombies\_zm_powerups::powerup_setup();
+    maps\mp\zombies\_zm_powerups::print_powerup_drop( powerup.powerup_name, debug );
+    powerup thread maps\mp\zombies\_zm_powerups::powerup_timeout();
+    powerup thread maps\mp\zombies\_zm_powerups::powerup_wobble();
+    powerup thread maps\mp\zombies\_zm_powerups::powerup_grab();
+    powerup thread maps\mp\zombies\_zm_powerups::powerup_move();
+    powerup thread maps\mp\zombies\_zm_powerups::powerup_emp();
+    level.zombie_vars["zombie_drop_item"] = 0;
+    level notify( "powerup_dropped", powerup );
 }
 
 /*##############################################################################
@@ -882,14 +958,14 @@ basegame_speedometer()
 
     while (true)
     {
-        self set_speedometer_color();
+        self basegame_speedometer_update();
         wait 0.05;
     }
 }
 
 // Shows the horizontal speed, coloured green -> yellow -> red across the sprint
 // speed range (cyan in afterlife).
-set_speedometer_color()
+basegame_speedometer_update()
 {
     velocity = int(length(self getvelocity() * (1, 1, 0))); // Horizontal speed only
     self.speedometer setValue(velocity);
@@ -935,7 +1011,7 @@ set_speedometer_color()
                               Chat commands
 ##############################################################################*/
 // Chat words: save slots, time and map first, then the core words, then the map's.
-say_command_monitor()
+basegame_say_command_monitor()
 {
 	while(true)
 	{
@@ -955,19 +1031,19 @@ say_command_monitor()
 				break;
 
 			case "max":
-				player give_drop("full_ammo");
+				player basegame_give_drop("full_ammo");
 				break;
 
 			case "insta":
-				player give_drop("insta_kill");
+				player basegame_give_drop("insta_kill");
 				break;
 
 			case "nuke":
-				player give_drop("nuke");
+				player basegame_give_drop("nuke");
 				break;
 
 			case "double":
-				player give_drop("double_points");
+				player basegame_give_drop("double_points");
 				break;
 
 			case "points":
@@ -1057,7 +1133,7 @@ basegame_unitrigger_hud_monitor()
                     record.text = "";
                     level.unitrigger_debug_huds[index] = record;
                 }
-                text = player basegame_unitrigger_debug_text();
+                text = player basegame_unitrigger_hud_text();
                 if(text != record.text)
                 {
                     record.hud setTextUnlimited(text);
@@ -1087,7 +1163,7 @@ basegame_unitrigger_hud_game_end()
     basegame_unitrigger_hud_destroy_all();
 }
 
-basegame_unitrigger_debug_text()
+basegame_unitrigger_hud_text()
 {
     trigger = level._unitriggers.trigger_pool[self getentitynumber()];
     if(!isDefined(trigger)) return "^3Unit trigger: ^7none";
@@ -1109,7 +1185,7 @@ basegame_unitrigger_debug_text()
                               Zombie counter, health and zone HUDs
 ##############################################################################*/
 // One owner creates, updates and destroys the zombie counters and health bars.
-basegame_optional_hud_monitor()
+basegame_counter_health_hud_monitor()
 {
     level thread basegame_watch_game_over();
     while(true)

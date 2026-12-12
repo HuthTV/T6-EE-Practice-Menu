@@ -38,11 +38,11 @@ shared_staff_install(staffs)
 // First step of a staff setup: the start's parts, mound open, Fire crystal showing.
 shared_staff_setup_start()
 {
-    self shared_get_parts();
+    self shared_give_start_items();
     shared_setup_trace("parts given, waiting chamber_entrance_opened");
     flag_wait("chamber_entrance_opened");
     shared_setup_trace("waiting fire crystal");
-    self shared_awaken_fire_crystal();
+    self shared_wait_fire_crystal();
     shared_setup_trace("setup_start done");
     self thread shared_start_puzzles();
 }
@@ -188,8 +188,8 @@ shared_setup_places_staff(staff_id)
     return false;
 }
 
-// Waits until the Fire crystal shows on the plinth shared_unlock_gem raises.
-shared_awaken_fire_crystal()
+// Waits until the Fire crystal shows on the plinth shared_unlock_gems raises.
+shared_wait_fire_crystal()
 {
     while(!isDefined(level.setup_fire_crystal_ready)) wait 0.05;
 }
@@ -366,7 +366,7 @@ shared_piano_solve()
 shared_lightning_relays_solve()
 {
     // Overground: turn every relay to carry power from the Lightning generator to
-    // the Crazy Place (the same solved positions as shared_relays).
+    // the Crazy Place (the same solved positions as shared_apply_relays).
     solved = [];
     solved["elec"] = 0;
     solved["ice"] = 3;
@@ -716,7 +716,7 @@ shared_insert_staff(player)
 
 // Exit start: opens the element's Crazy Place exit portal as if the player had
 // used its trigger (native run_chamber_exit). Once open it stays open for 20
-// seconds. shared_unlock_gem has already enabled the exit.
+// seconds. shared_unlock_gems has already enabled the exit.
 shared_open_exit_portal(element)
 {
     exit_trigger = level.a_teleport_exit_triggers[element];

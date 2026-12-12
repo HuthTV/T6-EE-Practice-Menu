@@ -106,14 +106,14 @@ postice_kills()
 ##############################################################################*/
 postice_setup()
 {
-    self shared_get_parts();
+    self shared_give_start_items();
     shared_setup_trace("parts given, waiting chamber_entrance_opened");
     flag_wait("chamber_entrance_opened");
     // The gramophone goes to the Fire tunnel, which opens its portal, while the
     // staff is crafted (about 12 s of animation). Ice code exit: the chosen Crazy
     // Place exit opens too and stays open until release (shared_run_chamber_exit).
     // Both are enabled already: the Fire one by its portal, the Ice one by the
-    // Ice gem (shared_unlock_gem).
+    // Ice gem (shared_unlock_gems).
     self shared_portals_begin(FIRE, level.segment.use_exit, false, FIRE);
 
     staff = shared_staff_names(ICE);

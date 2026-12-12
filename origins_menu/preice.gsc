@@ -77,7 +77,7 @@ preice_segment()
 
 preice_setup()
 {
-    self shared_get_parts();
+    self shared_give_start_items();
 }
 
 /*##############################################################################
@@ -113,16 +113,16 @@ preice_run_setup()
 preice_start()
 {
     setDvar("timescale", 1);
-    if(get_cfg_int("cycle_tracker")) level thread shared_cycle_tracker();
+    if(get_cfg_int("cycle_tracker")) level thread shared_cycle_display_create();
     level thread preice_auto_round_end();
     self shared_start_time_begin();
     self thread preice_run_setup();
     self thread shared_mp40_tile_clue();
-    self thread preice_start_teleport();
+    self thread preice_place_and_release();
     flag_wait("start_robots");
 }
 
-preice_start_teleport()
+preice_place_and_release()
 {
     // OOPA off during the intro, in memory only: the saved setting is untouched.
     oopa_status = get_cfg_int("oopa");

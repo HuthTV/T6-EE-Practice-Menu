@@ -5,8 +5,10 @@
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
 
+#include scripts\zm\utility_core\basegame;
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
+#include scripts\zm\mob_menu\mob;
 #include scripts\zm\mob_menu\mobsplits;
 #inline scripts\zm\mob_menu\mob;
 
@@ -27,7 +29,7 @@ mobfullgame_initialize()
 {
     mode_cfg_load("mobfullgame", mobfullgame_default_cfg());
     replacefunc(maps\mp\zm_alcatraz_sq::setup_master_key, ::mobfullgame_setup_master_key);
-    replacefunc(maps\mp\zombies\_zm_powerups::powerup_drop, ::mobfullgame_powerup_drop);
+    basegame_percent_drops_install(true);
     replacefunc(maps\mp\zombies\_zm::getfreespawnpoint, ::mobfullgame_getfreespawnpoint);
     level thread mob_split_clock_watch();
 }
@@ -72,12 +74,7 @@ mobfullgame_default_cfg()
 mobfullgame_second_drop_nuke()
 {
     level waittill("start_of_round");
-    drops = array_randomize(array("full_ammo", "insta_kill", "double_points", "fire_sale"));
-    level.zombie_powerup_array[0] = drops[0];
-    level.zombie_powerup_array[1] = "nuke";
-    level.zombie_powerup_array[2] = drops[1];
-    level.zombie_powerup_array[3] = drops[2];
-    level.zombie_powerup_array[4] = drops[3];
+    mob_second_drop_nuke_cycle();
 }
 
 // The box only gives the Ray Gun Mark II.
@@ -145,74 +142,6 @@ mobfullgame_setup_master_key()
         exploder( 100 );
         array_delete( getentarray( "wires_pulley_west", "script_noteworthy" ) );
     }
-}
-
-// OVERRIDE: maps\mp\zombies\_zm_powerups::powerup_drop
-mobfullgame_powerup_drop( drop_point )
-{
-    if ( level.powerup_drop_count >= level.zombie_vars["zombie_powerup_drop_max_per_round"] )
-    {
-        return;
-    }
-
-    if ( !isdefined( level.zombie_include_powerups ) || level.zombie_include_powerups.size == 0 )
-        return;
-
-    rand_drop = randomint( 100 );
-
-    //MODIFIED: 3% drops can be turned off, always or on round 1 only.
-    if ( !get_cfg_int( "percent_drops" ) || level.round_number == 1 && !get_cfg_int( "round1_percent_drops" ) )
-        rand_drop = 69;
-    //MODIFIED END
-
-    if ( rand_drop > 2 )
-    {
-        if ( !level.zombie_vars["zombie_drop_item"] )
-            return;
-
-        debug = "score";
-    }
-    else
-        debug = "random";
-
-    playable_area = getentarray( "player_volume", "script_noteworthy" );
-    level.powerup_drop_count++;
-    powerup = maps\mp\zombies\_zm_net::network_safe_spawn( "powerup", 1, "script_model", drop_point + vectorscale( ( 0, 0, 1 ), 40.0 ) );
-    valid_drop = 0;
-
-    for ( i = 0; i < playable_area.size; i++ )
-    {
-        if ( powerup istouching( playable_area[i] ) )
-            valid_drop = 1;
-    }
-
-    if ( valid_drop && level.rare_powerups_active )
-    {
-        pos = ( drop_point[0], drop_point[1], drop_point[2] + 42 );
-
-        if ( maps\mp\zombies\_zm_powerups::check_for_rare_drop_override( pos ) )
-        {
-            level.zombie_vars["zombie_drop_item"] = 0;
-            valid_drop = 0;
-        }
-    }
-
-    if ( !valid_drop )
-    {
-        level.powerup_drop_count--;
-        powerup delete();
-        return;
-    }
-
-    powerup maps\mp\zombies\_zm_powerups::powerup_setup();
-    maps\mp\zombies\_zm_powerups::print_powerup_drop( powerup.powerup_name, debug );
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_timeout();
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_wobble();
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_grab();
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_move();
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_emp();
-    level.zombie_vars["zombie_drop_item"] = 0;
-    level notify( "powerup_dropped", powerup );
 }
 
 // OVERRIDE: maps\mp\zombies\_zm::getfreespawnpoint

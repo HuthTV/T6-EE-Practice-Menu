@@ -7,6 +7,7 @@
 
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
+#include scripts\zm\utility_core\splits;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\segmentutil;
 #include scripts\zm\origins_menu\puzzlerng;
@@ -57,12 +58,12 @@ f4bchurch_segment()
     segment.round_zombies = get_cfg_int("church_left");
     segment.primary_weapon = array("mp40_zm", "scar_zm", "raygun_mark2_zm")[get_cfg_int("f4b_weapon")];
     segment.place_player = ::f4bchurch_eject;
-    segment.start_seconds_func = ::f4bchurch_clock;
+    segment.start_seconds_func = ::f4bchurch_eject_seconds;
     segment.robot_trio_cycle = F4BCHURCH_TRIO_CYCLE;
     segment.gems = [];
     shared_ice_route_doors(segment);    // The Ice route's doors and AK chalk.
     segment.generators = ::f4bchurch_generators;
-    segment.tablet = ::shared_tablet_dirty;
+    segment.tablet = ::shared_tablet_carried_dirty;
     segment.leave_gramophone = false;   // in hand
     segment.open_mound = get_cfg_int("early_gram");
     segment.robot_last = ROBOT_FREYA;   // the trio's hatch the run rode up
@@ -121,15 +122,15 @@ f4bchurch_landing()
 }
 
 // The clock at the eject: Freya walks at the trio's start, then the foot's step offset and the exit press delay.
-f4bchurch_clock()
+f4bchurch_eject_seconds()
 {
     return shared_robot_cycle_start_ms(F4BCHURCH_TRIO_CYCLE, true) / 1000.0 + F4BCHURCH_FOOT_OFFSET + F4B_EXIT_DELAY;
 }
 
-f4bchurch_time_text()
+f4bchurch_eject_time_text()
 {
-    seconds = f4bchurch_clock();
-    return shared_seconds_to_time_text(int(seconds)) + "." + int((seconds - int(seconds)) * 10 + 0.5) % 10;
+    seconds = f4bchurch_eject_seconds();
+    return practice_seconds_to_time_text(int(seconds)) + "." + int((seconds - int(seconds)) * 10 + 0.5) % 10;
 }
 
 /*##############################################################################
@@ -199,11 +200,11 @@ f4bchurch_fill_boxes()
         box notify("soul_absorbed", self);
         wait 0.05;
     }
-    for(t = 0; t < 200 && f4bchurch_box_left(boxes); t++) wait 0.05;
+    for(t = 0; t < 200 && f4bchurch_box_remaining(boxes); t++) wait 0.05;
     shared_setup_trace(boxes.size + " soul boxes filled");
 }
 
-f4bchurch_box_left(boxes)
+f4bchurch_box_remaining(boxes)
 {
     foreach(box in boxes)
         if(isdefined(box)) return true;
@@ -216,10 +217,10 @@ f4bchurch_box_left(boxes)
 f4bchurch_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        create_option(settings, "Start Time: ^3" + f4bchurch_time_text() + " ^7(eject)", ::f4bchurch_no_action);
+        create_option(settings, "Start Time: ^3" + f4bchurch_eject_time_text() + " ^7(eject)", ::menu_no_action);
         add_cfg_choice(settings, "Primary Weapon", "f4b_weapon", array("MP40", "SCAR", "Mk II"));
         create_option(settings, "Zombies Left: ^3" + get_cfg_int("church_left"), ::cfg_increment_int, "church_left", array(1, 5));
-        create_option(settings, "Gen 4, Gen 5, Mound, Church: ^3full", ::f4bchurch_no_action);
+        create_option(settings, "Gen 4, Gen 5, Mound, Church: ^3full", ::menu_no_action);
         add_cfg_toggle(settings, "Early Gram", "early_gram");
         add_cfg_toggle(settings, "R2L Route", "r2l");
         // Cycle 1 Foot picks the second bunker door: only R2L has a choice.
@@ -230,11 +231,6 @@ f4bchurch_build_menu(root)
     add_cfg_toggle("loadout", "Fizz DT", "dt_start");
     shared_add_plane_spawn_row("loadout");
     self shared_build_segment_menus();
-}
-
-// Info rows (Start Time, the box fills).
-f4bchurch_no_action()
-{
 }
 
 f4bchurch_default_cfg()

@@ -127,6 +127,55 @@ mob_start_zombies_text()
     return get_cfg_int("start_zombies");
 }
 
+/*##############################################################################
+                              Plane II and III modes
+##############################################################################*/
+// Plane II and III differ only in their constants: the plane trips already done,
+// the boarding split, the Plane Time presets and the start rounds. Every soul
+// catcher is full, and the tomahawk and Juggernog are on by default.
+
+#define PLANE_FLOWN_MIN_ROUND  3     // Lowest start round in the menu.
+
+// The mode's initialize().
+mob_plane_flown_initialize(mode_name, time_first, time_last, time_default, start_round)
+{
+    mob_plane_install();
+    practice_start_time_setup("Plane Time", time_first, time_last, 5, time_default);
+    mode_cfg_load(mode_name, mob_plane_flown_default_cfg(start_round));
+}
+
+// The mode's run().
+mob_plane_flown_run(cycles, split)
+{
+    segment = mob_plane_segment();
+    segment.cycles = cycles;
+    segment.split = split;
+    segment.start_round = get_cfg_int("start_round");
+    segment.start_zombies = get_cfg_int("start_zombies");
+    segment.all_wolves = true;
+    segment.tomahawk = get_cfg_int("tomahawk");
+    segment.perks = mob_plane_cfg_perks();
+    level mob_run_plane_segment(segment);
+}
+
+// The mode's build_menu().
+mob_plane_flown_build_menu(root, max_round)
+{
+    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
+        mob_plane_settings_menu(settings, PLANE_FLOWN_MIN_ROUND, max_round);
+        add_cfg_toggle(settings, "Tomahawk", "tomahawk");
+}
+
+// The mode's cfg defaults.
+mob_plane_flown_default_cfg(start_round)
+{
+    settings_ar = [];
+    settings_ar = mob_plane_default_cfg(settings_ar, start_round, START_ZOMBIES_RANDOM);
+    settings_ar["tomahawk"] = 1;
+    settings_ar["perk_jugg"] = 1;
+    return settings_ar;
+}
+
 // The mode's run(), from init (before round 1 begins): starts the round skip,
 // then sets up the segment for the host and opens the menu.
 mob_run_plane_segment(segment)
@@ -134,7 +183,7 @@ mob_run_plane_segment(segment)
     // SETUP_TIMESCALE from map load (the black screen and the opening afterlife
     // too) until the start round begins (mob_plane_setup).
     setdvar("timescale", SETUP_TIMESCALE);
-    level thread mob_plane_round(segment);
+    level thread mob_plane_skip_to_start_round(segment);
     if(isdefined(segment.split))
         level thread mob_split_timer(segment.split, ::practice_start_time_start_clock);
     flag_wait("initial_blackscreen_passed");
@@ -146,7 +195,7 @@ mob_run_plane_segment(segment)
 // Skips straight to the start round with the chosen zombies left. In solo,
 // Brutus never spawns before round 9, so the plane rounds need no Brutus
 // catch-up.
-mob_plane_round(segment)
+mob_plane_skip_to_start_round(segment)
 {
     zombies = segment.start_zombies;
     if(zombies == START_ZOMBIES_RANDOM) zombies = randomintrange(1, START_ZOMBIES_MAX + 1);
@@ -166,13 +215,13 @@ mob_plane_setup(segment)
     self mob_wait_for_afterlife();
     self mob_unlock_afterlife_doors();
     mob_activate_generators();
-    mob_complete_code();
+    mob_enter_nixie_code();
     level notify("cell_1_powerup_activate");
     level notify("laundry_power_switch_afterlife");
     mob_run_dryer_skipped(); // After laundry power: vanilla sets dryer_stage 1 on it.
     level notify("cable_puzzle_gate_afterlife");
     level notify("gondola_powered_on_roof");
-    mob_plane_wolves(segment);
+    mob_plane_fill_wolves(segment);
     iprintln("Plane setup: revive");
     self mob_revive_from_afterlife();
     iprintln("Plane setup: doors and parts");
@@ -190,7 +239,7 @@ mob_plane_setup(segment)
     self mob_complete_key_quest();
     self mob_open_key_locks();
     self mob_open_elevator();
-    self mob_get_plane_parts();
+    self mob_give_plane_parts();
     if(segment.cycles > 0)
         self mob_complete_plane_cycles(segment.cycles);
     else if(segment.prebuilt)
@@ -215,17 +264,17 @@ mob_plane_setup(segment)
 
 // Plane I's route: the roof catcher full and the docks one part way. Later
 // planes have every catcher full.
-mob_plane_wolves(segment)
+mob_plane_fill_wolves(segment)
 {
     if(segment.all_wolves)
     {
         mob_fill_wolves();
         return;
     }
-    mob_fill_wolf(WOLF_ROOF, WOLF_SOULS);
+    mob_set_wolf_souls(WOLF_ROOF, WOLF_SOULS);
     souls = segment.docks_souls;
     if(souls < 1) souls = randomintrange(4, 7);
-    mob_fill_wolf(WOLF_DOCKS, souls);
+    mob_set_wolf_souls(WOLF_DOCKS, souls);
 }
 
 /*##############################################################################

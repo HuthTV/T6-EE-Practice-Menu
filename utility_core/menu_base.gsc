@@ -267,10 +267,10 @@ build_modes_menu(root)
 		{
 			// "Pre-Ice   [floor]   [live]": the Start Location it loads with (mode_location_tag)
 			// in the tag column, [live] at the right edge.
-			live = gamemode_live_tag(mode.name);
+			live = mode_live_tag(mode.name);
 			location = mode_location_tag(mode);
 			create_option(modes, mode.label, ::set_gamemode, mode.name);
-			if(location != "") set_option_right(modes, location);
+			if(location != "") set_option_tag(modes, location);
 			if(live != "") set_option_live(modes, live);
 			// Frag steps the location before the mode is picked (mode_location_step).
 			if(location != "") set_option_frag(modes, ::mode_location_step, "START LOCATION");
@@ -346,11 +346,11 @@ build_timer_menu(parent)
 	if(!isDefined(timer)) return;
 	labels = level.practice_map.split_labels;
 	menu = add_submenu(parent, "timer", "Timer");
-		create_option(menu, "HUD Timer: " + cfgint_compare("timer_main"), ::toggle_timer_main);
-		if(timer.segment) create_option(menu, "Segment Timer: " + cfgint_compare("timer_segment"), ::toggle_timer_segment);
+		create_option(menu, "HUD Timer: " + cfg_on_off_label("timer_main"), ::toggle_timer_main);
+		if(timer.segment) create_option(menu, "Segment Timer: " + cfg_on_off_label("timer_segment"), ::toggle_timer_segment);
 		if(is_true(level.practice_map.fixed_splits)) return;
 		for(i = timer.first_split; i < labels.size - 1; i++)
-			add_cfg_toggle(menu, labels[i], split_setting(i));
+			add_cfg_toggle(menu, labels[i], split_cfg_key(i));
 		create_option(menu, labels[labels.size - 1] + ": ^2always", ::timer_last_split_fixed);
 }
 
@@ -438,7 +438,7 @@ build_general_menu(root)
 			names = combinearrays(array("random"), level.practice_map.character_names);
 			create_option(general, "Character: ^3" + names[get_cfg_int(self basegame_character_key())], ::basegame_next_character, names.size - 1);
 		}
-		create_option(general, "Identifier/Hashes: " + cfgint_compare("show_identifier"), ::basegame_toggle_show_identifier);
+		create_option(general, "Identifier/Hashes: " + cfg_on_off_label("show_identifier"), ::basegame_toggle_show_identifier);
 		add_cfg_choice(general, "Menu Key", "menu_key", array("melee + special", "melee + slot 1"));
 		create_confirm_option(general, "Rage Quit", "Confirm Rage Quit", ::fast_quit);
 }
@@ -453,7 +453,7 @@ build_hud_menu(root)
 		self build_timer_menu(hud);
 		add_cfg_toggle(hud, "Zombies Spawned", "hud_spawned");
 		add_cfg_toggle(hud, "Zombies Remaining", "hud_remaning");
-		create_option(hud, "Speedometer: " + cfgint_compare("hud_speed"), ::cfg_toggle_speedometer);
+		create_option(hud, "Speedometer: " + cfg_on_off_label("hud_speed"), ::toggle_speedometer);
 		if(isDefined(level.practice_map.build_hud_top))
 			self [[ level.practice_map.build_hud_top ]](hud);
 		oopa = array("^3off", "^2on");
@@ -465,7 +465,7 @@ build_hud_menu(root)
 		add_cfg_toggle(hud, "Active Zones", "hud_active_zones");
 	if(isDefined(level.practice_map.build_hud))
 		self [[ level.practice_map.build_hud ]](hud);
-	create_option(hud, "Active Trigger: " + cfgint_compare("hud_unitrigger"), ::basegame_toggle_unitrigger_hud);
+	create_option(hud, "Active Trigger: " + cfg_on_off_label("hud_unitrigger"), ::basegame_toggle_unitrigger_hud);
 }
 
 // Core rows, then the map's rows (level.practice_map.build_cheats).
@@ -499,7 +499,7 @@ build_cheats_menu(root)
 add_drop_option(menu, label, drop)
 {
 	if(isDefined(level.zombie_include_powerups[drop]))
-		create_option(menu, label, ::give_drop, drop);
+		create_option(menu, label, ::basegame_give_drop, drop);
 }
 
 /*##############################################################################
@@ -553,7 +553,7 @@ create_option(menu, text, func, arg1, arg2)
 }
 
 // Gives the last row of menu text in the tag column (left edge MENU_TAG_X), so every row's tag lines up.
-set_option_right(menu, text)
+set_option_tag(menu, text)
 {
 	index = self.menu.option_text[menu].size - 1;
 	self.menu.option_right[menu][index] = text;
@@ -606,7 +606,7 @@ add_submenu(parent, id, label, title)
 // A setting switched on and off by selecting it.
 add_cfg_toggle(menu, label, key, on_text, off_text)
 {
-	create_option(menu, label + ": " + cfgint_compare(key, on_text, off_text), ::cfg_toggle_binary, key);
+	create_option(menu, label + ": " + cfg_on_off_label(key, on_text, off_text), ::cfg_toggle_binary, key);
 }
 
 // A setting picked from a page of its own, for long lists such as guns: the row
@@ -695,7 +695,7 @@ cfg_increment_held(setting, range)
                               Menu engine
 ##############################################################################*/
 // The player's menu loop: open chord, navigation, Enter, frag and hold actions.
-initialize_menu()
+menu_input_loop()
 {
 	self endon("disconnect");
 	level endon("game_ended");
@@ -729,7 +729,7 @@ initialize_menu()
 			if(melee && !is_true(self.menu.melee_held)) self close_menu();
 			self.menu.melee_held = melee;
 		}
-		if(get_open_buttons() && !isDefined(self.menu.open) && flag("menu_active"))
+		if(menu_open_chord_held() && !isDefined(self.menu.open) && flag("menu_active"))
 		{
 			self thread open_menu();
 			self.menu.melee_held = true; // The open chord's melee does not close it.
@@ -754,7 +754,7 @@ initialize_menu()
 				// Up and down pressed together cancel out.
 				self.menu.cursor[self.menu.current] += self actionslottwobuttonpressed() - self actionslotonebuttonpressed();
 				self menu_disarm();
-				self update_scrollbar();
+				self redraw_menu();
 			}
 			else if(self actionslotthreebuttonpressed() || self fragbuttonpressed())
 			{
@@ -947,7 +947,7 @@ menu_button_pressed()
 }
 
 // Whether the open chord (melee plus the Menu Key button) is held.
-get_open_buttons()
+menu_open_chord_held()
 {
 	if(!self meleebuttonpressed()) return false;
 	slot = menu_chord_slot();
@@ -986,7 +986,7 @@ close_menu()
 	self menu_restore_actionslots();
 	self.menu.open = undefined;
 	self.menu.armed = undefined;
-	self destroy_array(self.menu.hud);
+	self destroy_hud_array(self.menu.hud);
 }
 
 menu_open()
@@ -998,7 +998,7 @@ enter_menu(menu)
 {
 	self.menu.current = menu;
 	self.menu.hud["SubTitle"] setTextUnlimited(self.menu.title[menu]);
-	self update_scrollbar();
+	self redraw_menu();
 }
 
 // Rebuilds the tree and redraws, keeping every menu's cursor.
@@ -1017,7 +1017,7 @@ refresh_menu()
 			self.menu.cursor[menu] = self.menu.option_text[menu].size - 1;
 	}
 	if(self menu_open())
-		self update_scrollbar();
+		self redraw_menu();
 }
 
 /*##############################################################################
@@ -1117,7 +1117,7 @@ menu_draw_frame(name, left, right, top, bottom)
 	self.menu.hud[name + "Back"] = self create_rectangle(x, y, width - MENU_BORDER, height - MENU_BORDER, MENU_BACKGROUND_COLOR, "white", 1, 1);
 }
 
-// Creates the menu's HUD elements. update_scrollbar fills them.
+// Creates the menu's HUD elements. redraw_menu fills them.
 draw_menu()
 {
 	// One frame holds the header and the rows, a second the controls.
@@ -1143,7 +1143,7 @@ draw_menu()
 
 	self.menu.hud["Rows"] = self create_text("", "objective", 1.4, "TOPLEFT", MENU_LEFT + 7, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2, 1);
 
-	// The tag column (set_option_right), one text left-aligned at MENU_TAG_X, and the right
+	// The tag column (set_option_tag), one text left-aligned at MENU_TAG_X, and the right
 	// edge (set_option_live), one text right-aligned. Separate texts keep each under the hud
 	// text length limit, past which a text draws nothing.
 	self.menu.hud["RowsRight"] = self create_text("", "objective", 1.4, "TOPLEFT", MENU_TAG_X, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2, 1);
@@ -1203,7 +1203,7 @@ menu_row_repeats(menu, cursor)
 
 // Redraws the current menu: visible rows, tags, percents, cursor, controls box, title
 // and list position. Also saves the menu state.
-update_scrollbar()
+redraw_menu()
 {
 	menu = self.menu.current;
 	count = self.menu.option_text[menu].size;
@@ -1348,7 +1348,7 @@ menu_not_implemented()
 	self iprintln("Not implemented");
 }
 
-gamemode_live_tag( mode )
+mode_live_tag( mode )
 {
 	if(level.gamemode == mode)
 		return "^9[" + MENU_LIVE_COLOR + "live^9]";
@@ -1403,7 +1403,7 @@ toggle_demigod()
     if(!self.demigod)
     {
         self.demigod = 1;
-        self thread demi_god();
+        self thread demigod_loop();
     }
     else
     {

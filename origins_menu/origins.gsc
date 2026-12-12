@@ -33,7 +33,7 @@ shared_practice_map()
     map.build_map_menu = ::shared_build_voice_menu;
     map.base_cfg_defaults = ::shared_base_cfg_defaults;
     map.character_names = array("Dempsey", "Nikolai", "Richtofen", "Takeo");
-    map.character_chosen = ::origins_character_chosen;
+    map.character_chosen = ::shared_character_chosen;
     map.say_command = ::shared_say_command;
     map.say_help = "^7, ^3blood^7, ^3parts";
     map.menu_icon = "faction_tomb";
@@ -64,7 +64,7 @@ shared_map_run()
 }
 
 // Index 2 sets level.has_richtofen, as vanilla assign_lowest_unused_character_index does.
-origins_character_chosen(index)
+shared_character_chosen(index)
 {
     if(index == 2) level.has_richtofen = 1;
 }
@@ -98,9 +98,9 @@ shared_build_hud(hud)
 {
 	if(isdefined(level.segment) && is_true(level.segment.panzer_health_hud)) add_cfg_toggle(hud, "Panzer Health HUD", "hud");
 	add_cfg_choice(hud, "Story VO", "hud_story_vo", array("^3off", "^2on", "^3Quote Skip"));
-	if(mode_has_robot_cycles())
+	if(shared_mode_has_robot_cycles())
 	{
-		create_option(hud, "Cycle Display: " + cfgint_compare("cycle_tracker"), ::shared_toggle_cycle_display);
+		create_option(hud, "Cycle Display: " + cfg_on_off_label("cycle_tracker"), ::shared_toggle_cycle_display);
 		add_cfg_toggle(hud, "Cycle Display ms", "cycle_tracker_ms");
 	}
 	if(shared_plane_display_offered()) add_cfg_toggle(hud, "Plane Cycle Display", "plane_display");
@@ -108,12 +108,12 @@ shared_build_hud(hud)
 
 shared_build_cheats(cheats)
 {
-	create_option(cheats, "Give Parts", ::get_all_parts);
+	create_option(cheats, "Give Parts", ::shared_give_all_parts);
 	gems = add_submenu(cheats, "gems", "Give Gems");
-		create_option(gems, "Fire", ::give_gem, FIRE);
-		create_option(gems, "Wind", ::give_gem, WIND);
-		create_option(gems, "Lightning", ::give_gem, LIGHTNING);
-		create_option(gems, "Ice", ::give_gem, ICE);
+		create_option(gems, "Fire", ::shared_give_gem, FIRE);
+		create_option(gems, "Wind", ::shared_give_gem, WIND);
+		create_option(gems, "Lightning", ::shared_give_gem, LIGHTNING);
+		create_option(gems, "Ice", ::shared_give_gem, ICE);
 }
 
 // Voice Lines root menu, every mode: the mode's Quote Skip Lock (requested with shared_add_quote_lock_row
@@ -145,10 +145,10 @@ shared_say_command(message)
     switch(message)
     {
         case "blood":
-            self give_drop("zombie_blood");
+            self basegame_give_drop("zombie_blood");
             break;
         case "parts":
-            self thread get_all_parts();
+            self thread shared_give_all_parts();
             break;
     }
 }
@@ -186,7 +186,7 @@ shared_tablet_shift()
                               Origins cheats
 ##############################################################################*/
 // Gives every staff, gramophone, drone and shield part to the host.
-get_all_parts()
+shared_give_all_parts()
 {
     players = get_players();
 	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "upper_staff");
@@ -223,7 +223,7 @@ get_all_parts()
 
 // Puts the staff's gem (crystal) in the player's hands, as picking it up
 // would. A player carries one gem at a time, taking one drops the held one.
-give_gem(staff_id)
+shared_give_gem(staff_id)
 {
     switch(staff_id)
     {
@@ -264,7 +264,7 @@ shared_give_listed_weapon(weapon)
 }
 
 // Modes that replace the vanilla robot_cycling with shared_robot_cycling.
-mode_has_robot_cycles()
+shared_mode_has_robot_cycles()
 {
     // Every segment start (shared_segment_install sets level.segment) installs it.
     return level.gamemode == "fullgame" || isdefined(level.segment);
@@ -306,11 +306,11 @@ shared_build_disc_menu(parent, show_disc_turn = false, show_skip_first = false)
 	for(scramble = first_scramble; scramble <= 4; scramble++)
 	{
 		numeral = numerals[scramble - 1];
-		submenu = add_submenu(discs, "scramb_" + scramble, "Scramble " + numeral + " " + shared_scramble_text_line(scramble), "Scramble " + numeral);
+		submenu = add_submenu(discs, "scramb_" + scramble, "Scramble " + numeral + " " + shared_scramble_summary(scramble), "Scramble " + numeral);
 			for(row = 0; row < 4; row++)
 			{
 				digit = 3 - row;
-				create_option(submenu, labels[row] + shared_scramble_text(digit, scramble), ::shared_flip_scramble, digit, scramble);
+				create_option(submenu, labels[row] + shared_scramble_disc_text(digit, scramble), ::shared_flip_disc_turn, digit, scramble);
 			}
 			create_option(submenu, "Random", ::shared_reset_scramble, scramble);
 	}
@@ -362,7 +362,7 @@ shared_build_templar_menu(parent)
 			for(gen = 1; gen <= 6; gen++)
 				add_cfg_toggle(gens, "Gen " + gen, "temps_" + set + "_gen_" + gen);
 			// Rounds after the attack before it. Templars I has none.
-			if(set > 1) create_option(gens, "Gap: ^3" + shared_templar_round_text(set), ::shared_toggle_templar_round, set);
+			if(set > 1) create_option(gens, "Gap: ^3" + shared_templar_round_text(set), ::shared_templar_round_step, set);
 	}
 }
 
@@ -405,10 +405,10 @@ shared_build_vinyls_menu(parent)
 // One part row: steps random, each spot, collected. Holding frag opens the item's whitelist.
 shared_add_part_choice(menu, key)
 {
-	part = shared_part(key);
+	part = shared_item_info(key);
 	if(shared_item_required(key))
 	{
-		create_option(menu, part.short + ": ^2collected ^7(route)", ::shared_item_fixed);
+		create_option(menu, part.short + ": ^2collected ^7(route)", ::shared_item_fixed_notice);
 		return;
 	}
 	if(shared_drone_crafted() && part.craftable == "equip_dieseldrone_zm")
@@ -425,7 +425,7 @@ shared_add_part_choice(menu, key)
 // frag on the item does.
 shared_build_whitelist_menu(parent, key)
 {
-	part = shared_part(key);
+	part = shared_item_info(key);
 	menu = "whitelist_" + key;
 	create_menu(menu, parent, part.label);
 	for(i = 0; i < part.locations.size; i++)
@@ -445,7 +445,7 @@ shared_open_whitelist(key, range)
 shared_whitelist_toggle(key, index)
 {
 	mask = shared_whitelist_mask(key);
-	bit = shared_location_bit(index);
+	bit = shared_whitelist_bit(index);
 	if(mask & bit) mask -= bit;
 	else mask += bit;
 	// Loaded from a saved state with the item off its whitelist: the page puts it back on.
@@ -453,7 +453,7 @@ shared_whitelist_toggle(key, index)
 	self cfg_set_int(shared_whitelist_key(key), mask);
 }
 
-shared_item_fixed()
+shared_item_fixed_notice()
 {
 	self iprintln("This start always has it collected");
 }
@@ -472,8 +472,7 @@ shared_reset_locations(keys)
 {
 	foreach(key in keys)
 		level.mode_cfg[key] = PART_RANDOM;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 // Panzer gaps and the AFD (Ascend from Darkness) delay. Returns the menu so a mode can add its own rows below.
@@ -481,8 +480,8 @@ shared_build_panzer_menu(parent)
 {
 	panzer = add_submenu(parent, "panzer", "Panzer");
 		// Gap: rounds after the Panzer before.
-		create_option(panzer, "Panzer II Gap: ^3" + cfgint_compare("panzer_2", get_cfg_int("panzer_2") + " rounds", "random"), ::shared_cycle_panzer, 2);
-		create_option(panzer, "Panzer III Gap: ^3" + cfgint_compare("panzer_3", get_cfg_int("panzer_3") + " rounds", "random"), ::shared_cycle_panzer, 3);
+		create_option(panzer, "Panzer II Gap: ^3" + cfg_on_off_label("panzer_2", get_cfg_int("panzer_2") + " rounds", "random"), ::shared_panzer_gap_step, 2);
+		create_option(panzer, "Panzer III Gap: ^3" + cfg_on_off_label("panzer_3", get_cfg_int("panzer_3") + " rounds", "random"), ::shared_panzer_gap_step, 3);
 		create_option(panzer, "AFD Delay: ^3" + shared_mechz_delay_text(), ::shared_mechz_delay_step);
 	return panzer;
 }
@@ -517,8 +516,7 @@ shared_mechz_delay_step()
 		case "1": level.mode_cfg["mechz_delay"] = "0"; break;
 		default: level.mode_cfg["mechz_delay"] = "0.5"; break;
 	}
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 // Vanilla zm_tomb_ee_main_step_4::stage_logic with the spawn delay setting.
@@ -569,7 +567,7 @@ shared_build_robot_menus(parent, all_random_cycles, first_cycle = 1, show_rain_r
 		create_option(cycles, "All Random", all_random_cycles);
 
 	feet = add_submenu(parent, "feet", "Robot Feet " + shared_robot_summary("foot_", first_cycle), "Feet");
-		create_option(feet, "Rain Foot: ^3" + rain_foot_text(), ::cfg_increment_int, "rain_foot", array(FOOT_RANDOM, FOOT_RIGHT));
+		create_option(feet, "Rain Foot: ^3" + shared_rain_foot_text(), ::cfg_increment_int, "rain_foot", array(FOOT_RANDOM, FOOT_RIGHT));
 		for(cycle = first_cycle; cycle <= ROBOT_CYCLE_COUNT; cycle++)
 			create_option(feet, "Cycle " + cycle + ": ^3" + level.foot[get_cfg_int("foot_" + cycle)], ::cfg_increment_int, "foot_" + cycle, array(FOOT_RANDOM, FOOT_RIGHT));
 		create_option(feet, "All Random", ::shared_all_random_feet);
@@ -597,7 +595,7 @@ shared_robot_summary(prefix, first_cycle)
 	return "[" + text + "]";
 }
 
-rain_foot_text()
+shared_rain_foot_text()
 {
     foot = get_cfg_int("rain_foot");
     if(foot == 0 || foot == 1) return level.foot[foot];
@@ -611,8 +609,7 @@ shared_random_discs()
 	if(shared_first_scramble() <= 2) level.mode_cfg["disc_2"] = 0;
 	if(shared_first_scramble() <= 3) level.mode_cfg["disc_3"] = 0;
 	if(shared_first_scramble() <= 4) level.mode_cfg["disc_4"] = 0;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 shared_perfect_discs()
@@ -621,8 +618,7 @@ shared_perfect_discs()
 	if(shared_first_scramble() <= 2) level.mode_cfg["disc_2"] = 1222;
 	if(shared_first_scramble() <= 3) level.mode_cfg["disc_3"] = 2112;
 	if(shared_first_scramble() <= 4) level.mode_cfg["disc_4"] = 1121;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 shared_worst_discs()
@@ -631,8 +627,7 @@ shared_worst_discs()
 	if(shared_first_scramble() <= 2) level.mode_cfg["disc_2"] = 1122;
 	if(shared_first_scramble() <= 3) level.mode_cfg["disc_3"] = 1211;
 	if(shared_first_scramble() <= 4) level.mode_cfg["disc_4"] = 2222;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 shared_all_random_feet()
@@ -640,12 +635,11 @@ shared_all_random_feet()
 	level.mode_cfg["rain_foot"] = FOOT_RANDOM;
 	for(i = 1; i <= ROBOT_CYCLE_COUNT; i++)
 		level.mode_cfg["foot_" + i] = FOOT_RANDOM;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 // Panzer gap steps random (0), 4, 5.
-shared_cycle_panzer( num )
+shared_panzer_gap_step( num )
 {
 	setting = "panzer_" + num;
 	switch(get_cfg_int(setting))
@@ -655,12 +649,11 @@ shared_cycle_panzer( num )
         case 5:
 		default: level.mode_cfg[setting] = 0; break;
 	}
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 // Templars gap steps random (0), 3, 4, 5.
-shared_toggle_templar_round(set)
+shared_templar_round_step(set)
 {
 	setting = "temps_" + set + "_round";
 	templar_round = get_cfg_int(setting);
@@ -672,8 +665,7 @@ shared_toggle_templar_round(set)
 		case 5:
 		default: level.mode_cfg[setting] = 0; break;
 	}
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 shared_templar_round_text(set)
@@ -689,13 +681,12 @@ shared_reset_scramble( num )
 {
 	setting = "disc_" + num;
 	level.mode_cfg[setting] = 0;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 // disc_N is four digits, top disc first, each the turns (1 or 2) from the disc
 // above, 0 random. Flips one digit between 1 and 2, a random scramble becomes 1111.
-shared_flip_scramble(index, num)
+shared_flip_disc_turn(index, num)
 {
 	setting = "disc_" + num;
 	scramble = get_cfg_int(setting);
@@ -704,8 +695,7 @@ shared_flip_scramble(index, num)
 	if(scramble < 1)
 	{
 		level.mode_cfg[setting] = 1111;
-		write_config(level.mode_cfg, level.mode_cfg_str);
-		self refresh_menu();
+		self mode_cfg_write_refresh();
 		return;
 	}
 
@@ -718,12 +708,11 @@ shared_flip_scramble(index, num)
 		scramble = scramble - pow;
 
 	level.mode_cfg[setting] = scramble;
-	write_config(level.mode_cfg, level.mode_cfg_str);
-	self refresh_menu();
+	self mode_cfg_write_refresh();
 }
 
 // One disc's colour for its row, decoded from the turns of the discs above it.
-shared_scramble_text( index, num )
+shared_scramble_disc_text( index, num )
 {
 	setting = "disc_" + num;
 	scramble = get_cfg_int(setting);
@@ -748,7 +737,7 @@ shared_scramble_text( index, num )
 }
 
 // All four colours as letters for the scramble's submenu row, bottom disc first, "[YRPB]".
-shared_scramble_text_line( num )
+shared_scramble_summary( num )
 {
 	setting = "disc_" + num;
 	scramble = get_cfg_int(setting);

@@ -39,14 +39,14 @@ postlightning_initialize()
     mode_cfg_load("postlightning", postlightning_default_cfg());
     // Crazy Place Walls: visits 1 to 7 (up to the Fire place) are behind, Piano is
     // next. Exit is released inside visit 8 (Piano) and starts at 9.
-    if(postlightning_exit()) puzzle_rng_set_first_visit(9, true);
+    if(postlightning_is_exit_start()) puzzle_rng_set_first_visit(9, true);
     else puzzle_rng_set_first_visit(8, false);
     shared_segment_install(postlightning_segment());
     shared_held_start_install();
 }
 
 // True when the Start Location is Exit.
-postlightning_exit()
+postlightning_is_exit_start()
 {
     return get_cfg_int("lightning_spawn") == POSTLIGHTNING_LOC_EXIT;
 }
@@ -54,7 +54,7 @@ postlightning_exit()
 // level.start_time_choices: each location has its own time.
 postlightning_start_time_choices()
 {
-    if(postlightning_exit()) return array("exit");
+    if(postlightning_is_exit_start()) return array("exit");
     return array("piano");
 }
 
@@ -76,7 +76,7 @@ postlightning_segment()
     zombies = get_cfg_int("lightning_zombies"); // 0: the full round
     if(zombies > 0) segment.round_zombies = zombies;
     // Exit: round 14 just over, released into a full round 15.
-    if(postlightning_exit())
+    if(postlightning_is_exit_start())
     {
         segment.round = 15;
         segment.round_zombies = undefined;
@@ -85,7 +85,7 @@ postlightning_segment()
     segment.gems = array(ICE, FIRE, WIND, LIGHTNING);
     // Replaced at the end of the setup: only a missing portal spot leaves this one.
     segment.spots = shared_start_spots(CRAFT_LIGHTNING_ORIGIN, CRAFT_LIGHTNING_ANGLES, CRAFT_LIGHTNING_ORIGIN, CRAFT_LIGHTNING_ANGLES);
-    segment.use_exit = postlightning_exit();
+    segment.use_exit = postlightning_is_exit_start();
     // Every Lightning relay is solved by this point of the route.
     segment.solved_relays = shared_relay_keys();
     segment.first_scramble = 4;
@@ -98,7 +98,7 @@ postlightning_segment()
 postlightning_setup()
 {
     self shared_staff_setup_start();
-    exit = postlightning_exit();
+    exit = postlightning_is_exit_start();
     // The gramophone at the Lightning portal, Exit with the chosen exit open too.
     self shared_portals_begin(LIGHTNING, exit, false, postlightning_exit_element());
     self shared_complete_staff(ICE, 20);
@@ -128,7 +128,7 @@ postlightning_build_menu(root)
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         shared_add_location_choice(settings, postlightning_locations());
         self shared_start_time_menu(settings);
-        if(postlightning_exit())
+        if(postlightning_is_exit_start())
             add_cfg_choice(settings, "Exit Portal", "lightning_exit", array("Lightning", "Wind"));
         else
             create_option(settings, "Zombies Left: ^3" + shared_zombies_left_text("lightning_zombies"), ::cfg_increment_int, "lightning_zombies", array(0, 24));

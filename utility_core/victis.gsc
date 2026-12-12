@@ -46,7 +46,7 @@ victis_initialize()
     if(get_cfg_int("victis_madeup"))
     {
         [[ level.practice_map.victis_madeup_install ]]();
-        level thread victis_madeup_players();
+        level thread victis_madeup_setup();
     }
     level thread victis_on_player_connect();
 }
@@ -59,7 +59,7 @@ victis_initialize()
 victis_build_menu(root)
 {
     victis = add_submenu(root, "victis", "Victis Settings", "Victis");
-        create_option(victis, "Madeup Scripts: " + cfgint_compare("victis_madeup"), ::victis_toggle_madeup);
+        create_option(victis, "Madeup Scripts: " + cfg_on_off_label("victis_madeup"), ::victis_toggle_madeup);
 
         ee = add_submenu(victis, "victis_ee", "EE Progress");
             labels = array("TranZit", "Die Rise", "Buried");
@@ -74,7 +74,7 @@ victis_build_menu(root)
             {
                 // Skips upgrades the map lacks (Flopper is Buried only).
                 if(!isdefined(level.pers_upgrades) || !isdefined(level.pers_upgrades[key])) continue;
-                create_option(perks, victis_permaperk_label(key) + ": " + cfgint_compare("perma_" + key), ::victis_toggle_permaperk, key);
+                create_option(perks, victis_permaperk_label(key) + ": " + cfg_on_off_label("perma_" + key), ::victis_toggle_permaperk, key);
             }
 
         options = victis_fridge_options();
@@ -187,7 +187,7 @@ victis_set_fridge(choice)
 {
     self cfg_set_int("victis_fridge_gun", choice);
     foreach(player in get_players())
-        player victis_rig_fridge();
+        player victis_fill_fridge();
     self iprintln("Fridge: " + victis_fridge_options().labels[choice]);
 }
 
@@ -206,7 +206,7 @@ victis_player_spawned()
     self endon("disconnect");
     self waittill("spawned_player");
     self victis_apply_permaperks();
-    self victis_rig_fridge();
+    self victis_fill_fridge();
 }
 
 /*##############################################################################
@@ -277,8 +277,8 @@ victis_fridge_options()
     options = spawnstruct();
     options.weapons = [];
     options.labels = [];
-    victis_add_option(options, "", "untouched");
-    victis_add_option(options, "none", "empty");
+    victis_add_fridge_option(options, "", "untouched");
+    victis_add_fridge_option(options, "none", "empty");
     // Snipers first.
     victis_add_gun(options, "svu", "SVU", array("vzoom"));
     victis_add_gun(options, "dsr50", "DSR 50", array("is", "silencer", "vzoom"));
@@ -296,8 +296,8 @@ victis_fridge_options()
     victis_add_gun(options, "kard", "KAP-40", array("dualclip", "extbarrel"));
     victis_add_gun(options, "lsat", "LSAT", array("acog", "grip", "rangefinder", "reflex"));
     victis_add_gun(options, "m14", "M14");
-    victis_add_option(options, "m16_zm", "M16");
-    victis_add_option(options, "m16_gl_upgraded_zm", "M16 PaP");
+    victis_add_fridge_option(options, "m16_zm", "M16");
+    victis_add_fridge_option(options, "m16_gl_upgraded_zm", "M16 PaP");
     victis_add_gun(options, "m32", "War Machine");
     victis_add_gun(options, "mp5k", "MP5");
     victis_add_gun(options, "pdw57", "PDW-57", array("mms", "rangefinder", "reflex"));
@@ -321,17 +321,17 @@ victis_fridge_options()
 // (the attachment shows in the label only when there is a choice).
 victis_add_gun(options, gun, label, attachments)
 {
-    victis_add_option(options, gun + "_zm", label);
+    victis_add_fridge_option(options, gun + "_zm", label);
     if(!isdefined(attachments))
     {
-        victis_add_option(options, gun + "_upgraded_zm", label + " PaP");
+        victis_add_fridge_option(options, gun + "_upgraded_zm", label + " PaP");
         return;
     }
     foreach(attachment in attachments)
     {
         text = label + " PaP";
         if(attachments.size > 1) text += " (" + victis_attachment_label(attachment) + ")";
-        victis_add_option(options, gun + "_upgraded_zm+" + attachment, text);
+        victis_add_fridge_option(options, gun + "_upgraded_zm+" + attachment, text);
     }
 }
 
@@ -358,7 +358,7 @@ victis_attachment_label(attachment)
     return attachment;
 }
 
-victis_add_option(options, value, label)
+victis_add_fridge_option(options, value, label)
 {
     options.weapons[options.weapons.size] = value;
     options.labels[options.labels.size] = label;
@@ -397,7 +397,7 @@ victis_fridge_weapon()
 // Stores the chosen weapon with full ammo. The fridge reads the weaponLocker stats
 // of level.weapon_locker_map (zm_transit on every Victis map) in an online game,
 // else self.stored_weapon_data (the wl_* functions), so both are set.
-victis_rig_fridge()
+victis_fill_fridge()
 {
     weapon = victis_fridge_weapon();
     if(!isdefined(weapon)) return;
@@ -438,7 +438,7 @@ victis_rig_fridge()
 // Counts the map's nav card as built and applied, and sets
 // level.starting_player_count (vanilla never sets it), the player count the map's
 // madeup scripts scale to.
-victis_madeup_players()
+victis_madeup_setup()
 {
     flag_wait("initial_players_connected");
     map = getsubstr(level.script, 3);
@@ -465,7 +465,7 @@ victis_madeup_players()
 victis_box_install(due_func)
 {
     level.victis_box_due = due_func;
-    replacefunc(maps\mp\zombies\_zm_pers_upgrades_functions::pers_treasure_chest_choosespecialweapon, ::victis_pers_choose_weapon);
+    replacefunc(maps\mp\zombies\_zm_pers_upgrades_functions::pers_treasure_chest_choosespecialweapon, ::victis_pers_treasure_chest_choosespecialweapon);
 }
 
 // The hit about to be rolled on the first box, 0 once the box has moved. A hit counts
@@ -476,8 +476,23 @@ victis_box_hit()
     return level.chest_accessed + 1;
 }
 
+// level.customrandomweaponweights of a mode with victis_box_install. Vanilla
+// treasure_chest_chooseweightedrandomweapon gives the first weapon in this list the
+// player can receive, so the gun due goes to the front. If the player cannot receive
+// it (owned, limit reached), the box picks randomly as usual.
+victis_box_hit_weights(keys)
+{
+    gun = [[ level.victis_box_due ]]();
+    if(!isdefined(gun)) return keys;
+
+    forced = [];
+    forced[0] = gun;
+    foreach(key in keys) forced[forced.size] = key;
+    return forced;
+}
+
 // OVERRIDE: maps\mp\zombies\_zm_pers_upgrades_functions::pers_treasure_chest_choosespecialweapon
-victis_pers_choose_weapon( player )
+victis_pers_treasure_chest_choosespecialweapon( player )
 {
     //MODIFIED: a forced hit skips the upgrade's list.
     if ( isdefined( [[ level.victis_box_due ]]() ) )
@@ -527,7 +542,7 @@ victis_max_install(key)
     replacefunc(maps\mp\zombies\_zm_powerups::randomize_powerups, ::victis_randomize_powerups);
 }
 
-victis_max_held()
+victis_max_is_held()
 {
     return isdefined(level.victis_max_key) && !is_true(level.victis_max_done) && get_cfg_int(level.victis_max_key);
 }
@@ -535,7 +550,7 @@ victis_max_held()
 // Some maps add powerups after the first shuffle, so a mode's run places it again.
 victis_max_hold()
 {
-    if(victis_max_held()) victis_place_max(false);
+    if(victis_max_is_held()) victis_place_max(false);
 }
 
 // final: no more moments to hold it for.
@@ -553,7 +568,7 @@ victis_randomize_powerups()
     level.zombie_powerup_array = array_randomize( level.zombie_powerup_array );
 
     //MODIFIED: the first shuffles run before the index exists.
-    if ( isdefined( level.zombie_powerup_index ) && victis_max_held() )
+    if ( isdefined( level.zombie_powerup_index ) && victis_max_is_held() )
         victis_place_max( false );
     //MODIFIED END
 }

@@ -764,7 +764,7 @@ shared_vo_story_text()
         waits = isdefined(self shared_vo_quote_player());
     }
     if(!waits) return "^3" + who;
-    if(!shared_vo_sam_other() && isdefined(self shared_vo_quote_player())) return "^5" + who + " (QUOTE WAIT)";
+    if(!shared_vo_sam_side_line() && isdefined(self shared_vo_quote_player())) return "^5" + who + " (QUOTE WAIT)";
     return "^5" + who + " (WAITING)";
 }
 
@@ -780,7 +780,7 @@ shared_vo_quote_text()
     {
         if(isdefined(player) && is_true(player.shared_vo_fizz) && is_true(self.dontspeak)) return "^1RICHTOFEN";
     }
-    if(shared_vo_sam_other())
+    if(shared_vo_sam_side_line())
     {
         if(is_true(self.dontspeak)) return "^1SAMANTHA";
         return "^7SAMANTHA";
@@ -792,13 +792,13 @@ shared_vo_quote_text()
 
 // Samantha speaks a line that is not the story line holding the flag: one through samanthasay, or an EE blood hint,
 // which sets sam_talking itself.
-shared_vo_sam_other()
+shared_vo_sam_side_line()
 {
     if(!is_true(level.sam_talking) || is_true(level.shared_story_full)) return false;
     if(is_true(level.shared_vo_sam_free)) return true;
     holder = shared_story_holder();
     if(isdefined(holder) && holder.state == CLUE_LINE) return false;
-    if(shared_vo_promise_on()) return false; // it holds sam_talking from its wait to its end, replies included
+    if(shared_vo_promise_playing()) return false; // it holds sam_talking from its wait to its end, replies included
     if(!flag("story_vo_playing") || is_true(level.shared_story_stuck)) return true;
     return !isdefined(level.shared_vo_now) || level.shared_vo_now != "SAMANTHA" || is_true(level.shared_vo_waits);
 }
@@ -806,10 +806,10 @@ shared_vo_sam_other()
 // A promise conversation holds sam_talking while it waits for the player's quote, and takes the story flag after it.
 shared_vo_promise_waits()
 {
-    return !flag("story_vo_playing") && is_true(level.sam_talking) && shared_vo_promise_on();
+    return !flag("story_vo_playing") && is_true(level.sam_talking) && shared_vo_promise_playing();
 }
 
-shared_vo_promise_on()
+shared_vo_promise_playing()
 {
     foreach(player in getplayers())
     {
@@ -903,7 +903,7 @@ shared_story_boxes()
             if(shown.size && shown[0].notify_name == c.notify_name) continue;
             rank = shared_story_rank(c);
             if(!rank) continue;
-            due = shared_story_due(c);
+            due = shared_story_sort_key(c);
             if(isdefined(best) && (rank > best_rank || (rank == best_rank && due >= best_due))) continue;
             best = c;
             best_rank = rank;
@@ -946,7 +946,7 @@ shared_story_rank(c)
 }
 
 // Order within a rank, lowest first: the next check first, the latest result first.
-shared_story_due(c)
+shared_story_sort_key(c)
 {
     if(shared_story_armed(c)) return c.roll_at + 10000;
     if(shared_story_busy(c.state)) return c.check_at;

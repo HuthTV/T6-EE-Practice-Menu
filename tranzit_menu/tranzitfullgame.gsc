@@ -31,11 +31,11 @@ tranzitfullgame_initialize()
 tranzitfullgame_run()
 {
     // zm_transit main sets its own box check, so this goes after it.
-    level.customrandomweaponweights = ::tranzitfullgame_box_hit_weights;
+    level.customrandomweaponweights = ::victis_box_hit_weights;
     level.tranzitfullgame_box_check = level.special_weapon_magicbox_check;
     level.special_weapon_magicbox_check = ::tranzitfullgame_special_box_check;
     victis_max_hold();
-    level thread tranzitfullgame_emps_max();
+    level thread tranzitfullgame_emps_max_watch();
 
     flag_wait("initial_blackscreen_passed");
     flag_set("menu_active");
@@ -104,7 +104,7 @@ tranzitfullgame_build_menu(root)
 
         parts = add_submenu(settings, "jetgun", "Jetgun Parts", "Jetgun");
             foreach(part in tranzitfullgame_jetgun_parts())
-                add_cfg_choice(parts, part.label, part.key, tranzitfullgame_jetgun_labels(part));
+                add_cfg_choice(parts, part.label, part.key, tranzitfullgame_jetgun_spot_labels(part));
 
         maxis = add_submenu(settings, "maxis", "Maxis Side", "Maxis");
             add_cfg_choice(maxis, "Storm", "storm_spot", array("random", "bus depot", "diner", "farm", "cornfield", "power station", "town"));
@@ -170,20 +170,6 @@ tranzitfullgame_box_gun_due()
     return options.weapons[choice];
 }
 
-// Vanilla treasure_chest_chooseweightedrandomweapon gives the first weapon in this
-// list the player can receive, so the gun due goes to the front. If the player
-// cannot receive it (owned, limit reached), the box picks randomly.
-tranzitfullgame_box_hit_weights(keys)
-{
-    gun = tranzitfullgame_box_gun_due();
-    if(!isdefined(gun)) return keys;
-
-    forced = [];
-    forced[0] = gun;
-    foreach(key in keys) forced[forced.size] = key;
-    return forced;
-}
-
 // Vanilla transit_special_weapon_magicbox_check refuses the Mark II 2 times in 3, so
 // the gun due skips it.
 tranzitfullgame_special_box_check(weapon)
@@ -199,7 +185,7 @@ tranzitfullgame_special_box_check(weapon)
 ##############################################################################*/
 // The ending starts when the Richtofen tower kills are done (vanilla notify of
 // richtofen_sidequest_b), right before the EMP lights.
-tranzitfullgame_emps_max()
+tranzitfullgame_emps_max_watch()
 {
     level waittill("sq_stage_3complete");
     tranzit_release_emps_max();
@@ -231,20 +217,20 @@ tranzitfullgame_jetgun_part(key, label, model)
 }
 
 // Menu labels for a piece's spots ("random", then "<n>. <zone>"), built once.
-tranzitfullgame_jetgun_labels(part)
+tranzitfullgame_jetgun_spot_labels(part)
 {
-    if(!isdefined(level.tranzitfullgame_jetgun_labels)) level.tranzitfullgame_jetgun_labels = [];
-    if(isdefined(level.tranzitfullgame_jetgun_labels[part.key])) return level.tranzitfullgame_jetgun_labels[part.key];
+    if(!isdefined(level.tranzitfullgame_jetgun_spot_labels)) level.tranzitfullgame_jetgun_spot_labels = [];
+    if(isdefined(level.tranzitfullgame_jetgun_spot_labels[part.key])) return level.tranzitfullgame_jetgun_spot_labels[part.key];
 
     labels = array("random");
     spots = getstructarray("jetgun_zm_" + part.model, "targetname");
     for(i = 0; i < spots.size; i++)
-        labels[labels.size] = (i + 1) + ". " + tranzitfullgame_spot_name(spots[i].origin);
-    level.tranzitfullgame_jetgun_labels[part.key] = labels;
+        labels[labels.size] = (i + 1) + ". " + tranzitfullgame_spot_zone_name(spots[i].origin);
+    level.tranzitfullgame_jetgun_spot_labels[part.key] = labels;
     return labels;
 }
 
-tranzitfullgame_spot_name(origin)
+tranzitfullgame_spot_zone_name(origin)
 {
     zone = maps\mp\zombies\_zm_zonemgr::get_zone_from_position(origin + (0, 0, 32), 1);
     if(!isdefined(zone)) return "no zone";

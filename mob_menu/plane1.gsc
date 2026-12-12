@@ -8,6 +8,7 @@
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\utility_core\splits;
+#include scripts\zm\mob_menu\mob;
 #include scripts\zm\mob_menu\planeutil;
 #inline scripts\zm\mob_menu\mob;
 
@@ -64,12 +65,7 @@ plane1_docks_souls_text()
 // a little short of the next point drop.
 plane1_drops()
 {
-    drops = array_randomize(array("full_ammo", "insta_kill", "double_points", "fire_sale"));
-    level.zombie_powerup_array[0] = drops[0];
-    level.zombie_powerup_array[1] = "nuke";
-    level.zombie_powerup_array[2] = drops[1];
-    level.zombie_powerup_array[3] = drops[2];
-    level.zombie_powerup_array[4] = drops[3];
+    mob_second_drop_nuke_cycle();
     level.zombie_powerup_index = 3;
     self.score_total = 7000 + randomintrange(0, 100) * 10;
     self.score = randomintrange(100, 125) * 10;

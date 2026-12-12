@@ -54,7 +54,7 @@ quoteskip_segment()
     segment.tank_trips = 0;
     segment.kill_plane = false;
     segment.box_rewards = false;
-    segment.tablet = ::shared_tablet_dirty; // Picked up at the bunker, not cleaned yet
+    segment.tablet = ::shared_tablet_carried_dirty; // Picked up at the bunker, not cleaned yet
     segment.generators = ::shared_quoteskip_generators;
     segment.perks = array("specialty_longersprint");
     segment.score = 3000;

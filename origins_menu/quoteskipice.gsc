@@ -60,7 +60,7 @@ quoteskipice_segment()
 
 quoteskipice_setup()
 {
-    self shared_get_parts();
+    self shared_give_start_items();
     spots = shared_tunnel_portal_spots(ICE);
     if(isdefined(spots))
     {

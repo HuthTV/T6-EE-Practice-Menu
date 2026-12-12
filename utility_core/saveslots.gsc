@@ -198,7 +198,7 @@ saveslot_say_command(message)
 	// "load <name>" finds the slot by its name.
 	if(command == "load")
 	{
-		slot = saveslot_find(saveslot_words_name(words, 1));
+		slot = saveslot_find(saveslot_name_from_words(words, 1));
 		if(slot == 0) slot = saveslot_number(words[1]);
 		if(slot == 0) self saveslot_say_usage(command);
 		else self saveslot_load(slot);
@@ -211,7 +211,7 @@ saveslot_say_command(message)
 		self saveslot_say_usage(command);
 		return true;
 	}
-	name = saveslot_words_name(words, 2);
+	name = saveslot_name_from_words(words, 2);
 	if(command == "save")
 	{
 		self saveslot_save(slot);
@@ -261,7 +261,7 @@ saveslot_find(name)
 
 // Words from first on, joined by single spaces, without the characters that break
 // the cfg format (=) or colour the menu (^), cut to SAVESLOT_NAME_MAX.
-saveslot_words_name(words, first)
+saveslot_name_from_words(words, first)
 {
 	name = "";
 	for(i = first; i < words.size; i++)

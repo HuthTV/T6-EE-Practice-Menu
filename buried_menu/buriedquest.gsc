@@ -181,7 +181,7 @@ buried_sign_names()
 }
 
 // The sign's name, from its model.
-buried_sign_name(m_sign)
+buried_sign_name_from_model(m_sign)
 {
     prefix = "p6_zm_bu_sign_tunnel_";
     return getsubstr(m_sign.model, prefix.size, m_sign.model.size);
@@ -212,7 +212,7 @@ buried_sq_assign_signs()
     roles = buried_sign_roles();
 
     foreach ( m_sign in a_signs )
-        buried_sign_set_role( m_sign, roles[buried_sign_name( m_sign )] );
+        buried_sign_set_role( m_sign, roles[buried_sign_name_from_model( m_sign )] );
     //MODIFIED END
 }
 
@@ -304,7 +304,7 @@ buried_maze_layouts()
 // Maze layout: a one-layout list makes vanilla maze_do_perm_change always pick
 // it (it reshuffles the list at its end), so every maze change keeps that
 // layout, from the first change on.
-buried_lock_maze()
+buried_maze_lock()
 {
     choice = get_cfg_int("maze_layout");
     layouts = buried_maze_layouts();
@@ -317,7 +317,7 @@ buried_lock_maze()
 // is_flip for the lever of that colour on a wall whose right vector is v_right. Side
 // N / W puts the lever on the north face of an east-west wall or the west face
 // of a north-south wall (north = +y, east = +x). Random rolls 0 or 1.
-buried_lever_flip(color, v_right)
+buried_lever_is_flip(color, v_right)
 {
     side = get_cfg_int("switch_side_" + color);
     if(side != SIDE_NORTH_WEST && side != SIDE_SOUTH_EAST) return randomint(2);
@@ -352,7 +352,7 @@ buried_sq_ml_spawn_lever( n_index )
             s_spot = getstruct( level._maze._active_perm_list[n_index], "script_noteworthy" );
             v_right = anglestoright( s_spot.angles );
             //MODIFIED: Switch side setting.
-            is_flip = buried_lever_flip( m_lever.buried_color, v_right );
+            is_flip = buried_lever_is_flip( m_lever.buried_color, v_right );
             //MODIFIED END
             v_offset = vectornormalize( v_right ) * 2;
 
@@ -475,7 +475,7 @@ buried_maze_menu(menu)
 }
 
 // Puts the locked layout up at once instead of at the next maze change: one
-// vanilla change onto the one-layout list. Needs buried_lock_maze first.
+// vanilla change onto the one-layout list. Needs buried_maze_lock first.
 buried_maze_apply_now()
 {
     if(!get_cfg_int("maze_layout") || !isdefined(level._maze)) return;

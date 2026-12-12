@@ -62,7 +62,7 @@ dierisefullgame_default_cfg()
     settings_ar = [];
     settings_ar["spawn_perk"] = SPAWN_PERK_RANDOM;
     settings_ar["elevator_up"] = ELEVATOR_UP_RANDOM;
-    foreach(elevator in dierisefullgame_perk_elevators())
+    foreach(elevator in dierisefullgame_blue_elevators())
         settings_ar[elevator.key] = 0;
     foreach(part in dierisefullgame_springpad_parts())
         settings_ar[part.key] = PART_RANDOM;
@@ -81,7 +81,7 @@ dierisefullgame_build_menu(root)
             perks = array("random");
             foreach(perk in dierisefullgame_elevator_perks())
                 perks[perks.size] = perk.label;
-            foreach(elevator in dierisefullgame_perk_elevators())
+            foreach(elevator in dierisefullgame_blue_elevators())
                 add_cfg_choice(elevators, elevator.label, elevator.key, perks);
 
         parts = add_submenu(settings, "springpad", "Trample Parts", "Trample Parts");
@@ -216,18 +216,18 @@ dierisefullgame_init_elevator_perks()
 // The blue building's four perk elevators hold PaP, Jug, Mule and Double Tap in
 // any order. Sweatshop Left and Right are the two with the start coin flip.
 // Left and right are as seen looking north at both.
-dierisefullgame_perk_elevators()
+dierisefullgame_blue_elevators()
 {
     elevators = [];
-    elevators[0] = dierisefullgame_perk_elevator("elevator_left", "Sweatshop Left", "3");
-    elevators[1] = dierisefullgame_perk_elevator("elevator_right", "Sweatshop Right", "3b");
-    elevators[2] = dierisefullgame_perk_elevator("elevator_bottom", "Bottom", "3c");
-    elevators[3] = dierisefullgame_perk_elevator("elevator_corner", "Corner", "3d");
+    elevators[0] = dierisefullgame_blue_elevator("elevator_left", "Sweatshop Left", "3");
+    elevators[1] = dierisefullgame_blue_elevator("elevator_right", "Sweatshop Right", "3b");
+    elevators[2] = dierisefullgame_blue_elevator("elevator_bottom", "Bottom", "3c");
+    elevators[3] = dierisefullgame_blue_elevator("elevator_corner", "Corner", "3d");
     return elevators;
 }
 
 // key: cfg key, name: vanilla elevator name (entity elevator_bldg<name>_body).
-dierisefullgame_perk_elevator(key, label, name)
+dierisefullgame_blue_elevator(key, label, name)
 {
     elevator = spawnstruct();
     elevator.key = key;
@@ -260,7 +260,7 @@ dierisefullgame_pin_elevator_perks()
 {
     perks = dierisefullgame_elevator_perks();
     used = [];
-    foreach(elevator in dierisefullgame_perk_elevators())
+    foreach(elevator in dierisefullgame_blue_elevators())
     {
         choice = get_cfg_int(elevator.key) - 1;
         if(choice < 0 || choice >= perks.size) continue;
@@ -297,7 +297,7 @@ dierisefullgame_init_elevator( elevatorname, force_starting_floor, force_startin
 
     if ( up != ELEVATOR_UP_RANDOM && ( elevatorname == "3" || elevatorname == "3b" ) )
     {
-        if ( elevatorname == dierisefullgame_perk_elevators()[up - 1].name )
+        if ( elevatorname == dierisefullgame_blue_elevators()[up - 1].name )
         {
             force_starting_floor = 1;
             force_starting_origin = -1264;

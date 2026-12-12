@@ -14,19 +14,6 @@
 /*##############################################################################
                               Config files
 ##############################################################################*/
-getCFG( string )
-{
-    return level.mode_cfg[string];
-}
-
-// write defaults to true.
-setCFG( string, val, write)
-{
-    level.mode_cfg[string] = val;
-    if(write || !isdefined(write))
-    write_config();
-}
-
 // Parses key=value lines into an array keyed by setting.
 read_config( file_name )
 {
@@ -65,6 +52,13 @@ write_config( cfg_array, file_name )
     fs_fclose(config_handle);
 }
 
+// Writes the live mode's cfg and redraws the menu.
+mode_cfg_write_refresh()
+{
+    write_config(level.mode_cfg, level.mode_cfg_str);
+    self refresh_menu();
+}
+
 // Returns defaults overlaid with the saved file and creates the file on first run.
 cfg_load(file_name, defaults)
 {
@@ -90,7 +84,7 @@ mode_cfg_load(name, defaults)
         if(level.mode.timer.segment) defaults["timer_segment"] = 1;
         // Every split defaults on unless the mode's defaults say otherwise.
         for(i = level.mode.timer.first_split; i < level.practice_map.split_names.size - 1; i++)
-            if(!isDefined(defaults[split_setting(i)])) defaults[split_setting(i)] = 1;
+            if(!isDefined(defaults[split_cfg_key(i)])) defaults[split_cfg_key(i)] = 1;
     }
     // Kept for "Restore default settings" (GSC arrays are copied on assignment).
     level.mode_cfg_defaults = defaults;
@@ -297,7 +291,7 @@ mode_timer(mode, has_segment_timer, first_split)
     return mode.timer;
 }
 
-split_setting(index)
+split_cfg_key(index)
 {
     return "split_" + level.practice_map.split_names[index];
 }
@@ -308,7 +302,7 @@ splits_snapshot()
     level.split_shown = [];
     if(!isDefined(level.mode.timer)) return;
     for(i = level.mode.timer.first_split; i < level.practice_map.split_names.size - 1; i++)
-        level.split_shown[i] = get_cfg_int(split_setting(i));
+        level.split_shown[i] = get_cfg_int(split_cfg_key(i));
 }
 
 // Whether the timer draws split index. A hidden split is still waited for (the
@@ -417,7 +411,7 @@ set_gamemode(mode)
 upgrade_weapon()
 {
     baseweapon = get_base_name(self getcurrentweapon());
-    weapon = get_upgrade(baseweapon);
+    weapon = upgrade_weapon_name(baseweapon);
     if(isDefined(weapon))
     {
         self takeweapon(baseweapon);
@@ -427,7 +421,7 @@ upgrade_weapon()
     }
 }
 
-get_upgrade(weapon)
+upgrade_weapon_name(weapon)
 {
     if(isDefined(level.zombie_weapons[weapon].upgrade_name) && isDefined(level.zombie_weapons[weapon]))
         return get_upgrade_weapon(weapon, 0 );
@@ -436,7 +430,7 @@ get_upgrade(weapon)
 }
 
 // Destroys every HUD element in array, one level of nested arrays included.
-destroy_array(array)
+destroy_hud_array(array)
 {
 	keys=getArrayKeys(array);
 	for(a=0;a < keys.size;a++)
@@ -445,6 +439,11 @@ destroy_array(array)
 				array[keys[ a ] ][e] destroy();
 		else
 			array[keys[ a ] ] destroy();
+}
+
+// Empty action for display-only menu rows.
+menu_no_action()
+{
 }
 
 /*##############################################################################
@@ -475,7 +474,7 @@ get_cfg_float(setting)
 }
 
 // Label for a cfg int: d_true or d_false when given, else on or off.
-cfgint_compare(setting, d_true, d_false)
+cfg_on_off_label(setting, d_true, d_false)
 {
     value = get_cfg_int(setting);
 
@@ -491,7 +490,7 @@ cfgint_compare(setting, d_true, d_false)
     }
 }
 
-// As cfgint_compare for a plain value.
+// As cfg_on_off_label for a plain value.
 int_compare(value, d_true, d_false)
 {
     if(isDefined(d_true))
@@ -511,7 +510,7 @@ int_compare(value, d_true, d_false)
 ##############################################################################*/
 // The host's setting is the cfg's hud_speed, other players keep theirs in a dvar.
 // Starts or stops the HUD at once.
-cfg_toggle_speedometer()
+toggle_speedometer()
 {
     if(self isHost())
     {
@@ -640,7 +639,7 @@ set_points( amount )
 }
 
 // Keeps health topped up until disable_godmode.
-demi_god()
+demigod_loop()
 {
     self endon( "disable_godmode" );
 
@@ -656,7 +655,7 @@ demi_god()
     }
 }
 
-bool_compare_string(bol, a, b)
+pick_string(bol, a, b)
 {
     if(bol) return a;
     else    return b;

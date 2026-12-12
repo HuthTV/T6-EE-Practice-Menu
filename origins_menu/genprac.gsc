@@ -31,25 +31,25 @@ genprac_initialize()
 genprac_run()
 {
     level thread genprac_setup_map();
-	level thread on_player_connect_gen();
+	level thread genprac_on_player_connect();
 
 	flag_wait("initial_blackscreen_passed");
 	thread open_all_doors();
-	thread activate_generators();
+	thread genprac_capture_all_generators();
 }
 
-on_player_connect_gen()
+genprac_on_player_connect()
 {
 	for(;;)
 	{
 		level waittill("connected", player);
-		player thread on_player_spawned_gen();
+		player thread genprac_on_player_spawned();
 	}
 }
 
 // Loadout, every foot box filled, the player at the start spot, then frag (G)
 // returns them there.
-on_player_spawned_gen()
+genprac_on_player_spawned()
 {
 	self waittill("spawned_player");
 	// Loadout once the player has the starting pistol (the vanilla spawn loadout
@@ -72,8 +72,8 @@ on_player_spawned_gen()
     }
 
 	self setOrigin( (-173, -20, 320) );
-	self thread beacon_ammo();
-    self thread beacon_tp();
+	self thread genprac_refill_beacon();
+    self thread genprac_teleport_throws();
     level waittill("start_of_round");
     level waittill("start_of_round");
     setDvar("timescale", 1);
@@ -104,7 +104,7 @@ genprac_build_menu(root)
 {
 	gen_prac = add_submenu(root, "mapsettings", "Settings", level.mode.label);
 		gens = add_submenu(gen_prac, "gens", "Active Gens", "Gens");
-			create_option(gens, "Activate All", ::genprac_reset_all_gens);
+			create_option(gens, "Activate All", ::genprac_activate_all_gens);
 			add_cfg_toggle(gens, "Gen 1", "start_bunker");
 			add_cfg_toggle(gens, "Gen 2", "tank_trench");
 			add_cfg_toggle(gens, "Gen 3", "mid_trench");
@@ -116,7 +116,7 @@ genprac_build_menu(root)
 }
 
 // Activate All: every generator on and throws set to teleport.
-genprac_reset_all_gens()
+genprac_activate_all_gens()
 {
     level.mode_cfg["start_bunker"] = 1; //gen1
     level.mode_cfg["tank_trench"] = 1; //gen2
@@ -125,8 +125,7 @@ genprac_reset_all_gens()
     level.mode_cfg["nml_right"] = 1; //gen4
     level.mode_cfg["church"] = 1; //gen6
     level.mode_cfg["teleport_throw"] = THROW_TELEPORT;
-    write_config(level.mode_cfg, level.mode_cfg_str);
-    self refresh_menu();
+    self mode_cfg_write_refresh();
 }
 
 /*##############################################################################
@@ -162,7 +161,7 @@ genprac_setup_map()
 }
 
 // Captures every generator.
-activate_generators() {
+genprac_capture_all_generators() {
     a_s_generator = getstructarray("s_generator", "targetname");
 
     for (i = 0; i < a_s_generator.size; i++) {
@@ -175,7 +174,7 @@ activate_generators() {
                                   G-Strike
 ##############################################################################*/
 // Teleport throws: moves the player to each landed G-Strike.
-beacon_tp()
+genprac_teleport_throws()
 {
     while(true)
     {
@@ -195,7 +194,7 @@ genprac_follow_throw(grenade)
 }
 
 // Refills the G-Strike every second.
-beacon_ammo()
+genprac_refill_beacon()
 {
 	while ( true )
         {
@@ -378,7 +377,7 @@ genprac_player_throw_beacon( grenade, num_attractors, max_attract_dist, attract_
                     model thread start_artillery_launch_normal( grenade );
 
                 level.beacons[level.beacons.size] = grenade;
-                //MODIFIED: landing spot for Teleport throws (beacon_tp).
+                //MODIFIED: landing spot for Teleport throws (genprac_teleport_throws).
                 level.beacon_cord = grenade.origin;
                 level notify( "beacon_land" );
                 //MODIFIED END

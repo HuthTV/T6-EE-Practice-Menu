@@ -45,7 +45,7 @@ tranzit_base_cfg_defaults(settings_ar)
 
 tranzit_build_cheats(menu)
 {
-    create_option(menu, "Fog: " + cfgint_compare("fog"), ::tranzit_toggle_fog);
+    create_option(menu, "Fog: " + cfg_on_off_label("fog"), ::tranzit_toggle_fog);
 }
 
 tranzit_say_command(message)

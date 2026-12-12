@@ -46,7 +46,7 @@ quoteskipchurch_segment()
     segment.tank_trips = 0;
     segment.kill_plane = true; // Shot down at setup: its clue cannot take story VO
     segment.box_rewards = false;
-    segment.tablet = ::shared_tablet_dirty;
+    segment.tablet = ::shared_tablet_carried_dirty;
     segment.generators = ::shared_quoteskip_generators; // Gens 1, 2, 3 and 5: Gen 6 stays to capture
     segment.perks = array("specialty_longersprint");
     segment.score = 3000;

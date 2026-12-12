@@ -227,7 +227,7 @@ endingemp_power(deadline)
     }
 
     lights_deadline = gettime() + ENDINGEMP_STEP_MS;
-    while(!endingemp_lights_on() && gettime() < lights_deadline) wait 0.05;
+    while(!endingemp_all_lights_on() && gettime() < lights_deadline) wait 0.05;
     endingemp_force_lights();
 }
 
@@ -243,7 +243,7 @@ endingemp_refresh_lights()
         if(is_true(light.power_on)) level setclientfield(light.clientfieldname, 1);
 }
 
-endingemp_lights_on()
+endingemp_all_lights_on()
 {
     foreach(light in level.safety_lights)
         if(!is_true(light.power_on)) return false;

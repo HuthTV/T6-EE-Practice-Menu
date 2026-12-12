@@ -8,6 +8,7 @@
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\utility_core\rounds;
+#include scripts\zm\utility_core\splits;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\segmentutil;
 #include scripts\zm\origins_menu\staffutil;
@@ -193,7 +194,7 @@ endingprac_place_player()
 }
 
 // The clock at the eject, by the Foot row.
-endingprac_eject_time()
+endingprac_eject_time_text()
 {
     if(get_cfg_int("ending_head_foot")) return ENDING_EJECT_SLOW;
     return ENDING_EJECT_FAST;
@@ -201,7 +202,7 @@ endingprac_eject_time()
 
 endingprac_eject_clock()
 {
-    return shared_time_text_to_seconds(endingprac_eject_time());
+    return practice_time_text_to_seconds(endingprac_eject_time_text());
 }
 
 // Runs vanilla's eject from one of Odin's head tubes at release, landing on the
@@ -210,57 +211,7 @@ endingprac_eject_from_head()
 {
     foot = ENDING_FOOT_RIGHT_ORIGIN;
     if(get_cfg_int("ending_head_foot")) foot = ENDING_FOOT_LEFT_ORIGIN;
-    tube = undefined;
-    foreach(s in getstructarray("giant_robot_head_exit_trigger", "script_noteworthy"))
-        if(!isdefined(tube) && isdefined(s.script_int) && s.script_int == ROBOT_ODIN && isdefined(s.unitrigger_stub)) tube = s;
-    if(!isdefined(tube))
-    {
-        shared_setup_trace("robot head: no exit tube for Odin");
-        return;
-    }
-    self.teleport_initial_origin = foot;
-    self.in_giant_robot_head = ROBOT_ODIN;
-    tube.unitrigger_stub.is_available = 0;
-    level thread maps\mp\zm_tomb_giant_robot::init_player_eject_logic(tube.unitrigger_stub, self);
-    shared_setup_trace("robot head: ejected, landing at " + foot);
-}
-
-// Takes the player into Odin's head as walking into it would. No start calls it.
-endingprac_enter_head()
-{
-    foot = ENDING_FOOT_LEFT_ORIGIN;
-    setting = get_cfg_int("rain_foot");
-    if(setting == FOOT_RIGHT || (setting != FOOT_LEFT && cointoss()))
-        foot = ENDING_FOOT_RIGHT_ORIGIN;
-
-    self.teleport_initial_origin = foot;
-    maps\mp\zm_tomb_teleporter::stargate_teleport_player("head_0_teleport_player", self, 4.0, 0);
-    robot = getent("giant_robot_walker_0", "targetname");
-    robot ent_flag_set("robot_head_entered");
-    self maps\mp\zombies\_zm_stats::increment_client_stat("tomb_giant_robot_accessed", 0);
-    self maps\mp\zombies\_zm_stats::increment_player_stat("tomb_giant_robot_accessed");
-    self playsoundtoplayer("zmb_bot_elevator_ride_up", self);
-
-    start_wait = 0.0;
-    black_screen_wait = 4.0;
-    fade_in_time = 0.01;
-    fade_out_time = 0.2;
-    self thread maps\mp\gametypes_zm\_hud::fadetoblackforxsec(start_wait, black_screen_wait, fade_in_time, fade_out_time, "white");
-    transition_time = start_wait + black_screen_wait + fade_in_time + fade_out_time;
-    self thread maps\mp\zm_tomb_giant_robot::player_transition_into_robot_head_start(start_wait + fade_in_time);
-    self thread maps\mp\zm_tomb_giant_robot::player_transition_into_robot_head_finish(transition_time);
-    self thread maps\mp\zm_tomb_giant_robot::player_death_watch_on_giant_robot();
-    self thread endingprac_head_ignoreme();
-}
-
-// Keeps the player ignored in the head after the held start's release. The
-// eject sets it back.
-endingprac_head_ignoreme()
-{
-    self endon("disconnect");
-    flag_wait("segment_ready");
-    wait 0.1;
-    if(isDefined(self.teleport_initial_origin)) self.ignoreme = 1;
+    self shared_robot_head_eject(ROBOT_ODIN, foot);
 }
 
 // Robots walk from release whatever starts the run clock (a foot or the button
@@ -323,7 +274,7 @@ endingprac_build_menu(root)
         shared_add_location_choice(settings, endingprac_locations());
         if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) add_cfg_toggle(settings, "Foot", "ending_head_foot", "^3slow (left)", "^3fast (right)");
         spawn = get_cfg_int("ending_spawn");
-        if(spawn == ENDING_SPAWN_HEAD) create_option(settings, "Start Time: ^3" + endingprac_eject_time() + " ^7(eject)", ::endingprac_no_action);
+        if(spawn == ENDING_SPAWN_HEAD) create_option(settings, "Start Time: ^3" + endingprac_eject_time_text() + " ^7(eject)", ::menu_no_action);
         else self shared_start_time_menu(settings);
         if(spawn == ENDING_SPAWN_EXIT || spawn == ENDING_SPAWN_LEAVE || spawn == ENDING_SPAWN_STAFF_KILLS) add_cfg_choice(settings, "Exit Portal", "ending_exit", array("lightning", "wind"));
         create_option(settings, "Round: ^3" + get_cfg_int("ending_round"), ::cfg_increment_int, "ending_round", array(15, 16));
@@ -337,11 +288,6 @@ endingprac_build_menu(root)
     add_cfg_toggle("loadout", "Maxis Drone", "maxis_drone_crafted", "^2crafted", "^3not crafted");
     shared_add_quote_lock_row("puzzles", true);
     self shared_build_ai_menus(false);
-}
-
-// No-op action for the eject's Start Time info row.
-endingprac_no_action()
-{
 }
 
 endingprac_default_cfg()

@@ -62,7 +62,7 @@ ironfist_initialize()
     shared_held_start_install();
 }
 
-ironfist_gen5()
+ironfist_is_gen5_start()
 {
     return get_cfg_int("fist_spawn") == FIST_LOC_GEN5;
 }
@@ -70,7 +70,7 @@ ironfist_gen5()
 // level.start_time_choices: each location has its own time.
 ironfist_start_time_choices()
 {
-    if(ironfist_gen5()) return array("gen5");
+    if(ironfist_is_gen5_start()) return array("gen5");
     return array("release");
 }
 
@@ -94,7 +94,7 @@ ironfist_segment()
     segment.drone_option = true;
     segment.score = FIST_SCORE;
     segment.drone_on_table = true;
-    if(ironfist_gen5())
+    if(ironfist_is_gen5_start())
     {
         segment.round = FIST_GEN5_ROUND;
         segment.round_zombies = 1; // held at one owed, then ended at the release (ironfist_gen5_release)
@@ -117,14 +117,14 @@ ironfist_setup()
     self shared_complete_staff(LIGHTNING, 20);
     self shared_portals_wait();
     self shared_take_upgraded_staff(FIRE);
-    if(ironfist_gen5())
+    if(ironfist_is_gen5_start())
     {
         spot = shared_gen_spot("generator_nml_left");
         level.segment.spots = shared_start_spots(spot.origin, spot.angles, spot.origin, spot.angles);
         self ironfist_gen5_ee_steps(spot);
         return;
     }
-    self ironfist_complete_ee_steps();
+    self ironfist_stg_ee_steps();
 }
 
 /*##############################################################################
@@ -215,7 +215,7 @@ ironfist_gen5_release()
                               STG start
 ##############################################################################*/
 // Steps 1 to 5, each finished while its vanilla stage is running, then step 6 is left running.
-ironfist_complete_ee_steps()
+ironfist_stg_ee_steps()
 {
     shared_setup_trace("EE: waiting all staffs upgraded");
     flag_wait("ee_all_staffs_upgraded");
@@ -265,18 +265,14 @@ ironfist_build_menu(root)
         shared_add_location_choice(settings, ironfist_locations());
         self shared_start_time_menu(settings);
         round = FIST_ROUND;
-        if(ironfist_gen5()) round = FIST_GEN5_ROUND;
-        create_option(settings, "Round: ^3" + round, ::ironfist_no_action);
+        if(ironfist_is_gen5_start()) round = FIST_GEN5_ROUND;
+        create_option(settings, "Round: ^3" + round, ::menu_no_action);
 
     shared_add_stg_choice(settings, true);
     self shared_boomhilda_menu(settings);
     add_cfg_toggle(settings, "Gram Moved", "fist_gram");
     add_cfg_toggle(settings, "Templars", "fist_templar", "^3round 17", "^3none");
     shared_add_quote_lock_row(settings, true);
-}
-
-ironfist_no_action()
-{
 }
 
 ironfist_default_cfg()

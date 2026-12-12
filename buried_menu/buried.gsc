@@ -48,7 +48,7 @@ buried_map_active()
 // bulb buttons have no time limit under three players, Sharpshooter allows
 // misses for the targets of the missing players, and the endgame machine
 // counts the lights of the players in the game. Counts come from
-// level.starting_player_count (victis_madeup_players). Installed by
+// level.starting_player_count (victis_madeup_setup). Installed by
 // victis_initialize while the Madeup setting is on.
 buried_madeup_install()
 {

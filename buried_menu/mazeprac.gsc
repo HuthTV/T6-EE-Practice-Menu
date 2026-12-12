@@ -33,7 +33,7 @@ mazeprac_run()
     start.past_lamp = true;
     start.fountain_bomb = get_cfg_int("guillotine_max");
     start.first_split = BURIED_SPLIT_BELLS_LEVERS;
-    level thread mazeprac_maze();
+    level thread mazeprac_show_layout();
     buried_start_run(start);
 }
 
@@ -59,9 +59,9 @@ mazeprac_default_cfg()
 }
 
 // Puts the chosen layout up before the switches spawn, while setup is frozen.
-mazeprac_maze()
+mazeprac_show_layout()
 {
     flag_wait("initial_blackscreen_passed");
-    buried_lock_maze();
+    buried_maze_lock();
     buried_maze_apply_now();
 }

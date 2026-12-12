@@ -8,6 +8,7 @@
 
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
+#include scripts\zm\utility_core\splits;
 #include scripts\zm\origins_menu\origins;
 #include scripts\zm\origins_menu\segmentutil;
 #include scripts\zm\origins_menu\puzzlerng;
@@ -86,7 +87,7 @@ panzerstart_initialize()
     puzzle_rng_install(PUZZLE_RNG_ICE);
     level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("panzerstart", panzerstart_default_cfg());
-    panzerstart_update_saved();
+    panzerstart_migrate_route_defaults();
     // 5th Robot is saved per location, copied to cycle_5 in memory for shared_robot_cycling.
     level.mode_cfg["cycle_" + PANZERSTART_FIFTH_CYCLE] = get_cfg_int(panzerstart_key("robot5"));
     shared_segment_install(panzerstart_segment());
@@ -104,7 +105,7 @@ panzerstart_initialize()
 
 // A cfg without route_update gets the current defaults of vinyl_ice, maxis_body and relay_village once, then the
 // player's choices stay.
-panzerstart_update_saved()
+panzerstart_migrate_route_defaults()
 {
     level.mode_cfg_defaults["route_update"] = 1; // Restore Defaults and presets count as updated
     if(get_cfg_int("route_update")) return;
@@ -152,7 +153,7 @@ panzerstart_segment()
     shared_ice_route_doors(segment);    // The Ice route's doors and AK chalk.
     segment.excluded_doors[segment.excluded_doors.size] = CHURCH_STAIRS; // the top church is bought later
     segment.generators = ::panzerstart_generators;
-    segment.tablet = ::shared_tablet_dirty;
+    segment.tablet = ::shared_tablet_carried_dirty;
     segment.leave_gramophone = false;   // in hand
     // Early Gram: the mound is open, else closed with the gramophone in hand to place later.
     segment.open_mound = get_cfg_int("early_gram");
@@ -162,7 +163,7 @@ panzerstart_segment()
     segment.robot_menu_first_cycle = PANZERSTART_FIFTH_CYCLE + 1; // the 5th is a Settings row
     // No round 8 trio on the standard starts, F4B Gen 5 gets it live.
     if(loc != PANZERSTART_LOC_FAST4) segment.no_trio_round = PANZERSTART_TRIO_ROUND;
-    segment.box_rewards = false;        // panzerstart_soul_boxes fills the boxes natively instead.
+    segment.box_rewards = false;        // panzerstart_fill_soul_boxes fills the boxes natively instead.
     segment.tank_trips = 0;
     segment.kill_plane = false;
     segment.claymore = get_cfg_int("clay");
@@ -176,10 +177,10 @@ panzerstart_segment()
 
 panzerstart_setup()
 {
-    spawn = panzerstart_boxes()[panzerstart_spawn_box()];
+    spawn = panzerstart_boxes()[panzerstart_spawn_box_index()];
     level.segment.spots = shared_start_spots(spawn.spot, spawn.angles, spawn.spot, spawn.angles);
     self panzerstart_get_parts();
-    self panzerstart_soul_boxes();
+    self panzerstart_fill_soul_boxes();
     self shared_points_spent(panzerstart_generator_names().size);
     if(get_cfg_int("hud")) self thread panzerstart_slowed_hud();
 }
@@ -208,7 +209,7 @@ panzerstart_f4b_clock()
 panzerstart_f4b_time_text()
 {
     seconds = panzerstart_f4b_clock();
-    return shared_seconds_to_time_text(int(seconds)) + "." + int((seconds - int(seconds)) * 10 + 0.5) % 10;
+    return practice_seconds_to_time_text(int(seconds)) + "." + int((seconds - int(seconds)) * 10 + 0.5) % 10;
 }
 
 // Start time entry per location: F4B Gen 5 starts at the eject, the others at round 7's end.
@@ -298,7 +299,7 @@ panzerstart_robot5_text()
 // Perks by spawn box: Stamin-Up at Gen 4, Jugg at Gen 5 (F4B Gen 5 too), both at the Mound. Fizz DT adds Double Tap.
 panzerstart_perks()
 {
-    switch(panzerstart_spawn_box())
+    switch(panzerstart_spawn_box_index())
     {
         case 0:  perks = array("specialty_longersprint"); break;
         case 1:  perks = array("specialty_armorvest"); break;
@@ -416,7 +417,7 @@ panzerstart_key(name, loc)
 }
 
 // The box (index into panzerstart_boxes) the player is released at, facing it.
-panzerstart_spawn_box(loc)
+panzerstart_spawn_box_index(loc)
 {
     if(!isdefined(loc)) loc = panzerstart_loc();
     if(loc == PANZERSTART_LOC_GEN4) return 0;
@@ -457,7 +458,7 @@ panzerstart_souls_step(key, range)
     self cfg_set_int(key, next);
 }
 
-panzerstart_full_box_left(boxes, souls)
+panzerstart_full_box_remaining(boxes, souls)
 {
     for(i = 0; i < souls.size; i++)
         if(souls[i] >= PANZERSTART_BOX_SOULS && isdefined(boxes[i].ent)) return true;
@@ -471,18 +472,6 @@ panzerstart_souls_row_text(key, range)
     return "^3" + value;
 }
 
-panzerstart_fill_text(souls)
-{
-    if(souls >= PANZERSTART_BOX_SOULS) return "full";
-    if(souls <= 0) return "empty";
-    return "" + souls;
-}
-
-// Action of display-only rows (fixed fills, F4B start time).
-panzerstart_no_action()
-{
-}
-
 // The nearest path node at least 64 units from the box, else a spot above it.
 panzerstart_box_node(origin)
 {
@@ -493,7 +482,7 @@ panzerstart_box_node(origin)
 }
 
 // Fills the full boxes one frame apart and waits for them to finish, then prefills the partly filled ones.
-panzerstart_soul_boxes()
+panzerstart_fill_soul_boxes()
 {
     boxes = panzerstart_boxes();
     souls = [];
@@ -506,7 +495,7 @@ panzerstart_soul_boxes()
         wait 0.05;
     }
     // A full box finishes natively (rise, stat, Richtofen's line, deleted) about 5 s later, max 10 s wait.
-    for(t = 0; t < 200 && panzerstart_full_box_left(boxes, souls); t++) wait 0.05;
+    for(t = 0; t < 200 && panzerstart_full_box_remaining(boxes, souls); t++) wait 0.05;
     for(i = 0; i < souls.size; i++)
     {
         if(!isdefined(boxes[i].ent) || souls[i] <= 0 || souls[i] >= PANZERSTART_BOX_SOULS) continue;
@@ -694,7 +683,7 @@ panzerstart_build_menu(root)
         create_option(settings, "Start Location: ^3" + panzerstart_loc_labels()[loc], ::panzerstart_location_step);
         f4b = panzerstart_is_f4b(loc);
         if(f4b)
-            create_option(settings, "Start Time: ^3" + panzerstart_f4b_time_text() + " ^7(eject)", ::panzerstart_no_action);
+            create_option(settings, "Start Time: ^3" + panzerstart_f4b_time_text() + " ^7(eject)", ::menu_no_action);
         else
             self shared_start_time_menu(settings, true);
         if(f4b) add_cfg_choice(settings, "Primary Weapon", "f4b_weapon", array("MP40", "SCAR", "Mk II"));
@@ -721,8 +710,8 @@ panzerstart_build_menu(root)
             key = panzerstart_key(boxes[i].key);
             create_option(settings, boxes[i].label + " Souls: " + panzerstart_souls_row_text(key, range), ::panzerstart_souls_step, key, range);
         }
-        if(full != "") create_option(settings, full + ": ^3full", ::panzerstart_no_action);
-        if(empty != "") create_option(settings, empty + ": ^3empty", ::panzerstart_no_action);
+        if(full != "") create_option(settings, full + ": ^3full", ::menu_no_action);
+        if(empty != "") create_option(settings, empty + ": ^3empty", ::menu_no_action);
         create_option(settings, "5th Robot: ^3" + panzerstart_robot5_text(), ::panzerstart_robot5_step);
         add_cfg_toggle(settings, "Early Gram", "early_gram");
         add_cfg_toggle(settings, "R2L Route", "r2l");
@@ -775,7 +764,7 @@ panzerstart_default_cfg()
     settings_ar["vinyl_air"] = shared_part_collected_value("vinyl_air");
     settings_ar["vinyl_ice"] = shared_part_collected_value("vinyl_ice");
     settings_ar["maxis_body"] = shared_part_collected_value("maxis_body");
-    settings_ar["route_update"] = 0; // panzerstart_update_saved
+    settings_ar["route_update"] = 0; // panzerstart_migrate_route_defaults
 
     settings_ar = shared_schedule_defaults(settings_ar);
     settings_ar = shared_relay_defaults(settings_ar, false);

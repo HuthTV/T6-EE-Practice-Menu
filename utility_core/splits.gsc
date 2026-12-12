@@ -28,7 +28,7 @@ practice_splits_start(labels, first, clock_start)
     level.split_clock_start = clock_start;
     level thread practice_splits_end();
 
-    if(!isdefined(clock_start)) level thread practice_splits_running();
+    if(!isdefined(clock_start)) level thread practice_split_live_row();
 }
 
 // Records split index (into labels) at the current run time.
@@ -62,12 +62,12 @@ practice_split(index, starts_segment)
         level.split_segment_start = gettime();
         level.split_segment_hud settimerup(0);
     }
-    if(first) level thread practice_splits_running();
+    if(first) level thread practice_split_live_row();
 }
 
 // Live time for the next split, one row below the last recorded split. Gone
 // after the last split.
-practice_splits_running()
+practice_split_live_row()
 {
     level endon("end_game");
     level.split_running = createServerFontString("default", 1.4);
@@ -191,8 +191,7 @@ practice_time_say_command(message)
             level.mode_cfg["custom_start"] = 1;
             level.mode_cfg["custom_start_minutes"] = minutes;
             level.mode_cfg["custom_start_seconds"] = seconds;
-            write_config(level.mode_cfg, level.mode_cfg_str);
-            self refresh_menu();
+            self mode_cfg_write_refresh();
             done = true;
         }
     }

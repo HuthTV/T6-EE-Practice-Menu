@@ -26,7 +26,7 @@
 
 buriedfullgame_initialize()
 {
-    replacefunc(maps\mp\zombies\_zm_powerups::powerup_drop, ::buriedfullgame_powerup_drop);
+    basegame_percent_drops_install(false);
     replacefunc(maps\mp\zombies\_zm_powerups::free_perk_powerup, ::buriedfullgame_free_perk_powerup);
     replacefunc(maps\mp\zm_buried_sq_tpo::setup_random_corpse_positions, ::buriedfullgame_setup_random_corpse_positions);
     replacefunc(maps\mp\zm_buried_sq_tpo::item_is_on_corpse, ::buriedfullgame_item_is_on_corpse);
@@ -49,13 +49,13 @@ buriedfullgame_initialize()
 buriedfullgame_run()
 {
     // zm_buried main sets its own pass-through weights, so this runs after it.
-    level.customrandomweaponweights = ::buriedfullgame_box_hit_weights;
+    level.customrandomweaponweights = ::victis_box_hit_weights;
     level._zombiemode_chest_joker_chance_override_func = ::buriedfullgame_box_joker_chance;
     victis_max_hold();
-    level thread buriedfullgame_infinity_max();
+    level thread buriedfullgame_infinity_max_watch();
 
     flag_wait("initial_blackscreen_passed");
-    buried_lock_maze();
+    buried_maze_lock();
     flag_set("menu_active");
     level thread buried_split_timer(BURIED_SPLIT_BOXHIT);
 }
@@ -94,7 +94,7 @@ buriedfullgame_build_menu(root)
         special = add_submenu(settings, "infinity", "Infinity Round", "Infinity Round");
             spots = buriedfullgame_corpse_spot_labels();
             for(i = 1; i <= CORPSES; i++)
-                buriedfullgame_add_choice(special, "Body " + i + " Spot", "body_spot_" + i, spots);
+                buriedfullgame_add_runtime_choice(special, "Body " + i + " Spot", "body_spot_" + i, spots);
             // The 1st search can never find it (see item_is_on_corpse).
             add_cfg_choice(special, "Switch Search", "switch_found", array("random", "2nd", "3rd", "4th"));
             if(!get_cfg_int("switch_found"))
@@ -115,12 +115,12 @@ buriedfullgame_build_menu(root)
         bells = add_submenu(settings, "bells", "Maxis Bells", "Bells");
             lights = buriedfullgame_bell_labels();
             for(i = 1; i <= BELLS; i++)
-                buriedfullgame_add_choice(bells, "Bell " + i, "bell_" + i, lights);
+                buriedfullgame_add_runtime_choice(bells, "Bell " + i, "bell_" + i, lights);
 }
 
 // add_cfg_choice for a list that is only known at run time: a saved value past
 // its end shows (and acts) as random.
-buriedfullgame_add_choice(menu, label, key, names)
+buriedfullgame_add_runtime_choice(menu, label, key, names)
 {
     if(get_cfg_int(key) >= names.size)
     {
@@ -184,20 +184,6 @@ buriedfullgame_box_gun_due()
 {
     schedule = buriedfullgame_box_schedule();
     return schedule[victis_box_hit()];
-}
-
-// Vanilla treasure_chest_chooseweightedrandomweapon gives the first weapon in this
-// list the player can receive, so the gun due goes to the front. If the player
-// cannot receive it (owned, limit reached), the box picks randomly as usual.
-buriedfullgame_box_hit_weights(keys)
-{
-    gun = buriedfullgame_box_gun_due();
-    if(!isdefined(gun)) return keys;
-
-    forced = [];
-    forced[0] = gun;
-    foreach(key in keys) forced[forced.size] = key;
-    return forced;
 }
 
 // Vanilla's box never moves in the first 4 hits. The first box stays until the last
@@ -412,7 +398,7 @@ buriedfullgame_item_is_on_corpse()
 // Max After Round Infinity: the Max Ammo waits at the end of the drop cycle
 // and is the next drop once the time bomb has brought the player back, after each
 // Infinity round until one finds the switch.
-buriedfullgame_infinity_max()
+buriedfullgame_infinity_max_watch()
 {
     while(true)
     {
@@ -557,73 +543,4 @@ buriedfullgame_sq_bp_start_puzzle_lights()
         if ( isdefined( s_button.trig ) )
             s_button.trig delete();
     }
-}
-
-/*##############################################################################
-                              3% drops
-##############################################################################*/
-// OVERRIDE: maps\mp\zombies\_zm_powerups::powerup_drop
-buriedfullgame_powerup_drop( drop_point )
-{
-    if ( level.powerup_drop_count >= level.zombie_vars["zombie_powerup_drop_max_per_round"] )
-        return;
-
-    if ( !isdefined( level.zombie_include_powerups ) || level.zombie_include_powerups.size == 0 )
-        return;
-
-    rand_drop = randomint( 100 );
-
-    //MODIFIED: 3% drops can be turned off.
-    if ( !get_cfg_int( "percent_drops" ) )
-        rand_drop = 69;
-    //MODIFIED END
-
-    if ( rand_drop > 2 )
-    {
-        if ( !level.zombie_vars["zombie_drop_item"] )
-            return;
-
-        debug = "score";
-    }
-    else
-        debug = "random";
-
-    playable_area = getentarray( "player_volume", "script_noteworthy" );
-    level.powerup_drop_count++;
-    powerup = maps\mp\zombies\_zm_net::network_safe_spawn( "powerup", 1, "script_model", drop_point + vectorscale( ( 0, 0, 1 ), 40.0 ) );
-    valid_drop = 0;
-
-    for ( i = 0; i < playable_area.size; i++ )
-    {
-        if ( powerup istouching( playable_area[i] ) )
-            valid_drop = 1;
-    }
-
-    if ( valid_drop && level.rare_powerups_active )
-    {
-        pos = ( drop_point[0], drop_point[1], drop_point[2] + 42 );
-
-        if ( maps\mp\zombies\_zm_powerups::check_for_rare_drop_override( pos ) )
-        {
-            level.zombie_vars["zombie_drop_item"] = 0;
-            valid_drop = 0;
-        }
-    }
-
-    if ( !valid_drop )
-    {
-        level.powerup_drop_count--;
-        powerup delete();
-        return;
-    }
-
-    powerup maps\mp\zombies\_zm_powerups::powerup_setup();
-    maps\mp\zombies\_zm_powerups::print_powerup_drop( powerup.powerup_name, debug );
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_timeout();
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_wobble();
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_grab();
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_move();
-    powerup thread maps\mp\zombies\_zm_powerups::powerup_emp();
-    level.zombie_vars["zombie_drop_item"] = 0;
-    level notify( "powerup_dropped", powerup );
 }

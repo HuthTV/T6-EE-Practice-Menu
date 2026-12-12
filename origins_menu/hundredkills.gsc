@@ -101,7 +101,7 @@ hundredkills_segment()
 
 hundredkills_setup()
 {
-    hundredkills_portal_spot();
+    hundredkills_set_wind_portal_spot();
     self shared_staff_setup_start();
     // The gramophone stays at the Wind portal. It opens while the staffs are completed.
     self shared_portals_begin(WIND, false, false);
@@ -116,7 +116,7 @@ hundredkills_setup()
 // Sets the start spot in front of the Wind portal, facing it, where leaving the
 // Crazy Place by the Wind exit puts the player. The held start moves the player
 // there at release.
-hundredkills_portal_spot()
+hundredkills_set_wind_portal_spot()
 {
     spots = shared_tunnel_portal_spots(WIND);
     if(!isdefined(spots))
