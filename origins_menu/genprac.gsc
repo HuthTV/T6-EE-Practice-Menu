@@ -12,6 +12,7 @@
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\utility_core\basegame;
+#include scripts\zm\utility_core\rounds;
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
@@ -135,6 +136,7 @@ genprac_activate_all_gens()
 genprac_setup_map()
 {
     setDvar("timescale", 10);
+    level thread practice_skip_round_intro(); // The short round change on round 1.
 	level waittill("start_of_round");
 	level.zombie_total = 0;
     maps\mp\zombies\_zm::ai_calculate_health(15);
@@ -146,7 +148,12 @@ genprac_setup_map()
             zombies[i] dodamage(zombies[i].health + 666, zombies[i].origin);
     }
 	flag_clear( "spawn_zombies" );
+	// The skipped round's break is one frame instead of zombie_between_round_time
+	// (10 s), as practice_set_round does.
+	between_round_time = level.zombie_vars["zombie_between_round_time"];
+	level.zombie_vars["zombie_between_round_time"] = 0.05;
 	level waittill("start_of_round");
+	level.zombie_vars["zombie_between_round_time"] = between_round_time;
 	setDvar("timescale", 1);
     flag_set("menu_active");
 

@@ -200,6 +200,7 @@ mob_plane_skip_to_start_round(segment)
     zombies = segment.start_zombies;
     if(zombies == START_ZOMBIES_RANDOM) zombies = randomintrange(1, START_ZOMBIES_MAX + 1);
     practice_set_round(segment.start_round, zombies);
+    level.mob_plane_round_set = true; // The start round has begun (mob_plane_setup releases on it).
 }
 
 // Fully automatic: the work only a ghost can do while the game's opening
@@ -251,8 +252,9 @@ mob_plane_setup(segment)
     self setorigin(spot);
     if(isdefined(segment.on_setup)) self [[ segment.on_setup ]]();
 
-    while(level.round_number < segment.start_round)
-        level waittill("start_of_round");
+    // Not on level.round_number: it goes up 2.55 s before the round begins
+    // (vanilla round_think), and the release would come before its zombies.
+    while(!is_true(level.mob_plane_round_set)) wait 0.05;
 
     setdvar("timescale", 1);
     wait 0.5; // Normal speed for 500 ms before the player can move.

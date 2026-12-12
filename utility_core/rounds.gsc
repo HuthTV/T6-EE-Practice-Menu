@@ -17,6 +17,7 @@ practice_set_round(target_round, remaining_zombies)
 {
     if(target_round < 1) target_round = 1;
 
+    level thread practice_skip_round_intro();
     level waittill("start_of_round");
     spawning_enabled = flag("spawn_zombies");
     flag_clear("spawn_zombies");
@@ -41,6 +42,19 @@ practice_set_round(target_round, remaining_zombies)
     for(i = 1; i <= target_round; i++) delay *= 0.95;
     level.zombie_vars["zombie_spawn_delay"] = delay;
     if(spawning_enabled) flag_set("spawn_zombies");
+}
+
+// Vanilla's first round change plays the game-start intro, 8.25 s instead of
+// 2.5 s (round_one_up, the only reader of level.first_round). The skipped round
+// takes the short change: 5.75 s less setup. The intro's only other part is the
+// game-start voice line, which no practice start wants. Set once the players are
+// in: init_levelvars has set first_round by then, and round 1 waits for the end
+// of the black screen.
+practice_skip_round_intro()
+{
+    while(!isdefined(level.flag) || !isdefined(level.flag["initial_players_connected"])) wait 0.05;
+    flag_wait("initial_players_connected");
+    level.first_round = 0;
 }
 
 // Zombies in a round, as vanilla round_spawning counts them.

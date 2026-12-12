@@ -95,6 +95,7 @@ min_gap
 mob_all_doors_open
 mob_gate_reset
 mob_last_teleport
+mob_plane_round_set
 mob_teleport_names
 mob_teleports
 mode_cfg
