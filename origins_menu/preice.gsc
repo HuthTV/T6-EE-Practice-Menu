@@ -1,3 +1,6 @@
+// Pre-Ice mode: round 10 before the Ice craft, at the floor, Mule Kick or STG, with an optional look at the Ice code
+// first.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -13,12 +16,10 @@
                               Pre-Ice
 ##############################################################################*/
 // Round 10 with the Ice staff about to be crafted, by Start Location (start_loc).
-// Icestart was split in two on 2026-11-04 (user): the locations after the craft
-// are Post-Ice.
-//   The game runs from the black screen: the player can first view the Ice code
-//   (Peek Code), then is moved to the start spot once the mound is open. Floor and
-//   Mule share one Start Time, on the craft. STG has its own, and its dials keep the
-//   mound opening's scramble (no shortcut, no Skip First Disc).
+// The game runs from the black screen: the player can first view the Ice code
+// (Peek Code), then is moved to the start spot once the mound is open. Every
+// location shares one Start Time, on the craft. STG's dials keep the mound
+// opening's scramble (no shortcut, no Skip First Disc).
 
 // Teleport spots (origin, view angles).
 #define ICE_PEEK_CODE_ORIGIN  (11251, -7418.49, -403.875)
@@ -35,13 +36,12 @@
 
 preice_initialize()
 {
-    // Start Times on the Ice craft, every 5 seconds. Floor and mule share one, STG
-    // has its own, the same for now.
+    // Start Time on the Ice craft, every 5 seconds.
     shared_start_time_add("craft", "craft", "craft", ICE_CRAFT_MIN, ICE_CRAFT_MAX, 5, ICE_CRAFT_DEFAULT);
     puzzle_rng_install(PUZZLE_RNG_ICE);
     level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("preice", preice_default_cfg());
-    // Crazy Place Walls (user, 2026-11-02): the Ice gem visit is behind, so
+    // Crazy Place Walls: the Ice gem visit is behind, so
     // visits start at 2 (Ice code).
     puzzle_rng_set_first_visit(2, false);
 
@@ -80,6 +80,9 @@ preice_setup()
     self shared_get_parts();
 }
 
+/*##############################################################################
+                              Start and teleport
+##############################################################################*/
 // on_spawn: freezes the player every frame (the vanilla intro fade unfreezes
 // them) until the start spot is reached and setup is done. Not with Peek Code,
 // which freezes only while the timescale is 10.
@@ -158,7 +161,7 @@ preice_start_teleport()
     switch(get_cfg_int("start_loc"))
     {
         case PREICE_LOC_STG:
-            // Floor's points and Mule Kick (a guess), the floor's view.
+            // Floor's points and Mule Kick, the floor's view.
             self.score = 6500;
             self maps\mp\zombies\_zm_perks::give_perk("specialty_additionalprimaryweapon");
             self setorigin(STG_START_ORIGIN);
@@ -234,12 +237,12 @@ preice_default_cfg()
     settings_ar = [];
 
     settings_ar["start_loc"] = preice_locations().default_value; // PREICE_LOC_*
-    settings_ar["peek_code"] = 0; // 1: view the Ice code before the mound opens. Off by default (user, 2026-10-25).
+    settings_ar["peek_code"] = 0; // 1: view the Ice code before the mound opens
     settings_ar["dt_start"] = 0;
     settings_ar["trench_path"] = 0; // 0 random, 1 gen2, 2 gen3
     settings_ar = shared_plane_defaults(settings_ar, 1);
     settings_ar["r2l"] = 1;
-    settings_ar["mp40_tile_clue"] = 1; // On by default (user, 2026-10-20).
+    settings_ar["mp40_tile_clue"] = 1;
     settings_ar = shared_start_time_defaults(settings_ar);
     settings_ar["last_disc"] = 0;
     settings_ar["skip_first_disc"] = 0;
@@ -247,8 +250,8 @@ preice_default_cfg()
     settings_ar = shared_segment_item_defaults(settings_ar);
     settings_ar["headshot_reward"] = 0;
     settings_ar["early_gram"] = 1;
-    settings_ar["auto_round_end"] = 1; // On by default (user, 2026-10-25).
-    settings_ar["auto_round_end_delay"] = 5;
+    settings_ar["auto_round_end"] = 1;       // kill round 10's zombies after the Ice craft
+    settings_ar["auto_round_end_delay"] = 5; // seconds after the craft, 1 to 10
 
     settings_ar = shared_schedule_defaults(settings_ar);
     settings_ar = shared_relay_defaults(settings_ar, false);

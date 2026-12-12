@@ -1,3 +1,6 @@
+// bprac entry script: registers Buried's practice modes and starts the menu on
+// classic Buried.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -15,7 +18,8 @@
 /*##############################################################################
                               Practice modes
 ##############################################################################*/
-// The first mode is the default.
+// In menu order, the first mode is the default. Each mode's timer starts at its
+// first split.
 register_modes()
 {
 	level.modes = [];

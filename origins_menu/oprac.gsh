@@ -1,6 +1,7 @@
-//     #inline scripts\zm\origins_menu\oprac;
+// Origins constants shared by every oprac file.
+// Each file pulls it in with: #inline scripts\zm\origins_menu\oprac
 
-/*#############################################################################
+/*##############################################################################
                               Door names
 ##############################################################################*/
 #define SPAWN_GEN3     "door_bunker_1"
@@ -14,25 +15,25 @@
 #define MOUND          "junk_nml_ruins"
 #define CHURCH_BOX     "junk_village_0"
 #define CHURCH_STAIRS  "junk_village_7"
-// Solo prices (map cost less zm_tomb_utility door_price_reduction_for_solo's 250) of the doors a run has bought before
-// Panzer 1: a spawn door 500, its second door 750, both workshop doors 2 x 1000, the workshop top 1250, the Mound
-// 2250, Gen 5 1000, the first church door (CHURCH_BOX) 1250. CHURCH_STAIRS (top church) is still closed.
+// Points a run has spent by Panzer 1. Doors at solo price (map cost less door_price_reduction_for_solo's 250): a spawn
+// door 500, its second door 750, both workshop doors 2 x 1000, the workshop top 1250, the Mound 2250, Gen 5 1000, the
+// first church door (CHURCH_BOX) 1250. CHURCH_STAIRS (top church) is still closed.
 #define SPENT_DOORS    9000
-#define SPENT_MP40_REFILLS 2   // MP40 ammo buys by then (user, 2026-12-08: at least 2)
-#define SPENT_WIGGLE   1000   // extra on top, room for a run that spent a little less (user, 2026-12-10)
+#define SPENT_MP40_REFILLS 2   // MP40 ammo buys by then
+#define SPENT_WIGGLE   1000   // extra on top, room for a run that spent a little less
 
 /*##############################################################################
                               Plane sync (shared_plane_sync_install)
 ##############################################################################*/
-// The fire staff plane flies its lead-in, then the same loop for good (path biplane_start, loop from biplane_loop,
-// measured live 2026-12-10 with notes/live-test/plane_probe.gsc, same at timescale 10 and 1).
-#define PLANE_LEAD_MS            9550    // spawn to the first biplane_loop node (9650 in the probe's own spawn)
-#define PLANE_LOOP_MS            22541   // one loop (11 loops in 247950 ms)
+// The fire staff plane flies its lead-in (path biplane_start), then the same loop for good (from biplane_loop).
+// Times hold at timescale 10 and 1.
+#define PLANE_LEAD_MS            9550    // spawn to the first biplane_loop node
+#define PLANE_LOOP_MS            22541   // one loop (average, laps end on a server frame)
 #define PLANE_MPH                100     // the loop's speed
 #define PLANE_FAST_MPH           200     // catching up: 1 s of loop per second
-#define PLANE_SLOW_MPH           50      // falling back: 0.5 s of loop per second (live: exact at 50)
+#define PLANE_SLOW_MPH           50      // falling back: 0.5 s of loop per second
 #define PLANE_TOLERANCE_MS       150     // a lap's check nudges it past this
-#define PLANE_SPAWN_BASE         "8:45"  // round 7 ends and the plane spawns, as Panzer Start's round end (user, 2026-12-10)
+#define PLANE_SPAWN_BASE         "8:45"  // round 7 ends and the plane spawns, as Panzer Start's round end
 #define PLANE_SPAWN_RANDOM       0       // plane_spawn value: random within PLANE_SPAWN_SPAN of the base
 #define PLANE_SPAWN_ZERO         61      // plane_spawn value of the base itself, 1 to 121 = -60 to +60 s
 #define PLANE_SPAWN_MAX          121
@@ -41,7 +42,7 @@
 // Plane Cycle Display (shared_plane_display): its left edge, this far right of the cycle display's pipe, past that
 // display's longest line ("| 33:33.333 | Cycle 17 Start | Single").
 #define PLANE_DISPLAY_GAP        235     // Latin font
-#define PLANE_DISPLAY_GAP_WIDE   330     // the wider font of Polish, Japanese and Russian (a guess, not measured)
+#define PLANE_DISPLAY_GAP_WIDE   330     // the wider font of Polish, Japanese and Russian (estimated)
 
 /*##############################################################################
                               Staff indexes
@@ -66,8 +67,7 @@
 #define EXIT_WIND_ANGLES        (0.0976524, 302.888, 0)
 #define EXIT_LIGHTNING_ORIGIN   (9633.01, -6973.31, -345.875)
 #define EXIT_LIGHTNING_ANGLES   (359.462, 139.132, 0)
-// STG: the STG start of every staff start (user, 2026-11-02), facing as that
-// mode's Craft spot until real angles are given.
+// STG: the STG start of every staff start, facing as that mode's Craft spot.
 #define STG_START_ORIGIN        (-24, 195, -207)
 
 /*##############################################################################
@@ -77,16 +77,16 @@
 #define ROBOT_ODIN    0
 #define ROBOT_THOR    1
 #define ROBOT_FREYA   2
-#define PUZZLE_RNG_RANDOM_MARK "?"   // random in a submenu row's summary (user, 2026-11-29)
+#define PUZZLE_RNG_RANDOM_MARK "?"   // random in a submenu row's summary
 #define CYCLE_DISPLAY_PIPE "| "   // between the Musical Parts title and the cycle display (shared_cycle_display_x)
 #define ROBOT_SUMMARY_MAX 9   // Robot Cycles / Feet row summaries show at most this many cycles
-#define ROBOT_CYCLE_COUNT 17    // Robot cycles to offer rng setting for.
-#define ROUND12_TRIO_CYCLE 10   // Route default round 12 on cycle 10
+#define ROBOT_CYCLE_COUNT 17    // Robot cycles the RNG settings cover
+#define ROUND12_TRIO_CYCLE 10   // default: round 12 on cycle 10
 #define FOOT_RANDOM  -1
 #define FOOT_LEFT     0
 #define FOOT_RIGHT    1
-// Robot head eject starts (Panzer Start's F4B Gen 5, F4B Church): the foot's stomp to the exit press, the
-// footage's 9.2 s (stomp 7:35.25, white screen 7:47.5, 3 s after the press) less 3 s to line up (user, 2026-11-28)
+// Robot head eject starts (Panzer Start's F4B Gen 5, F4B Church): seconds from the foot's stomp to the exit press,
+// a run's 9.2 s (the white screen comes 3 s after the press) less 3 s to line up.
 #define F4B_EXIT_DELAY 6.2
 
 /*##############################################################################
@@ -105,7 +105,7 @@
 #define PART_WHITELIST_OPEN   "["   // around a whitelist of two or more spots in its row
 #define PART_WHITELIST_CLOSE  "]"
 
-//spawn struct index (getstructarray order)
+// Spawn struct index (getstructarray order)
 #define MAXIS_BODY_ICE_TUNNEL       0
 #define MAXIS_BODY_GEN5_PATH        1
 #define MAXIS_BODY_GEN4_PATH        2
@@ -122,7 +122,7 @@
 #define SHIELD_NML_GEN4_SIDE        1
 #define SHIELD_NML_GEN5_SIDE        2
 
-//vinyl struct index
+// Vinyl struct index
 #define VINYL_PLAYER_FAR            0
 #define VINYL_PLAYER_CLOSE          1
 #define VINYL_MASTER_WHEELBARROW    0
@@ -179,7 +179,7 @@
 #define STORY_HUD_VO_TOP     -34   // Story VO panel top edge
 #define STORY_HUD_VO_HEIGHT  112   // INTERRUPTIBLE, YES or NO, three detail lines (-34 to 78)
 #define STORY_HUD_CLUE_Y  -83   // lowest clue box, its middle (80 high: -123 to -43)
-#define STORY_HUD_BOXES     2   // clue boxes at most, stacked upwards (user, 2026-12-08)
+#define STORY_HUD_BOXES     2   // clue boxes at most, stacked upwards
 #define STORY_HUD_BOX_STEP  84  // from one box to the next (the second: -207 to -127)
 #define TANK_CLUE_RANGE   500   // tank_drop_powerups: distance2dsquared < 250000
 #define GIANT_CLUE_RANGE  1500  // giant robot rumble_and_shake: distance < 1500
@@ -213,8 +213,8 @@
 /*##############################################################################
                               Staff craft times (shared_start_time_add)
 ##############################################################################*/
-// Min, default and max run clock of each staff's craft. Every start of that
-// staff's Pre and Post modes uses them until it has real times (user, 2026-11-05).
+// Min, default and max run clock of each staff's craft, used by every start of
+// that staff's Pre and Post modes.
 #define ICE_CRAFT_MIN            "12:30"
 #define ICE_CRAFT_DEFAULT        "13:30"
 #define ICE_CRAFT_MAX            "14:30"
@@ -234,7 +234,7 @@
 #define ICE_SOULS_MAX  10   // "Ice prefills": souls already in the placed Ice staff.
 
 /*##############################################################################
-    Gen practice: G-strike throws (teleport_throw)
+                    Gen practice: G-strike throws (teleport_throw)
 ##############################################################################*/
 #define THROW_OFF       0
 #define THROW_TELEPORT  1   // Teleport to where the G-strike lands.

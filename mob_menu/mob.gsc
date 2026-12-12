@@ -1,3 +1,5 @@
+// Mob of the Dead map code shared by every mprac mode: map descriptor, menus,
+// teleports, cheats, Open Doors, HUDs, afterlife spawn control and vanilla overrides.
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,14 +13,12 @@
 /*##############################################################################
                               Mob of the Dead map hooks
 ##############################################################################*/
-// Everything Mob adds to the core menus and HUD (see practice_map in
-// utility_core\basegame.gsc). Ported from the old M-Practice beta V2.1
-// (old-mob-practice), whose settings were dvars that reset on game restart;
-// here they are saved in M_PRAC/ (older builds used MPRAC/).
+// The map descriptor: the hooks Mob adds to the core menus, HUD and run.
+// Settings save in M_PRAC/.
 mob_practice_map()
 {
     map = practice_map("Huth's M-Prac", "Huth's Mob Practice Tool", "M_PRAC/", "m_menu_gamemode");
-    // Run splits in MOB_SPLIT_* order (mob.gsh); Headphones, the last, always shows.
+    // Run splits in MOB_SPLIT_* order. Headphones, the last, always shows.
     map.split_names = array("dryer", "gondola_1", "plane_1", "gondola_2", "plane_2", "gondola_3", "plane_3", "codes", "headphones");
     map.split_labels = array("Dryer", "Gondola I", "Plane I", "Gondola II", "Plane II", "Gondola III", "Plane III", "Codes", "Headphones");
     map.accent_color = (1, 0.5, 0.25);
@@ -60,7 +60,7 @@ mob_initialize()
     level thread mob_track_afterlife_spawns();
 }
 
-// As vanilla's assign_lowest_unused_character_index.
+// Arlington (index 3) sets has_weasel, as vanilla assign_lowest_unused_character_index does.
 mob_character_chosen(index)
 {
     if(index == 3) level.has_weasel = 1;
@@ -103,7 +103,7 @@ mob_build_cheats(cheats)
 	add_cfg_toggle(cheats, "Plane Timescale", "plane_timescale");
 }
 
-// Root rows of their own (user, 2026-11-05: the root has the space).
+// Teleport, Afterlife and Tomahawk menus on the root.
 mob_build_root_menus(root)
 {
 	teleport = add_submenu(root, "teleport", "Teleport");
@@ -152,7 +152,7 @@ mob_run()
 /*##############################################################################
                               Teleports
 ##############################################################################*/
-// Spots from the old M-Practice, in menu order.
+// Teleport spots in menu order. Each name is also its chat word.
 mob_teleports_init()
 {
     level.mob_teleport_names = array("cafe", "codes", "docks", "dryer", "jugg", "roof", "spawn", "toma", "warden", "wolf1", "wolf2", "wolf3");
@@ -201,8 +201,8 @@ mob_teleport(name)
         self iprintln("Press ^3[{+actionslot 3}]^7 to return to " + mob_teleport_label(name));
 }
 
-// [{+actionslot 3}] with the menu closed returns to the last teleport. The old
-// tool read an unset position before the first teleport; this waits for one.
+// [{+actionslot 3}] with the menu closed returns to the last teleport, once
+// there is one.
 mob_teleport_return_watcher()
 {
     level endon("end_game");
@@ -287,7 +287,7 @@ mob_fill_wolf(i, souls)
     level.soul_catchers[i].souls_received = souls;
 }
 
-// Gives the tomahawk as the soul catcher pickup does (old M-Practice give_tomahawk).
+// Gives the tomahawk as the soul catcher pickup does, charging the catchers first.
 mob_give_tomahawk()
 {
     if(!flag("soul_catchers_charged"))
@@ -340,7 +340,7 @@ mob_give_listed_weapon(weapon)
     return false;
 }
 
-// As its pickup (vanilla tomahawk_pickup_trigger), without the flourish. It replaces the normal one.
+// As its pickup (vanilla tomahawk_pickup_trigger), without the flourish. Replaces the normal tomahawk.
 mob_give_upgraded_tomahawk()
 {
     if(self hasweapon("upgraded_tomahawk_zm")) return;
@@ -355,12 +355,12 @@ mob_give_upgraded_tomahawk()
 }
 
 /*##############################################################################
-                              Open doors (replaces the core Open Doors)
+                              Open Doors
 ##############################################################################*/
-// Opens every door, lock and power the route needs, all from where the player
-// stands (no teleporting): bought doors, key, key locks, afterlife boxes,
-// generators, nixie code, elevator and the dryer, which runs its cycle without
-// anyone there (vanilla dryer_trigger_thread).
+// The map's Open Doors, in place of the core one. Opens every door, lock and
+// power the route needs from where the player stands: bought doors, key, key
+// locks, afterlife boxes, generators, nixie code, elevator and the dryer, which
+// runs its cycle with no one there.
 mob_open_doors()
 {
     if(is_true(self.afterlife))
@@ -433,7 +433,7 @@ mob_complete_key_quest()
 // Enters the nixie tube code (vanilla nixie_tube_add_code makes it a*100+b*10+c).
 mob_complete_code()
 {
-    // Vanilla rolls the code a moment into the game, after a fast setup gets here.
+    // Vanilla rolls the code shortly after the start: waits for it (at most 20 s).
     for(i = 0; i < 400 && !(isdefined(level.a_nixie_tube_solution) && isdefined(level.a_nixie_tube_solution[3])); i++)
         wait 0.05;
     a = level.a_nixie_tube_solution[1];
@@ -459,7 +459,7 @@ mob_open_elevator()
     if(isdefined(t_elevator_door)) t_elevator_door notify("trigger", self);
 }
 
-// The game opens in afterlife; waits for it (at most 20 s), so the setup can
+// The game opens in afterlife. Waits for it (at most 20 s), so the setup can
 // use the ghost.
 mob_wait_for_afterlife()
 {
@@ -468,10 +468,10 @@ mob_wait_for_afterlife()
 }
 
 // Revives the player from afterlife without touching the body. The body is a
-// clone, and vanilla revive_success on a clone only notifies "player_revived";
-// afterlife_laststand then returns the player to it with afterlife_leave.
-// afterlife_laststand only starts listening after afterlife_fake_revive (wait 1),
-// afterlife_enter and another 0.5 s, and a notify before that is lost, so this
+// clone, and vanilla revive_success on a clone only notifies "player_revived",
+// on which afterlife_laststand returns the player with afterlife_leave.
+// afterlife_laststand listens only after afterlife_fake_revive (wait 1),
+// afterlife_enter and another 0.5 s, and an earlier notify is lost, so this
 // repeats it every frame until the player is out (at most 10 s).
 mob_revive_from_afterlife()
 {
@@ -602,19 +602,22 @@ mob_mana_hud()
                               Afterlife spawn prediction
 ##############################################################################*/
 // Where vanilla afterlife_get_spawnpoint would put this player if they died now.
-// Its steps (_zm_afterlife.gsc, _zm.gsc):
+// Its steps:
 //   1. check_for_valid_spawn_in_zone: the death zone's spawn group, closest
-//      first; the first spot 500+ units away that no player stands on, else the
+//      first: the first spot 500+ units away that no player stands on, else the
 //      farthest free one. Fixed by the death spot.
 //   2. If the zone has no group or no spot (zone_infirmary_roof, under the
 //      plane, has none): check_for_valid_spawn_near_position picks the nearest
 //      unlocked group (fixed by the death spot), and get_valid_spawn_location a
 //      spot in it: the one already claimed by this player (.plyr = entity
 //      number), else a random free one, which it then claims. So the first death
-//      that uses a group rolls the spot; later ones reuse it.
-// Returns a struct: zone; group (the spawn group's struct, step 2); spawns (its
-// spots in map order); index (predicted spot, step 1); claimed (this player's
-// claimed spot, step 2: their spawn there, else a random roll).
+//      that uses a group rolls the spot, later ones reuse it.
+// Returns a struct with
+//   zone     the death zone
+//   group    the spawn group's struct (step 2)
+//   spawns   the group's spots in map order
+//   index    the predicted spot (step 1)
+//   claimed  this player's claimed spot (step 2), undefined means a random roll
 mob_predict_afterlife_spawn()
 {
     prediction = spawnstruct();
@@ -743,11 +746,11 @@ mob_array_index(array, item)
                               Best roof spawn (under the plane)
 ##############################################################################*/
 // Dying under the plane (zone_infirmary_roof) uses the nearest spawn group, where
-// the first death rolls a spot and later ones reuse it (see above). "Best Roof
-// Spawn" claims a spot for the player before every death, as if they had rolled
-// it: the spawn struct nearest the plane, or the one saved in game (die there until
-// the ghost lands on the spot wanted, then "Save Last Spawn"). Keys keep the old
-// mantle names.
+// the first death rolls a spot and later ones reuse it. "Best Roof Spawn" claims
+// a spot for the player before every death, as if they had rolled it: the spawn
+// struct nearest the plane, or the one saved in game (die there until the ghost
+// lands on the spot wanted, then "Save Last Spawn"). Cfg keys and functions call
+// it the mantle spawn.
 
 // After each afterlife spawn, remembers the spawn struct the ghost landed on
 // (afterlife_fake_revive puts the player on it 1 s after the corpse appears).
@@ -874,8 +877,11 @@ mob_mantle_spawn_text()
     return "^3saved";
 }
 
-// Timescale 10 from boarding until a zombie is on the map after the crash, when the
-// setting is on (user, 2026-11-06). The cap is for a crash with none left to spawn.
+/*##############################################################################
+                              Plane timescale and countdowns
+##############################################################################*/
+// With the setting on, timescale 10 from boarding until a zombie is on the map
+// after the crash (at most 60 s, for a crash with none left to spawn).
 mob_plane_timescale()
 {
     level endon("end_game");
@@ -987,7 +993,7 @@ mob_dryer_trigger_thread()
     sndent playloopsound( "evt_dryer_lp" );
     level clientnotify( "fxanim_dryer_start" );
     //MODIFIED: dryer_zombies_thread raises zombie_total to 20 in solo when the
-    // cycle starts; a skipped cycle keeps the round's count.
+    // cycle starts, a skipped cycle keeps the round's count.
     n_zombie_total = level.zombie_total;
     //MODIFIED END
     flag_set( "dryer_cycle_active" );
@@ -1183,8 +1189,8 @@ mob_zombie_tracking_init()
     if ( !isdefined( level.zombie_tracking_wait ) )
         level.zombie_tracking_wait = 10;
 
-    //MODIFIED: plane starts: real-run timing from the Plane Time clock (core
-    // practice_check_phasing); every other mode is vanilla
+    //MODIFIED: plane starts time the checks as a real run from the Plane Time
+    // clock (practice_check_phasing), every other mode is vanilla.
     aligned = true;
     if(isdefined(level.practice_phasing))
     {

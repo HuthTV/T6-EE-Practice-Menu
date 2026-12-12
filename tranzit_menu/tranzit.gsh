@@ -19,6 +19,6 @@
 #define STORM_CORNFIELD 4
 
 /*##############################################################################
-                              Timescale used while a mode sets up
+                              Setup
 ##############################################################################*/
-#define SETUP_TIMESCALE  10
+#define SETUP_TIMESCALE  10   // Timescale while a mode sets up.

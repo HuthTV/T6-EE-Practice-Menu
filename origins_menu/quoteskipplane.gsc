@@ -1,3 +1,5 @@
+// Quote Skip: Plane. Maxis quote skip practice on the plane clue.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -13,16 +15,16 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Quote Skip: Plane
+                              Setup
 ##############################################################################*/
-// Maxis quote skip on the plane clue (user, 2026-11-26, footage for ..\T6-Origins-Video first): a copy of Post-Ice's
-// Ice code exit start (round 11, Ice staff in hand, the Ice code solved, about to leave through the open Fire exit),
-// with the plane still flying and its parts not collected. The plane clue triggers 5 to 15 s after a round ends
-// (vanilla biplane_clue), so the next round end after release starts it. Zombie blood drops from a random one of
-// each round's last 10 kills and nukes never drop (user, 2026-11-26), then shoot the plane down in Samantha's line. The HUD shows the delay vanilla rolled for that round end and counts down to the
-// trigger, above the Story VO panel. Post-Ice's own setup is copied, not called (a mode never calls another's setup).
+// Post-Ice's Ice code exit start (round 11, Ice staff in hand, the Ice code solved, about to leave through the open
+// Fire exit) with the plane still flying and its parts not collected. The plane clue triggers 5 to 15 s after a round
+// ends (vanilla biplane_clue), so the next round end after release starts it. Zombie blood drops from a random one of
+// each round's last 10 kills and nukes never drop, then shoot the plane down in Samantha's line. The HUD shows the
+// delay vanilla rolled for that round end and counts down to the trigger, above the Story VO panel.
+// Post-Ice's setup is copied, not called: a mode never calls another mode's setup.
 
-#define QUOTESKIPPLANE_KILLS_MAX  15
+#define QUOTESKIPPLANE_KILLS_MAX  15 // most round 11 kills before the start (Zombies Killed row)
 
 quoteskipplane_initialize()
 {
@@ -61,6 +63,7 @@ quoteskipplane_segment()
     return segment;
 }
 
+// Zombies Killed row, clamped to 0 to QUOTESKIPPLANE_KILLS_MAX
 quoteskipplane_kills()
 {
     kills = get_cfg_int("icecode_kills");
@@ -117,7 +120,7 @@ quoteskipplane_never()
     return false;
 }
 
-// Zombie blood from a random one of the round's last 10 player kills, where that zombie died. Starts at the release
+// Zombie blood from a random one of the round's last 10 player kills, where that zombie dies. Starts at the release
 // (round 11 under way), then once per round.
 quoteskipplane_blood_drop()
 {
@@ -171,7 +174,7 @@ quoteskipplane_default_cfg()
     settings_ar["skip_first_disc"] = 0;
     settings_ar = shared_part_defaults(settings_ar);
     settings_ar = shared_segment_item_defaults(settings_ar);
-    settings_ar["quote_lock"] = undefined; // the lock is what this mode practises (shared_quote_lock_option)
+    settings_ar["quote_lock"] = undefined; // The lock is what this mode practises (shared_quote_lock_option)
     settings_ar["headshot_reward"] = 0;
 
     settings_ar = shared_schedule_defaults(settings_ar);

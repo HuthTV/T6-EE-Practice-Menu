@@ -1,3 +1,6 @@
+// Origins staff setup shared by the segment starts: pieces, crafting, puzzles,
+// orbs, plinths and portals, plus the vanilla quest hooks they need.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -15,14 +18,13 @@
 ##############################################################################*/
 // Completes staffs during a mode's setup the way the player would: collect the
 // pieces, craft, solve both puzzles, return the orb and place the staff on its
-// Crazy Place plinth. A segment start lists the staffs in its description
-// (segment.staffs); shared_segment_install then calls shared_staff_install, and
-// the mode's setup calls shared_complete_staff.
+// Crazy Place plinth. A segment start lists its staffs in segment.staffs,
+// shared_segment_install passes them to shared_staff_install, and the mode's
+// setup calls shared_complete_staff for each.
 
-// Installs the hooks the setup needs. staffs: the staffs this mode's setup
-// completes; their orb, plinth and insertion hooks are chosen at load. The held
-// start sets "segment_ready" on release (shared_setup_places_staff) and
-// level.segment_player.
+// Installs the quest hooks. staffs: the staffs this setup completes, whose orb,
+// plinth and insertion hooks are chosen at load. Relies on the held start
+// setting level.segment_player and "segment_ready" on release.
 shared_staff_install(staffs)
 {
     level.segment_setup_staffs = staffs;
@@ -45,9 +47,8 @@ shared_staff_setup_start()
     self thread shared_start_puzzles();
 }
 
-// Scoreboard staff icons (quest_state: 2 crystal, 3 crafted, 4 upgraded). The last
-// staff the setup completes was left showing its crystal; set every completed
-// staff to its real state once setup is done.
+// Sets the scoreboard icon of every setup staff (quest_state: 2 crystal,
+// 3 crafted, 4 upgraded). The last staff completed still shows its crystal.
 shared_refresh_staff_icons()
 {
     if(!isdefined(level.segment_setup_staffs)) return;
@@ -60,8 +61,8 @@ shared_refresh_staff_icons()
     }
 }
 
-// TEMP: traces the setup steps to the console to find where a start hangs.
-// The stamp is game milliseconds (real time is a tenth of that at timescale 10).
+// Prints a setup step to the console, stamped in game ms (real time is a tenth
+// of that at timescale 10).
 shared_setup_trace(text)
 {
     print("O-Prac trace [" + gettime() + " ms]: " + text + "\n");
@@ -72,7 +73,7 @@ shared_setup_trace(text)
 ##############################################################################*/
 // Collects the staff's pieces, crafts it, solves its Crazy Place and overground
 // puzzles, returns its orb and places it on its Crazy Place plinth with
-// num_souls (0-20) collected; 20 upgrades it. The staff must be in the list the
+// num_souls (0-20) collected, 20 upgrades it. The staff must be in the list the
 // mode passed to shared_staff_install, because its hooks are chosen at load.
 shared_complete_staff(staff_id, num_souls)
 {
@@ -136,8 +137,8 @@ shared_get_staff_pieces(staff_id)
     }
 }
 
-// Sets a placed staff's souls; at 20 the native checker upgrades it and spawns
-// its pickup on the plinth.
+// Sets a placed staff's souls. At 20 the native checker upgrades it and spawns
+// its pickup on the plinth, and this waits for that.
 shared_fill_souls(staff_id, num_souls)
 {
     if(num_souls <= 0) return;
@@ -148,13 +149,12 @@ shared_fill_souls(staff_id, num_souls)
         while(!staff.charger.is_charged) wait 0.05;
 }
 
-// Opens the element's portal with the gramophone. open_exit: the matching Crazy
-// Place exit opens at the same time. Both play the same opening animation (about
-// 12 s), so a setup starts them early (shared_portals_begin) and waits for them as
-// its last step (shared_portals_wait). The exit then stays open until the player
-// is released (shared_run_chamber_exit). take_gram: the gramophone comes back in
-// hand once the portal is open (the Craft starts). exit_element: the exit to
-// open when it is not the gramophone's element (Post-Fire torches).
+// Opens the element's portal with the gramophone. Both portals take about 12 s
+// to open, so a setup starts them early here and waits for them last with
+// shared_portals_wait. open_exit: also open the matching Crazy Place exit, which
+// stays open until release (shared_run_chamber_exit). take_gram: put the
+// gramophone back in hand once open. exit_element: the exit to open when it is
+// not the gramophone's element.
 shared_portals_begin(element, open_exit, take_gram, exit_element)
 {
     if(!isdefined(exit_element)) exit_element = element;
@@ -188,7 +188,7 @@ shared_setup_places_staff(staff_id)
     return false;
 }
 
-// shared_unlock_gem raises the Fire plinth; wait until its crystal is showing.
+// Waits until the Fire crystal shows on the plinth shared_unlock_gem raises.
 shared_awaken_fire_crystal()
 {
     while(!isDefined(level.setup_fire_crystal_ready)) wait 0.05;
@@ -231,10 +231,13 @@ shared_take_staff(craftable, weapname)
     flag_waitopen(weapname + "_enabled");
 }
 
+/*##############################################################################
+                              Staff puzzles
+##############################################################################*/
 // Every staff's two puzzles are independent of each other and of the crafting, so
 // they all start together once the mound is open. shared_complete_staff waits for
-// its staff's flag (the orb shot needs the puzzles done, and the discs it shares
-// are the reason the orbs themselves stay in order).
+// its staff's entry in level.setup_puzzles_done before the orb shot. The orbs
+// stay in order because they share the crypt discs.
 shared_start_puzzles()
 {
     level.setup_puzzles_done = [];
@@ -381,6 +384,9 @@ shared_lightning_relays_solve()
     flag_wait("electric_puzzle_2_complete");
 }
 
+/*##############################################################################
+                       Orbs, plinths, portals and quest hooks
+##############################################################################*/
 // Lines the discs up with the staff's crypt gem and shoots its orb. The scramble
 // from the previous orb can still be moving the discs, and the orb ignores a hit
 // without clearance, so line up and shoot again until the orb takes it.
@@ -447,6 +453,7 @@ shared_open_gramophone_portal(element)
     flag_waitopen("teleporter_building_" + element);
 }
 
+// Vanilla init_crypt_gems. Orbs of the setup staffs run shared_run_fast_orb.
 shared_init_crypt_gems()
 {
     disc = getent("crypt_puzzle_disc_main", "targetname");
@@ -569,7 +576,9 @@ shared_run_fast_orb(staff_id)
     flag_set(staff.weapname + "_upgrade_unlocked");
 }
 
-// Vanilla crystal/plinth lifecycle; setup skips the look-at and occupancy gates.
+// Vanilla staff_crystal_wait_for_teleport. The setup skips the look-at and
+// chamber occupancy gates, and level.setup_fire_crystal_ready marks the Fire
+// crystal showing.
 shared_staff_crystal_wait_for_teleport( n_element_enum )
 {
     flag_init( "charger_ready_" + n_element_enum );
@@ -642,7 +651,8 @@ shared_staff_crystal_wait_for_teleport( n_element_enum )
     e_plinth waittill( "movedone" );
 }
 
-// Vanilla waittill_staff_inserted; setup inserts its staffs without the player in range.
+// Vanilla waittill_staff_inserted. Setup staffs are inserted without the player
+// in range, once shared_place_staff sets level.setup_insert.
 shared_waittill_staff_inserted()
 {
     if(shared_setup_places_staff(self.enum))
@@ -685,7 +695,7 @@ shared_waittill_staff_inserted()
     }
 }
 
-// Native insertion body; self is the staff entity.
+// The native insertion, taking the staff from player. self is the staff entity.
 shared_insert_staff(player)
 {
     player takeweapon(self.weapname);
@@ -716,10 +726,9 @@ shared_open_exit_portal(element)
     exit_trigger.trigger_stub notify("trigger", self);
 }
 
-// Vanilla run_chamber_exit. MODIFIED: once open, the exit stays open while a held
-// start's setup is still running (level.segment_setup_running), so it can open as
-// early as the other setup steps allow and the player is released the moment it
-// has finished opening. Its 20 seconds then start at the release.
+// Vanilla run_chamber_exit. Once open, the exit stays open while a held start's
+// setup runs (level.segment_setup_running), so it can open early and the player
+// is released as soon as it is open. Its 20 s start at the release.
 #using_animtree("fxanim_props_dlc4");
 
 shared_run_chamber_exit( n_enum ) // OVERRIDE: maps\mp\zm_tomb_teleporter::run_chamber_exit
@@ -773,7 +782,7 @@ shared_run_chamber_exit( n_enum ) // OVERRIDE: maps\mp\zm_tomb_teleporter::run_c
         e_portal_frame playloopsound( "zmb_teleporter_loop_post", 1 );
         s_portal thread maps\mp\zm_tomb_teleporter::teleporter_radius_think();
 
-        //MODIFIED
+        //MODIFIED: hold the exit open until the held start's setup ends
         if(isdefined(level.segment_setup_running))
         {
             flag_set( "segment_exit_open" );

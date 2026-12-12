@@ -1,3 +1,7 @@
+// Plane II mode: one trip to the bridge counted as done, the plane built,
+// refuelled and ready to board, every soul catcher full. Start round and items
+// are settings.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -8,20 +12,12 @@
 #include scripts\zm\mob_menu\planeutil;
 #inline scripts\zm\mob_menu\mob;
 
-/*##############################################################################
-                              Plane 2
-##############################################################################*/
-// The second plane: one trip to the bridge counted as done, the plane built and
-// refuelled and ready to board, every soul catcher full. New in this tool
-// (the old M-Practice listed it as "coming soon"); the start round and items
-// are settings until the route's real state is known.
-
 #define PLANE2_CYCLES      1     // Trips to the bridge already done.
-#define PLANE2_ROUND       6     // Default start round (placeholder, see multimap_plan.md).
+#define PLANE2_ROUND       6     // Default start round.
 #define PLANE2_TIME_FIRST   "9:00"   // Plane Time presets: the route's boarding window,
-#define PLANE2_TIME_LAST    "11:00"   // every 5 s; default in the middle (user,
-#define PLANE2_TIME_DEFAULT "10:00"   // 2026-10-14).
-#define PLANE2_MAX_ROUND   20
+#define PLANE2_TIME_LAST    "11:00"   // every 5 s, default in the middle.
+#define PLANE2_TIME_DEFAULT "10:00"
+#define PLANE2_MAX_ROUND   20    // Highest start round in the menu.
 
 plane2_initialize()
 {

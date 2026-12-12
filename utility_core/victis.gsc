@@ -1,3 +1,7 @@
+// Victis maps (TranZit, Die Rise, Buried): permaperks, fridge, madeup scripts, EE
+// progress, forced box guns and a held Max Ammo. Settings sit in the root menu
+// Victis Settings.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -6,19 +10,15 @@
 #include scripts\zm\utility_core\menu_utility;
 
 /*##############################################################################
-                              Victis maps
+                              Setup and menu
 ##############################################################################*/
-// What TranZit, Die Rise and Buried share and the B2EE timer sets up for a run:
-// the permaperks (persistent upgrades), the fridge and the madeup scripts that
-// let fewer than four players finish the Easter egg. The settings are map-wide,
-// saved in the map's basegame.cfg, and shown in the root menu "Victis Settings".
-// The madeup replacefuncs name map scripts, so each map hands its own over.
-// The B2EE timer does not run beside a practice tool (level.practice_version), so
-// these are the only ones in the game.
+// Settings are map-wide, saved in the map's basegame.cfg. Madeup scripts let fewer
+// than four players finish the Easter egg. Their replacefuncs name map scripts, so
+// each map supplies its own. The B2EE timer skips itself beside a practice tool
+// (level.practice_version), so these setups are the only ones in the game.
 
-// Call from a Victis map's descriptor. fridge_default is a weapon of
-// victis_fridge_options (the run's fridge on that map), madeup_install installs
-// the map's madeup replacefuncs.
+// Called from a Victis map's descriptor. fridge_default: the map's default weapon
+// from victis_fridge_options. madeup_install: installs the map's madeup replacefuncs.
 victis_practice_map(map, fridge_default, madeup_install)
 {
     map.initialize = ::victis_initialize;
@@ -33,14 +33,14 @@ victis_base_cfg_defaults(settings_ar)
 {
     settings_ar["victis_madeup"] = 1;
     settings_ar["victis_fridge_gun"] = victis_fridge_index(level.practice_map.victis_fridge_default);
-    // The B2EE timer's defaults: every upgrade but Insta-Kill.
+    // Every upgrade but Insta-Kill.
     foreach(key in victis_permaperk_keys())
         settings_ar["perma_" + key] = 1;
     settings_ar["perma_insta_kill"] = 0;
     return settings_ar;
 }
 
-// The map's initialize hook, while the map loads (before any init).
+// Map initialize hook: runs while the map loads, before any init.
 victis_initialize()
 {
     if(get_cfg_int("victis_madeup"))
@@ -51,7 +51,7 @@ victis_initialize()
     level thread victis_on_player_connect();
 }
 
-// EE Progress states, the values of sq_<map>_last_completed.
+// EE Progress states: values of sq_<map>_last_completed.
 #define VICTIS_EE_INCOMPLETE  0
 #define VICTIS_EE_RICHTOFEN   1
 #define VICTIS_EE_MAXIS       2
@@ -72,7 +72,7 @@ victis_build_menu(root)
         perks = add_submenu(victis, "victis_permaperks", "Permaperks");
             foreach(key in victis_permaperk_keys())
             {
-                // Flopper is Buried only.
+                // Skips upgrades the map lacks (Flopper is Buried only).
                 if(!isdefined(level.pers_upgrades) || !isdefined(level.pers_upgrades[key])) continue;
                 create_option(perks, victis_permaperk_label(key) + ": " + cfgint_compare("perma_" + key), ::victis_toggle_permaperk, key);
             }
@@ -89,8 +89,8 @@ victis_build_menu(root)
             }
 }
 
-// Indexes of the options this map's fridge hands out. Built once: the menu rebuilds
-// on every change.
+// Indexes of the fridge options this map hands out. Cached: the menu rebuilds on
+// every change.
 victis_fridge_rows()
 {
     if(isdefined(level.victis_fridge_shown)) return level.victis_fridge_shown;
@@ -104,7 +104,7 @@ victis_fridge_rows()
         if(victis_fridge_on_top(options.weapons[i])) top[top.size] = i;
         else rows[rows.size] = i;
     }
-    // The map's own gun first, Pack-a-Punched before plain (Buried's MTAR, user 2026-11-10).
+    // The map's own gun first, PaP versions before plain.
     first = [];
     for(pass = 0; pass < 2; pass++)
         foreach(i in top)
@@ -117,10 +117,9 @@ victis_fridge_rows()
 /*##############################################################################
                               EE progress
 ##############################################################################*/
-// The player's real saved Victis progress, the stats Buried's endgame machine reads
-// and clears (user, 2026-11-06). All three maps can write all three: every stat is
-// in the player's global list. A map reads them at start, so a change applies on
-// restart. The rows show the stats, nothing of this is in a cfg.
+// The player's saved Victis progress, the stats Buried's endgame machine reads and
+// clears. Every map can write all three maps' stats (they are global stats). A map
+// reads them at start, so a change applies on restart. Nothing here is in a cfg.
 //   sq_<map>_last_completed    the state below
 //   navcard_applied_zm_<map>   the card went in that map's computer
 //   navcard_held_zm_<map>      the card is held, not yet applied
@@ -154,7 +153,7 @@ victis_ee_set(index, state)
     self maps\mp\zombies\_zm_stats::set_global_stat("sq_" + map + "_started", done);
 }
 
-// Menu action: the map's next state.
+// Menu action: steps one map to its next state.
 victis_ee_next(index)
 {
     self victis_ee_set(index, (self victis_ee_state(index) + 1) % 3);
@@ -162,7 +161,7 @@ victis_ee_next(index)
     self refresh_menu();
 }
 
-// Menu action.
+// Menu action: sets all three maps to state.
 victis_ee_set_all(state)
 {
     for(i = 0; i < 3; i++)
@@ -213,7 +212,7 @@ victis_player_spawned()
 /*##############################################################################
                               Permaperks
 ##############################################################################*/
-// Upgrade names of pers_register_upgrade (zm_pers_upgrades), in menu order.
+// Upgrade names as registered by pers_register_upgrade, in menu order.
 victis_permaperk_keys()
 {
     return array("jugg", "flopper", "revive", "insta_kill", "double_points", "cash_back", "box_weapon", "sniper", "pistol_points", "multikill_headshots", "perk_lose", "carpenter", "board", "nube");
@@ -241,9 +240,9 @@ victis_permaperk_label(key)
     return key;
 }
 
-// As the B2EE timer's upgrades_bank: every stat of an upgrade is set to the
-// value that earns it (on) or to 0 (off). pers_upgrades_monitor gives or takes
-// the upgrade on its next pass, silently before the black screen ends.
+// Sets every stat of each upgrade to the value that earns it (on) or to 0 (off).
+// pers_upgrades_monitor gives or takes the upgrade on its next pass, silently,
+// before the black screen ends.
 victis_apply_permaperks()
 {
     if(!isdefined(level.pers_upgrades)) return;
@@ -268,9 +267,9 @@ victis_fridge_on_top(weapon)
     return weapon == gun + "_zm" || issubstr(weapon, gun + "_upgraded_zm");
 }
 
-// Every weapon of the B2EE timer's fridge_list.md. The saved value is the index:
-// keep the order and add new weapons at the end. The menu lists the ones the
-// fridge hands out on this map (victis_fridge_available). Built once.
+// Every weapon the fridge can hold. The saved value is the index: keep the order
+// and append new weapons. The menu lists only the ones this map hands out
+// (victis_fridge_available). Cached.
 victis_fridge_options()
 {
     if(isdefined(level.victis_fridge_list)) return level.victis_fridge_list;
@@ -280,7 +279,7 @@ victis_fridge_options()
     options.labels = [];
     victis_add_option(options, "", "untouched");
     victis_add_option(options, "none", "empty");
-    // Snipers first (user, 2026-11-05).
+    // Snipers first.
     victis_add_gun(options, "svu", "SVU", array("vzoom"));
     victis_add_gun(options, "dsr50", "DSR 50", array("is", "silencer", "vzoom"));
     victis_add_gun(options, "barretm82", "Barrett M82A1", array("vzoom"));
@@ -374,10 +373,9 @@ victis_fridge_index(weapon)
     return 0;
 }
 
-// The fridge gives a stored weapon back only if the map includes it and it is
-// not limited (zm_weapon_locker triggerweaponslockerisvalidweapon). A weapon of
-// another Victis map that this map swaps for its own (add_weapon_locker_mapping)
-// is left out as well.
+// The fridge returns a stored weapon only if the map includes it and it is not
+// limited (triggerweaponslockerisvalidweapon). A weapon this map remaps to its own
+// (add_weapon_locker_mapping) is left out too.
 victis_fridge_available(weapon)
 {
     if(weapon == "" || weapon == "none") return true;
@@ -396,10 +394,9 @@ victis_fridge_weapon()
     return options.weapons[choice];
 }
 
-// The fridge reads the weaponLocker stats of level.weapon_locker_map (zm_transit
-// on every Victis map) in an online game, else self.stored_weapon_data
-// (zm_weapon_locker wl_* functions). Both are set, the stats as the B2EE timer's
-// player_rig_fridge does. Ammo is full.
+// Stores the chosen weapon with full ammo. The fridge reads the weaponLocker stats
+// of level.weapon_locker_map (zm_transit on every Victis map) in an online game,
+// else self.stored_weapon_data (the wl_* functions), so both are set.
 victis_rig_fridge()
 {
     weapon = victis_fridge_weapon();
@@ -438,9 +435,9 @@ victis_rig_fridge()
 /*##############################################################################
                               Madeup scripts
 ##############################################################################*/
-// As the B2EE timer's madeup_replaces: the map's nav card counts as built and
-// applied, and level.starting_player_count (vanilla never sets it) holds the
-// player count the map's madeup scripts scale to.
+// Counts the map's nav card as built and applied, and sets
+// level.starting_player_count (vanilla never sets it), the player count the map's
+// madeup scripts scale to.
 victis_madeup_players()
 {
     flag_wait("initial_players_connected");
@@ -520,10 +517,10 @@ victis_pers_choose_weapon( player )
 /*##############################################################################
                               Held Max Ammo
 ##############################################################################*/
-// Keeps a Max Ammo for a moment of the run: while the cfg setting key is on, the Max
+// Holds a Max Ammo for a moment of the run: while the cfg setting key is on, the Max
 // is the last drop of the cycle, so it is always still ahead. victis_max_release
-// moves it up to the current place, so it is the next drop. Call install while the
-// map loads and victis_max_hold from the mode's run.
+// makes it the next drop. Call install while the map loads and victis_max_hold from
+// the mode's run.
 victis_max_install(key)
 {
     level.victis_max_key = key;
@@ -535,7 +532,7 @@ victis_max_held()
     return isdefined(level.victis_max_key) && !is_true(level.victis_max_done) && get_cfg_int(level.victis_max_key);
 }
 
-// Late maps add powerups after the first shuffle, so a mode's run places it again.
+// Some maps add powerups after the first shuffle, so a mode's run places it again.
 victis_max_hold()
 {
     if(victis_max_held()) victis_place_max(false);

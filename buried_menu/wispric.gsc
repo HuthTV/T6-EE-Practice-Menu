@@ -1,3 +1,5 @@
+// Richtofen Wisp mode: round 2, full round, at the oil lamp ready to craft it.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -9,12 +11,7 @@
 #include scripts\zm\buried_menu\buriedstart;
 #inline scripts\zm\buried_menu\buried;
 
-/*##############################################################################
-                              Richtofen Wisp
-##############################################################################*/
-// Round 2, full round, at the oil lamp ready to craft it (user, 2026-11-06).
-
-#define WISPRIC_TIME_FIRST   "3:00"   // Start Time limits (user, 2026-11-06).
+#define WISPRIC_TIME_FIRST   "3:00"   // Start Time range, m:ss.
 #define WISPRIC_TIME_LAST    "5:00"
 #define WISPRIC_TIME_DEFAULT "4:00"
 

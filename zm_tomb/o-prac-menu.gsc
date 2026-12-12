@@ -1,3 +1,5 @@
+// Origins practice menu entry (oprac): registers the practice modes and starts the core menu.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -26,8 +28,8 @@
 #include scripts\zm\origins_menu\preice;
 #include scripts\zm\origins_menu\prelightning;
 #include scripts\zm\origins_menu\prewind;
-// Quote Skip modes are left out of 1.0 (prototypes, user 2026-12-10): uncomment
-// these and their register_mode lines to bring them back.
+// Quote Skip modes are prototypes and not built: uncomment these and their
+// register_mode lines to include them.
 //#include scripts\zm\origins_menu\quoteskip;
 //#include scripts\zm\origins_menu\quoteskipwind;
 //#include scripts\zm\origins_menu\quoteskipplane;
@@ -60,8 +62,7 @@ register_modes()
 	mode_timer(register_mode("ironfist",       "Iron Fist",       ::ironfist_initialize,       ::shared_run_segment, ::ironfist_build_menu), true, SPLIT_FREEDOM);
 	mode_timer(register_mode("hundredkills",   "Raise Hell",      ::hundredkills_initialize,   ::shared_run_segment, ::hundredkills_build_menu), true, SPLIT_FREEDOM);
 	register_mode("genprac",        "Gen G-Strike Practice", ::genprac_initialize, ::genprac_run,        ::genprac_build_menu);
-	// Quote skips in the user's order (2026-11-29): Plane, Wind, Ice, Panzer/Plane, Church, Lightning.
-	// Left out of 1.0 with their #includes above (user 2026-12-10).
+	// Quote Skip modes, off with their #includes above.
 	//mode_timer(register_mode("quoteskipplane", "Quote Skip: Plane", ::quoteskipplane_initialize, ::shared_run_segment, ::quoteskipplane_build_menu), true, SPLIT_WIND);
 	//mode_timer(register_mode("quoteskipwind",  "Quote Skip: Wind", ::quoteskipwind_initialize, ::shared_run_segment, ::quoteskipwind_build_menu), true, SPLIT_ICE);
 	//mode_timer(register_mode("quoteskipice",   "Quote Skip: Ice", ::quoteskipice_initialize, ::shared_run_segment, ::quoteskipice_build_menu), true, SPLIT_ICE);
@@ -69,7 +70,7 @@ register_modes()
 	//mode_timer(register_mode("quoteskipchurch", "Quote Skip: Church", ::quoteskipchurch_initialize, ::shared_run_segment, ::quoteskipchurch_build_menu), true, SPLIT_ICE);
 	//mode_timer(register_mode("quoteskiplightning", "Quote Skip: Lightning", ::quoteskiplightning_initialize, ::shared_run_segment, ::quoteskiplightning_build_menu), true, SPLIT_LIGHTNING);
 
-	// Modes with Start Locations: Practice Modes shows the one each loads with (user, 2026-11-29).
+	// Modes with Start Locations: Practice Modes shows the one each loads with.
 	mode_locations("panzerstart",   ::panzerstart_locations);
 	mode_locations("preice",        ::preice_locations);
 	mode_locations("postice",       ::postice_locations);
@@ -82,8 +83,8 @@ register_modes()
 	mode_locations("endingprac",    ::endingprac_locations);
 	mode_locations("ironfist",      ::ironfist_locations);
 
-	// Template for new modes (origins_menu\examplemode.gsc); uncomment it and its
-	// #include to try it.
+	// Template mode (origins_menu\examplemode.gsc): add its #include and uncomment
+	// this line to try it.
 	//register_mode("examplemode",  "Example Mode",    ::examplemode_initialize,    ::examplemode_run,    ::examplemode_build_menu);
 }
 

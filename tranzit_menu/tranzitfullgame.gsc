@@ -1,3 +1,6 @@
+// TranZit Fullgame mode: a normal game from round 1 with the run's RNG set
+// (box hits, drops, Denizen teleports, jet gun parts, Avogadro storm and round).
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -13,9 +16,6 @@
 /*##############################################################################
                               TranZit Fullgame
 ##############################################################################*/
-// A normal game from round 1 with the run's RNG set: the first two box hits,
-// 3% drops, the EMPs Max Ammo, where each Denizen teleport goes, where the jet gun
-// parts spawn, and the Avogadro's storm and round for the Maxis side.
 
 tranzitfullgame_initialize()
 {
@@ -42,9 +42,8 @@ tranzitfullgame_run()
     level thread tranzitfullgame_splits();
 }
 
-// The B2EE timer's TranZit splits (wait_for_split, handle_tranzit_branch). The first
-// ends the power event, then names the side: the jet gun built means Richtofen, the
-// power event starting again (the power going off) means Maxis.
+// The first split ends the power event and picks the side: jet gun built is
+// Richtofen, the power event starting again (power off) is Maxis.
 tranzitfullgame_splits()
 {
     level endon("end_game");
@@ -79,7 +78,7 @@ tranzitfullgame_default_cfg()
 {
     settings_ar = [];
     settings_ar = tranzit_drop_defaults(settings_ar);
-    // EMPs, then the Mark II (user, 2026-11-05). New keys, so these reach saved cfgs.
+    // EMPs, then the Mark II.
     settings_ar["box_gun_1"] = 2;
     settings_ar["box_gun_2"] = 25;
     settings_ar = tranzit_teleport_defaults(settings_ar);
@@ -117,9 +116,8 @@ tranzitfullgame_build_menu(root)
 /*##############################################################################
                               Mystery Box
 ##############################################################################*/
-// Every gun the TranZit box can give (zm_transit include_weapons, in-box
-// entries), for the Hit 1 and Hit 2 settings. The saved value is the index, 0
-// is random.
+// Every gun the TranZit box can give (in-box entries of include_weapons). The
+// Hit 1 and Hit 2 settings save the index, 0 is random.
 tranzitfullgame_box_hit_options()
 {
     options = spawnstruct();
@@ -172,10 +170,9 @@ tranzitfullgame_box_gun_due()
     return options.weapons[choice];
 }
 
-// As O-Prac's Hit 1/Hit 2: vanilla treasure_chest_chooseweightedrandomweapon gives
-// the first weapon in this list the player can receive, so the gun due goes to the
-// front. If the player cannot receive it (owned, limit reached), the box picks
-// randomly as usual.
+// Vanilla treasure_chest_chooseweightedrandomweapon gives the first weapon in this
+// list the player can receive, so the gun due goes to the front. If the player
+// cannot receive it (owned, limit reached), the box picks randomly.
 tranzitfullgame_box_hit_weights(keys)
 {
     gun = tranzitfullgame_box_gun_due();
@@ -212,9 +209,8 @@ tranzitfullgame_emps_max()
                               Jet gun parts
 ##############################################################################*/
 // Each piece's spawn structs ("jetgun_zm_<model>"). The setting is 0 for random,
-// else 1 + the struct index. The menu names a spot by the zone it is in (read
-// once): the structs' real names are not known yet, the console prints each
-// spot as the piece spawns ("T-Prac: Wires spot 1 ...").
+// else 1 + the struct index. The menu names a spot by its zone, the console
+// prints each spot as the piece spawns.
 tranzitfullgame_jetgun_parts()
 {
     parts = [];
@@ -234,6 +230,7 @@ tranzitfullgame_jetgun_part(key, label, model)
     return part;
 }
 
+// Menu labels for a piece's spots ("random", then "<n>. <zone>"), built once.
 tranzitfullgame_jetgun_labels(part)
 {
     if(!isdefined(level.tranzitfullgame_jetgun_labels)) level.tranzitfullgame_jetgun_labels = [];
@@ -325,11 +322,10 @@ tranzitfullgame_generate_zombie_buildable_piece( buildablename, modelname, radiu
 /*##############################################################################
                               Avogadro (Maxis side)
 ##############################################################################*/
-// The Avogadro waits in a storm cloud between its visits. "Storm" keeps the
-// cloud over one region (vanilla moves it every 30 s, starting at the power
-// station). It leaves the power station when a player looks at it with the power on
-// and comes back 2 to 4 rounds after each exit, the next round when it left because
-// nobody came. "Avogadro Round" sets the round of the first return it has not passed.
+// The Avogadro waits in a storm cloud between visits. "Storm" keeps the cloud
+// over one region (vanilla moves it every 30 s, starting at the power station).
+// It comes back 2 to 4 rounds after each exit, the next round when it left because
+// nobody came. "Avogadro Round" sets the round of its first return not yet passed.
 
 // OVERRIDE: maps\mp\zombies\_zm_ai_avogadro::avogadro_exit
 tranzitfullgame_avogadro_exit( from )

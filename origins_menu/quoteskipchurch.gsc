@@ -1,3 +1,5 @@
+// Quote Skip: Church. Maxis quote skip practice on the zone capture (church, Gen 6) clue.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -12,14 +14,13 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Quote Skip: Church
+                              Setup
 ##############################################################################*/
-// Maxis quote skip on the zone capture (church, Gen 6) clue (user, 2026-11-26, footage for ..\T6-Origins-Video): a
-// quiet rig, Quote Skip: Plane/Panzer's state in round 9 (plane shot down) with nothing spawning and the round held, at Gen 6
-// with Gen 6 not captured. Vanilla zone_capture_clue sends sam_clue_zonecap every 5 s while a player is in the zone of
-// the Gen 6 staff part (zm_tomb_main_quest 764-778), and the capture of that zone ends the clue (staff_piece_capture_complete,
-// 807). Capture zombies are off, so a solo capture fills in about 12 s from standing in it. The first dig gives
-// zombie blood (village dig spots out at release), and the ice clue is closed first so a dig never starts it.
+// A quiet start: Quote Skip: Plane / Panzer's state in round 9 (plane shot down) with nothing spawning and the round
+// held, at Gen 6 with Gen 6 not captured. Vanilla zone_capture_clue sends sam_clue_zonecap every 5 s while a player
+// is in the zone of the Gen 6 staff part, and capturing that zone ends the clue (staff_piece_capture_complete).
+// Capture zombies are off, so a solo capture fills in about 12 s of standing in it. The first dig gives zombie blood
+// (village dig spots are out at release), and the ice clue is closed first so a dig never starts it.
 
 quoteskipchurch_initialize()
 {
@@ -39,17 +40,17 @@ quoteskipchurch_segment()
 {
     segment = shared_segment();
     segment.split = SPLIT_ICE;
-    segment.round = 9; // user, 2026-11-26
-    segment.round_zombies = 1; // held: nothing spawns, so round 9 never ends (no Panzer, no plane round change)
+    segment.round = 9;
+    segment.round_zombies = 1; // Held: nothing spawns, so round 9 never ends (no Panzer, no plane round change)
     segment.gems = [];
     segment.tank_trips = 0;
-    segment.kill_plane = true; // shot down at setup: its clue cannot take story VO (user)
+    segment.kill_plane = true; // Shot down at setup: its clue cannot take story VO
     segment.box_rewards = false;
     segment.tablet = ::shared_tablet_dirty;
     segment.generators = ::shared_quoteskip_generators; // Gens 1, 2, 3 and 5: Gen 6 stays to capture
     segment.perks = array("specialty_longersprint");
     segment.score = 3000;
-    // every door open (user, 2026-11-26)
+    // Every door open (no excluded_doors)
     segment.use_exit = false;
     segment.setup = ::quoteskipchurch_setup;
     return segment;
@@ -87,7 +88,7 @@ quoteskipchurch_release()
     }
 }
 
-// OVERRIDE: maps\mp\zm_tomb_capture_zones::monitor_capture_zombies, no capture zombies (a quiet rig, user)
+// OVERRIDE: maps\mp\zm_tomb_capture_zones::monitor_capture_zombies, spawns no capture zombies
 quoteskipchurch_no_capture_zombies()
 {
     self.capture_zombies = [];
@@ -109,7 +110,7 @@ quoteskipchurch_build_menu(root)
 quoteskipchurch_default_cfg()
 {
     settings_ar = shared_quoteskip_defaults();
-    settings_ar["cycle_5"] = ROBOT_THOR; // as Quote Skip: Plane/Panzer
-    settings_ar["oopa"] = 0; // no out-of-playable-area death in this mode (user, 2026-11-26)
+    settings_ar["cycle_5"] = ROBOT_THOR; // The 8:44 single robot is never Odin
+    settings_ar["oopa"] = 0; // No out-of-playable-area death
     return settings_ar;
 }

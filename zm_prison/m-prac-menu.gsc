@@ -1,3 +1,6 @@
+// mprac entry script: registers the Mob of the Dead practice modes and starts
+// the menu on classic Mob.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;

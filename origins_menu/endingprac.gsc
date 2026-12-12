@@ -1,3 +1,6 @@
+// Ending prac: the Origins ending from Gen 5, Odin's head eject or the Crazy Place
+// to the Freedom split.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,64 +14,58 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Ending prac
+                              Setup
 ##############################################################################*/
-// All four staffs completed and upgraded, every generator captured, the Maxis
-// drone crafted, the Fire staff in hand. The player starts on round 15 or 16 with
-// the chosen number of zombies left, either at Gen 5 before the fire link (the
-// robots walk a three robot round with the hatch on the Rain fire robot), or in
-// Odin's head with the hole already open (the Rain fire eject), or a little
-// earlier in the Crazy Place (user, 2026-11-04): Staff kills, Fire and Lightning
-// upgraded staffs in their chargers with no souls yet, or Crazy Place leave,
-// every staff charged and the Fire staff in hand, at the chosen exit. Ported from the
-// ending practice of various_origins_practice.gsc; the setup uses the same native
-// steps as the other segment starts (shared_complete_staff and friends).
+// All four staffs upgraded, every generator captured, the Maxis drone crafted.
+// Round 15 or 16 with the chosen zombies left. Start Locations:
+//   Gen 5    before the fire link, the robots walk a three robot round
+//   eject    ejected from Odin's head onto the Rain fire hatch foot, EE hole open
+//   upgrade  Staff kills in the Crazy Place, Fire and Lightning upgraded staffs
+//            in their chargers with no souls
+//   leave    Crazy Place leave, every staff charged, Fire staff in hand, at the exit
 
-// The player waits, frozen, on the Lightning Craft spot while the setup runs.
-// Gen 5 start, facing the generator.
-#define ENDING_GEN5_ORIGIN  (-2618.15, 547.033, 213.615)
+#define ENDING_GEN5_ORIGIN  (-2618.15, 547.033, 213.615) // Gen 5 start, facing the generator.
 #define ENDING_GEN5_ANGLES  (0, 180, 0)
-// Where the head start drops the player when the head ejects them: the Rain fire
-// hatch foot, left or right.
+// Rain fire hatch feet, where the head eject lands the player.
 #define ENDING_FOOT_LEFT_ORIGIN   (-1621.96, 655.648, 273.856)
 #define ENDING_FOOT_RIGHT_ORIGIN  (-2494, -358.133, 303.68)
+// ending_spawn values. A saved EXIT loads as LEAVE.
 #define ENDING_SPAWN_GEN5  0
 #define ENDING_SPAWN_HEAD  1
 #define ENDING_SPAWN_EXIT  2
 #define ENDING_SPAWN_STAFF_KILLS  3
 #define ENDING_SPAWN_LEAVE        4
-// Staff kills start spot (user, 2026-11-28, from the position HUD), facing the exit portal.
-#define ENDING_STAFF_KILLS_ORIGIN (9705, -8654, -420)
+#define ENDING_STAFF_KILLS_ORIGIN (9705, -8654, -420) // Staff kills start, faces the exit portal.
 #define ENDING_SCORE       100000
-// Eject: the run clock at the exit press (tester Dank Slushie, 2026-12-06: the cycle that starts at 29 minutes). Robot
-// steps give 30:16.6 and 30:20.3: cycle 15 (29:12.80, a trio, Odin 4.90 s in), his foot's step, F4B_EXIT_DELAY.
+// Eject start: run clock at the head exit press for the fast and slow foot. Robot
+// cycle 15 (a trio, Odin 4.90 s in) plus the foot's step and F4B_EXIT_DELAY.
 #define ENDING_EJECT_FAST  "30:17"
 #define ENDING_EJECT_SLOW  "30:21"
 #define ENDING_EJECT_CYCLE 15
-// Zombie blood drops until the drone is retrieved: the plane step needs it.
+// zombie_powerup_drop_increment for the ending (drops are zombie blood until the
+// drone is retrieved, see endingprac_get_next_powerup).
 #define ENDING_DROP_INCREMENT  7414.44
 
 endingprac_initialize()
 {
-    // Start Time, 28:00 to 30:30 every 5 seconds. The
-    // clock starts at release (as before), on the fire link button in Odin's
-    // head, or on entering Odin's fastest or second fastest hatch foot. Every
-    // default is a guess (29:00 was the release's): set them to a run's times.
+    // Fire link Start Time entries, 28:00 to 30:30 every 5 s. The clock starts at
+    // release, on the fire link button in Odin's head, or on entering Odin's
+    // fastest or second fastest hatch foot. Defaults are estimates.
     shared_start_time_add("release", "release", "release", "28:00", "30:30", 5, "29:00");
     shared_start_time_add("button", "button", "button", "28:00", "30:30", 5, "29:00");
     shared_start_time_add("foot1", "foot", "Odin foot 1st", "28:00", "30:30", 5, "29:00");
     shared_start_time_add("foot2", "foot", "Odin foot 2nd", "28:00", "30:30", 5, "29:00");
-    // The Crazy Place locations have their own: Staff kills at release, Crazy
-    // Place leave on leaving through the exit. Guesses as well.
+    // Crazy Place entries: Staff kills at release, Crazy Place leave on leaving
+    // through the exit. Defaults are estimates.
     shared_start_time_add("staff_kills", "release", "release", "26:30", "28:30", 5, "27:30");
     shared_start_time_add("chamber_leave", "exit", "exit", "27:15", "29:15", 5, "28:15");
     level.start_time_forced = ::endingprac_forced_start_time;
     level.start_time_choices = ::endingprac_start_time_choices;
     mode_cfg_load("endingprac", endingprac_default_cfg());
-    // Exit was folded into Crazy Place leave (user, 2026-11-28: the same start): a saved Exit reads as it.
+    // Exit and Crazy Place leave are the same start.
     if(get_cfg_int("ending_spawn") == ENDING_SPAWN_EXIT) level.mode_cfg["ending_spawn"] = ENDING_SPAWN_LEAVE;
     shared_quote_lock_no_full();
-    // No Trio skip setting (user, 2026-11-04): an old cfg's value is ignored.
+    // No Trio skip setting: a saved value is ignored.
     level.mode_cfg["trioskip"] = 0;
     shared_segment_install(endingprac_segment());
     shared_held_start_install();
@@ -93,7 +90,8 @@ endingprac_segment()
     }
     segment.staffs = array(ICE, WIND, FIRE, LIGHTNING);
     segment.gems = array(ICE, FIRE, WIND, LIGHTNING);
-    // Exit start: ending_exit 0 the Lightning exit, 1 the Wind exit.
+    // ending_exit: 0 Lightning exit, 1 Wind exit. The player waits frozen on the
+    // Lightning Craft spot during setup.
     exit_origin = EXIT_LIGHTNING_ORIGIN;
     exit_angles = EXIT_LIGHTNING_ANGLES;
     if(get_cfg_int("ending_exit") == 1)
@@ -119,7 +117,7 @@ endingprac_exit_element()
     return LIGHTNING;
 }
 
-// The locations in the Crazy Place.
+// True for the Crazy Place locations (Staff kills, leave).
 endingprac_in_chamber()
 {
     spawn = get_cfg_int("ending_spawn");
@@ -130,18 +128,17 @@ endingprac_setup()
 {
     self shared_staff_setup_start();
     spawn = get_cfg_int("ending_spawn");
-    // Exit and Crazy Place leave: the gramophone is at the exit's portal, which
-    // is open. Staff kills: at that portal (the way in), the exit closed.
-    // Otherwise in hand (the mound opening gave it back), or at the Wind portal.
-    // Opened first, they finish opening while the staffs are completed.
+    // Gramophone: Exit and leave at the exit's portal, open. Staff kills at that
+    // portal, the exit closed. Otherwise in hand or at the Wind portal (Gram row).
+    // Portals open first and finish while the staffs are completed.
     if(level.segment.use_exit || spawn == ENDING_SPAWN_STAFF_KILLS)
         self shared_portals_begin(endingprac_exit_element(), level.segment.use_exit, false);
     else if(get_cfg_int("ending_gram"))
         self shared_portals_begin(WIND, false, false);
     else
         flag_set("segment_portals_open");
-    // Staff kills: Ice and Wind were charged earlier in the route, Fire and
-    // Lightning sit in their chargers with no souls (as Pre-Lightning's Fire).
+    // Staff kills: Ice and Wind charged, Fire and Lightning in their chargers
+    // with no souls.
     souls = 20;
     if(spawn == ENDING_SPAWN_STAFF_KILLS) souls = 0;
     self shared_complete_staff(ICE, 20);
@@ -162,14 +159,16 @@ endingprac_setup()
     if(spawn == ENDING_SPAWN_LEAVE)
         level.segment.spots = shared_chamber_exit_spots(endingprac_exit_element());
 
-    // Gen 5 and robot head: the staffs are in the robot heads (Ascend from Darkness, EE step 2, done). The Crazy
-    // Place starts are before it (user, 2026-11-28): vanilla's step 2 puts the head pedestals up once every staff is
-    // upgraded, and the player places the staffs.
+    // Gen 5 and eject: EE step 2 (staffs placed in the robot heads) is done. The
+    // Crazy Place starts precede it: the head pedestals rise once every staff is
+    // upgraded and the player places the staffs.
     if(!endingprac_in_chamber()) flag_set("ee_all_staffs_placed");
     if(spawn == ENDING_SPAWN_HEAD) shared_open_ee_hole();
 }
 
-
+/*##############################################################################
+                          Release, clock and drops
+##############################################################################*/
 // Called by the held start when the setup is done, before the player is released.
 endingprac_place_player()
 {
@@ -187,7 +186,7 @@ endingprac_place_player()
         case ENDING_SPAWN_HEAD:
             self endingprac_eject_from_head();
             break;
-        default: // Exit: outside the Crazy Place exit. Staff kills, Crazy Place leave: the spots the setup found.
+        default: // Staff kills and leave: the spots the setup set.
             self shared_teleport_to_start(level.segment.spots, true);
             break;
     }
@@ -205,8 +204,8 @@ endingprac_eject_clock()
     return shared_time_text_to_seconds(endingprac_eject_time());
 }
 
-// Robot head (user, 2026-11-28, as Panzer Start's F4B): vanilla's eject from one of Odin's head tubes at release,
-// landing on the Foot row's hatch foot (fast right, slow left).
+// Runs vanilla's eject from one of Odin's head tubes at release, landing on the
+// Foot row's hatch foot (fast right, slow left).
 endingprac_eject_from_head()
 {
     foot = ENDING_FOOT_RIGHT_ORIGIN;
@@ -226,7 +225,7 @@ endingprac_eject_from_head()
     shared_setup_trace("robot head: ejected, landing at " + foot);
 }
 
-// Takes the player into Odin's head, as walking into it would (the old robot head start, unused).
+// Takes the player into Odin's head as walking into it would. No start calls it.
 endingprac_enter_head()
 {
     foot = ENDING_FOOT_LEFT_ORIGIN;
@@ -254,8 +253,8 @@ endingprac_enter_head()
     self thread endingprac_head_ignoreme();
 }
 
-// The held start makes the player targetable on release; in the head they stay
-// ignored until the eject (native code sets it back).
+// Keeps the player ignored in the head after the held start's release. The
+// eject sets it back.
 endingprac_head_ignoreme()
 {
     self endon("disconnect");
@@ -264,10 +263,10 @@ endingprac_head_ignoreme()
     if(isDefined(self.teleport_initial_origin)) self.ignoreme = 1;
 }
 
-// The robots walk from the release, whatever starts the run clock (a foot or
-// the button needs them walking): the first cycle starts at once, as the old
-// ending practice sent them. Scheduled on the picked start time. Eject: no robot is needed, the next cycle comes when
-// a run's would (shared_start_clock schedules it from the eject's clock).
+// Robots walk from release whatever starts the run clock (a foot or the button
+// needs them walking): the first cycle starts at once, scheduled on the chosen
+// Start Time. Eject: none, shared_start_clock schedules the next cycle from the
+// eject clock.
 endingprac_start_robots()
 {
     if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) return;
@@ -276,8 +275,8 @@ endingprac_start_robots()
     flag_set("start_robots");
 }
 
-// The Robot head start begins after the eject (the hole is open, no button or
-// foot is left): its clock always starts at release.
+// level.start_time_forced: the eject and Crazy Place starts have one fixed entry.
+// The eject clock starts at release (no button or foot is left).
 endingprac_forced_start_time()
 {
     switch(get_cfg_int("ending_spawn"))
@@ -295,8 +294,8 @@ endingprac_start_time_choices()
     return array("release", "button", "foot1", "foot2");
 }
 
-// Vanilla get_next_powerup; until the drone is retrieved every drop is zombie
-// blood (the biplane step needs it).
+// Vanilla get_next_powerup, except every drop is zombie blood until the drone is
+// retrieved (the biplane step needs it).
 endingprac_get_next_powerup() // OVERRIDE: maps\mp\zombies\_zm_powerups::get_next_powerup
 {
     if(flag("ee_maxis_drone_retrieved"))
@@ -316,12 +315,11 @@ endingprac_get_next_powerup() // OVERRIDE: maps\mp\zombies\_zm_powerups::get_nex
 }
 
 /*##############################################################################
-                              Menu
+                              Menu and cfg
 ##############################################################################*/
 endingprac_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        // Exit is folded into Crazy Place leave (user, 2026-11-28).
         shared_add_location_choice(settings, endingprac_locations());
         if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) add_cfg_toggle(settings, "Foot", "ending_head_foot", "^3slow (left)", "^3fast (right)");
         spawn = get_cfg_int("ending_spawn");
@@ -341,7 +339,7 @@ endingprac_build_menu(root)
     self shared_build_ai_menus(false);
 }
 
-// Info row (the eject's Start Time).
+// No-op action for the eject's Start Time info row.
 endingprac_no_action()
 {
 }
@@ -351,11 +349,11 @@ endingprac_default_cfg()
     settings_ar = [];
 
     settings_ar["ending_spawn"] = endingprac_locations().default_value;
-    settings_ar["ending_exit"] = 0;     // Exit start: 0 Lightning exit, 1 Wind exit.
+    settings_ar["ending_exit"] = 0;     // Exit Portal: 0 Lightning, 1 Wind.
     settings_ar["ending_round"] = 16;
     settings_ar["ending_zombies"] = 30; // Zombies left in the round (1 to the round's maximum).
     settings_ar["ending_gram"] = 1;     // 0 in hand, 1 placed at the Wind portal.
-    settings_ar["ending_head_foot"] = 0; // Robot head: 0 fast (right) hatch foot, 1 slow (left)
+    settings_ar["ending_head_foot"] = 0; // Eject: 0 fast (right) hatch foot, 1 slow (left).
     settings_ar["stg_start"] = STG_PAPPED; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar = shared_start_time_defaults(settings_ar);

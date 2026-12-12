@@ -1,3 +1,6 @@
+// Round skip: starts a practice game on any round. Map-specific schedules (Panzers,
+// Templars, Brutus) are caught up by the caller before practice_set_round.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -5,9 +8,6 @@
 /*##############################################################################
                               Round skip
 ##############################################################################*/
-// Moved from O-Prac's shared_set_round (origins_menu\segmentutil.gsc) so every
-// map can use it. Map-specific schedules (Origins Panzers and Templars, Mob's
-// Brutus) are caught up by the caller before it calls this.
 
 // Starts on target_round, as a fresh round or with remaining_zombies left in it.
 // Waits for the next round to begin, then plays it out as an empty round with
@@ -24,9 +24,9 @@ practice_set_round(target_round, remaining_zombies)
     maps\mp\zombies\_zm::ai_calculate_health(target_round - 1);
     level.round_number = target_round - 1;
     level thread practice_clear_round_zombies();
-    // The skipped round's break is one frame instead of vanilla's
-    // zombie_between_round_time (10 s, round_over), so target_round begins about
-    // 3.5 s after this one (round_wait's 1 s checks, the 2.5 s round change).
+    // The skipped round's break is one frame instead of zombie_between_round_time
+    // (10 s), so target_round begins about 3.5 s after this one (round_wait's 1 s
+    // checks plus the 2.5 s round change).
     between_round_time = level.zombie_vars["zombie_between_round_time"];
     level.zombie_vars["zombie_between_round_time"] = 0.05;
     level waittill("start_of_round");
@@ -43,7 +43,7 @@ practice_set_round(target_round, remaining_zombies)
     if(spawning_enabled) flag_set("spawn_zombies");
 }
 
-// Zombies in a round: the formula in maps\mp\zombies\_zm::round_spawning.
+// Zombies in a round, as vanilla round_spawning counts them.
 practice_round_zombie_count(target_round)
 {
     max = level.zombie_vars["zombie_max_ai"];

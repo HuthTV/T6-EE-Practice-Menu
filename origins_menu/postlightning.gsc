@@ -1,3 +1,6 @@
+// Post-Lightning practice mode: every staff crafted, Lightning in hand, the piano
+// and the last Crazy Place exit ahead.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,16 +14,14 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Post-Lightning
+                              Segment setup
 ##############################################################################*/
-// Ice and Wind completed and filled with souls, Fire completed with zero souls, the
-// gramophone at the Lightning portal, every Lightning relay solved, and the chosen
-// number of zombies left in round 14. By Start Location (lightning_spawn): piano
-// (user, 2026-11-04), the Lightning staff crafted and in hand, in the Lightning tunnel
-// about to go through the portal for the piano, and exit (user, 2026-11-29), the piano
-// solved, round 14 just over (released as round 15 starts), in the Crazy Place in
-// front of the open exit (Exit Portal row), the clock starting on the hop out.
-// Pre-Lightning has the locations before the craft (split from Lightningstart, user 2026-11-04).
+// Ice and Wind filled with souls, Fire with none, the gramophone at the Lightning
+// portal, every Lightning relay solved. Start Location (lightning_spawn): piano,
+// in the Lightning tunnel with the chosen zombies left in round 14, about to go
+// through the portal for the piano, or exit, the piano solved and round 15
+// starting, in the Crazy Place in front of the open exit (Exit Portal row), the
+// clock starting on the hop out.
 
 // Start Location (lightning_spawn).
 #define POSTLIGHTNING_LOC_PIANO  0
@@ -28,22 +29,23 @@
 
 postlightning_initialize()
 {
-    // Start Time in the Lightning portal's teleport, every 5 seconds: the Lightning
-    // craft's until the real one is known (user, 2026-11-05).
+    // Start Times use the Lightning craft range in 5 s steps. Piano starts in the
+    // Lightning portal's teleport, exit on leaving the Crazy Place.
     shared_start_time_add("piano", "portal", "portal", LIGHTNING_CRAFT_MIN, LIGHTNING_CRAFT_MAX, 5, LIGHTNING_CRAFT_DEFAULT);
     shared_start_time_add("exit", "exit", "exit", LIGHTNING_CRAFT_MIN, LIGHTNING_CRAFT_MAX, 5, LIGHTNING_CRAFT_DEFAULT);
     level.start_time_choices = ::postlightning_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_CHAMBER);
     level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("postlightning", postlightning_default_cfg());
-    // Crazy Place Walls: visits 1 to 7 are behind (Fire place), Piano is next. Exit
-    // is released inside visit 8 (Piano) and starts at 9.
+    // Crazy Place Walls: visits 1 to 7 (up to the Fire place) are behind, Piano is
+    // next. Exit is released inside visit 8 (Piano) and starts at 9.
     if(postlightning_exit()) puzzle_rng_set_first_visit(9, true);
     else puzzle_rng_set_first_visit(8, false);
     shared_segment_install(postlightning_segment());
     shared_held_start_install();
 }
 
+// True when the Start Location is Exit.
 postlightning_exit()
 {
     return get_cfg_int("lightning_spawn") == POSTLIGHTNING_LOC_EXIT;
@@ -56,7 +58,7 @@ postlightning_start_time_choices()
     return array("piano");
 }
 
-// The exit the Exit start leaves by: lightning_exit 0 the Lightning exit, 1 the Wind exit.
+// Element of the exit the Exit start leaves by: lightning_exit 0 Lightning, 1 Wind.
 postlightning_exit_element()
 {
     if(get_cfg_int("lightning_exit") == 1) return WIND;
@@ -67,8 +69,8 @@ postlightning_segment()
 {
     segment = shared_segment();
     segment.required_items = shared_required_items(array(LIGHTNING));
-    // Every staff is crafted: as in Ending prac, no split starts the run clock (the
-    // portal does) and the only row is the live Freedom one.
+    // Every staff is crafted, so no staff split starts the run clock (the portal or
+    // exit does) and the only split row is Freedom.
     segment.split = SPLIT_FREEDOM;
     segment.round = 14;
     zombies = get_cfg_int("lightning_zombies"); // 0: the full round
@@ -118,6 +120,9 @@ postlightning_setup()
     if(isdefined(spots)) level.segment.spots = spots;
 }
 
+/*##############################################################################
+                              Menu
+##############################################################################*/
 postlightning_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
@@ -160,7 +165,7 @@ postlightning_default_cfg()
     return settings_ar;
 }
 
-// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+// Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.
 postlightning_locations()
 {
     return mode_location_info("lightning_spawn", array(POSTLIGHTNING_LOC_PIANO, POSTLIGHTNING_LOC_EXIT), array("piano", "exit"), POSTLIGHTNING_LOC_PIANO);

@@ -1,3 +1,6 @@
+// Origins Fullgame mode: a full run from round 1 with dig, box, Wunderfizz, drop,
+// robot, Templar and disc RNG set from the menu, plus the four game presets.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -13,6 +16,10 @@
 #include scripts\zm\origins_menu\segmentutil;
 #include scripts\zm\origins_menu\puzzlerng;
 #inline scripts\zm\origins_menu\oprac;
+
+/*##############################################################################
+                                Mode setup
+##############################################################################*/
 
 fullgame_initialize()
 {
@@ -43,10 +50,10 @@ fullgame_initialize()
 	level.cycle_string = "Awaiting Robot Cycle";
 	level.first_dig_list = array("random", "bonus_points_player", "nuke", "double_points", "zombie_blood", "ballista_zm", "c96_zm", "870mcs_zm", "dsr50_zm", "srm1216_zm");
 	level.robot_cycle = 0;
-	level.n_disc_scrambles = 0; // First mound opening selects disc_1; each orb step selects the next.
+	level.n_disc_scrambles = 0; // First mound opening uses disc_1, each orb step the next
 
 	puzzle_rng_install(PUZZLE_RNG_ICE);
-	// Crazy Place visits of the route (user, 2026-11-02), Crazy Place Walls menu.
+	// Crazy Place visits of the route, listed in the Crazy Place Walls menu.
 	level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
 	mode_cfg_load("fullgame", fullgame_default_cfg());
 	level.restore_slots = ::fullgame_fill_slots;
@@ -59,9 +66,9 @@ fullgame_default_cfg()
 	settings_ar = [];
 	settings_ar["turbo_restarts"] = 0;
 	settings_ar["cycle_tracker"] = 1;
-    settings_ar["split_nml"] = 0; // Timer menu; off starts the splits at Ice.
+    settings_ar["split_nml"] = 0; // Timer menu, off starts the splits at Ice
 	settings_ar["cycle_tracker_ms"] = 0;
-	settings_ar["plane_display"] = 1; // Plane Cycle Display (shared_plane_display)
+	settings_ar["plane_display"] = 1; // Plane Cycle Display HUD
 
 	settings_ar["fullgame_first_powerup"] = 0;
 	settings_ar["fullgame_fist_of_iron_nuke"] = 0;
@@ -137,8 +144,8 @@ fullgame_run()
 	flag_wait("initial_blackscreen_passed");
 	if(get_cfg_int("turbo_restarts"))
 	{
-		// Normal speed for 500 ms before the player gets control (the run clock
-		// starts with it).
+		// Normal speed for 500 ms before the player gets control and the run
+		// clock starts.
 		player = get_players()[0];
 		player freezecontrols(1);
 		setDvar("timescale", 1);
@@ -150,14 +157,17 @@ fullgame_run()
 	setDvar("timescale", 1);
 	flag_set("menu_active");
 
-	// Not the route, but Part and Vinyl Locations offer "collected" in every mode.
+	// Part and Vinyl Locations offer "collected" in every mode, this one included.
 	get_players()[0] shared_give_collected_items();
 	if(get_cfg_int("cycle_tracker")) level thread shared_cycle_tracker();
 }
 
 
-//##############GAME FUNCTIONS####################
+/*##############################################################################
+                            Weather, Fizz and box setup
+##############################################################################*/
 
+// Round 2 rain with Early Ice Spots, round 4 snow with Round 4 Snow.
 fullgame_force_weather()
 {
 	level waittill("start_of_round");
@@ -167,6 +177,7 @@ fullgame_force_weather()
 }
 
 
+// Moves the Wunderfizz ball to the chosen start machine (1 Gen 4, 2 Gen 5).
 fullgame_fizz_start_location(loc)
 {
 	level waittill("initial_players_connected");
@@ -190,6 +201,7 @@ fullgame_fizz_start_location(loc)
 	}
 }
 
+// Moves the starting box to Gen 3 (1) or Gen 2 (2).
 fullgame_start_box_location( box_loc_val )
 {
 	level waittill("initial_players_connected");
@@ -226,6 +238,8 @@ fullgame_start_box_location( box_loc_val )
 	}
 }
 
+// Box Tier: 1 to 5 limit the box to tier S down to D (cases fall through to add
+// every better tier), 6 is the Mark II only.
 fullgame_box_patch(tier)
 {
 	box_guns = [];
@@ -253,25 +267,26 @@ fullgame_box_patch(tier)
 		level.zombie_weapons[weapon].is_in_box = 1;
 }
 
-// The box's MP40. Vanilla boxes only the stock MP40 (mp40_stalker_zm); the MP40
-// no-stock setting swaps in mp40_zm.
+// The box's MP40: the stock mp40_stalker_zm as vanilla, mp40_zm with MP40 No Stock.
 fullgame_box_mp40()
 {
 	if(get_cfg_int("box_no_stock_mp40")) return "mp40_zm";
 	return "mp40_stalker_zm";
 }
 
-// Normal box tier with MP40 no-stock on: swap the box's MP40.
+// Normal box tier with MP40 No Stock: swaps the box's MP40.
 fullgame_box_no_stock_mp40()
 {
 	level.zombie_weapons["mp40_stalker_zm"].is_in_box = 0;
 	level.zombie_weapons["mp40_zm"].is_in_box = 1;
 }
 
-// Every gun the box can give on Origins, for the Hit 1 and Hit 2 settings. The
-// saved value is the index; 0 is random.
-// The Hit pages list random, the SCAR and the Mark II first (user, 2026-11-10),
-// then the rest in option order.
+/*##############################################################################
+                              Forced box hits
+##############################################################################*/
+
+// Display order of the Hit pages: random, the SCAR and the Mark II, then the
+// rest in option order. Returns option indexes.
 fullgame_box_hit_order(options)
 {
 	order = array(0);
@@ -284,6 +299,8 @@ fullgame_box_hit_order(options)
 	return order;
 }
 
+// Every gun the Origins box can give, for Hit 1 and Hit 2. The saved value is
+// the index, 0 is random.
 fullgame_box_hit_options()
 {
 	options = spawnstruct();
@@ -294,7 +311,7 @@ fullgame_box_hit_options()
 	fullgame_add_box_hit_option(options, "galil_zm", "Galil");
 	fullgame_add_box_hit_option(options, "ak74u_extclip_zm", "AK74u");
 	fullgame_add_box_hit_option(options, "evoskorpion_zm", "Skorpion EVO");
-	fullgame_add_box_hit_option(options, fullgame_box_mp40(), "MP40"); // The no-stock one only with MP40 no-stock.
+	fullgame_add_box_hit_option(options, fullgame_box_mp40(), "MP40"); // mp40_zm only with MP40 No Stock
 	fullgame_add_box_hit_option(options, "pdw57_zm", "PDW-57");
 	fullgame_add_box_hit_option(options, "mg08_zm", "MG08/15");
 	fullgame_add_box_hit_option(options, "hamr_zm", "HAMR");
@@ -324,7 +341,7 @@ fullgame_add_box_hit_option(options, weapon, label)
 
 // Vanilla treasure_chest_chooseweightedrandomweapon calls this once per box hit
 // with the shuffled weapon list and gives the first weapon in it the player can
-// receive. On the first two hits, the Hit 1/Hit 2 gun goes to the front; if the
+// receive. On the first two hits the Hit 1 or Hit 2 gun goes to the front. If the
 // player cannot receive it (not in the box, already owned, limit reached), the
 // box picks randomly as usual.
 fullgame_box_hit_weights(keys)
@@ -342,12 +359,14 @@ fullgame_box_hit_weights(keys)
 	return forced;
 }
 
-//##############MENU FUNCTIONS####################
+/*##############################################################################
+                                    Menu
+##############################################################################*/
 
 fullgame_build_menu(root)
 {
 	settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-		add_cfg_toggle(settings, "Super Fast Restarts", "turbo_restarts"); // Other modes handle setup timescale themselves.
+		add_cfg_toggle(settings, "Super Fast Restarts", "turbo_restarts"); // Timescale 10 until the blackscreen passes
 
 	self shared_build_categories(root);
 	self shared_build_parts_menu("loadout");
@@ -394,6 +413,7 @@ fullgame_build_menu(root)
 }
 
 
+// All Random row of the robot menu: the rain robot and every cycle to random.
 fullgame_all_random_cycles()
 {
 	level.mode_cfg["rain_robot"] = ROBOT_RANDOM;
@@ -404,8 +424,12 @@ fullgame_all_random_cycles()
 }
 
 
-// Game presets start in the save slots. An empty slot gets its preset at load, and
-// Restore Defaults puts all four back over whatever the slots hold (user, 2026-11-05).
+/*##############################################################################
+                                  Presets
+##############################################################################*/
+
+// Fills save slots 1-4 with the game presets: only empty slots at load, all four
+// with overwrite (Restore Defaults).
 fullgame_fill_slots(overwrite)
 {
 	presets = array("normal", "perfect", "slushie", "snowy");
@@ -430,8 +454,8 @@ fullgame_preset_cfg(preset)
 	return cfg;
 }
 
-// From the saved cfg prefect_29_fullgame.cfg (2026-10-29). Robot 0 Odin, 1 Thor,
-// 2 Freya, foot 0 left, 1 right (oprac.gsh).
+// Perfect 29 RNG. Robot 0 Odin, 1 Thor, 2 Freya, -1 random. Foot 0 left,
+// 1 right, -1 random.
 fullgame_preset_perfect(cfg)
 {
 	cfg["panzer_3"] = 5;
@@ -523,7 +547,7 @@ fullgame_preset_perfect(cfg)
 	cfg["box_hit_1"] = 0;
 	cfg["box_tier"] = 0;
 	cfg["box_location"] = 0;
-	// Wunderfizz at Gen 4, Double Tap then Stamin-Up (user, 2026-11-02).
+	// Wunderfizz at Gen 4, Double Tap then Stamin-Up.
 	cfg["fizz_2"] = 5;
 	cfg["fizz_1"] = 1;
 	cfg["fizz_location"] = 1;
@@ -532,7 +556,7 @@ fullgame_preset_perfect(cfg)
 	return puzzle_rng_best(cfg);
 }
 
-// From the saved cfg fullgame_f4b_snowy.cfg (2026-10-29).
+// Fast 4 Box Snowy.
 fullgame_preset_snowy(cfg)
 {
 	cfg["panzer_3"] = 5;
@@ -633,8 +657,8 @@ fullgame_preset_snowy(cfg)
 	return fullgame_preset_early_feet(cfg);
 }
 
-// Fast 4 box feet (user, 2026-10-29): every cycle the preset sets to Freya gets the
-// left foot and every Odin the right foot. Thor and random cycles keep theirs.
+// Fast 4 Box feet: every Freya cycle gets the left foot, every Odin cycle the
+// right foot. Thor and random cycles keep theirs.
 fullgame_preset_early_feet(cfg)
 {
 	for(cycle = 1; cycle <= ROBOT_CYCLE_COUNT; cycle++)
@@ -645,7 +669,7 @@ fullgame_preset_early_feet(cfg)
 	return cfg;
 }
 
-// Snowy with cycles 3 to 7 changed (user's screenshot, 2026-10-29).
+// Fast 4 Box Slushie: Snowy with cycles 3 to 7 changed.
 fullgame_preset_slushie(cfg)
 {
 	cfg = fullgame_preset_snowy(cfg);
@@ -657,9 +681,11 @@ fullgame_preset_slushie(cfg)
 	return fullgame_preset_early_feet(cfg);
 }
 
-//##############hud elements####################
+/*##############################################################################
+                              Dig overrides
+##############################################################################*/
 
-//##############overrides####################
+// Blood Money dig points: 250 with Points Always 250, else vanilla 50 to 250.
 fullgame_bonus_points_powerup_override()
 {
 	points = 250;
@@ -669,6 +695,8 @@ fullgame_bonus_points_powerup_override()
     return points;
 }
 
+// Copy of vanilla waittill_dug with forced prizes: Ending Blood, First Dig and
+// Points Always 250 take precedence over the vanilla prize roll.
 fullgame_waittill_dug(s_dig_spot)
 {
 	while(true)
@@ -775,6 +803,7 @@ fullgame_waittill_dug(s_dig_spot)
 	}
 }
 
+// Digs up a chosen powerup, as vanilla dig_up_powerup with a fixed item.
 first_dig( player, powerup_item)
 {
     powerup = spawn( "script_model", self.origin );
@@ -811,6 +840,7 @@ first_dig( player, powerup_item)
     powerup thread maps\mp\zombies\_zm_powerups::powerup_grab();
 }
 
+// Digs up a chosen weapon, as vanilla dig_up_weapon with a fixed weapon.
 weapon_first( digger, weapon )
 {
 	str_spec_model = undefined;
@@ -846,6 +876,8 @@ weapon_first( digger, weapon )
         digger notify( "dig_up_weapon_shared" );
 }
 
+// Copy of vanilla dig_spot_get_staff_piece: Trenches, NML and Church set to
+// early give their ice piece in snow after one miss there.
 fullgame_dig_spot_get_staff_piece(e_player)
 {
 	level notify("sam_clue_dig", e_player);
@@ -887,6 +919,13 @@ fullgame_dig_spot_get_staff_piece(e_player)
 	return undefined;
 }
 
+/*##############################################################################
+                              Templar recapture
+##############################################################################*/
+
+// Copy of vanilla get_recapture_zone. For Templar rounds 1 to 3 the first zone
+// is rolled among the generators enabled in temps_<round>_gen_<1-6>, giving up
+// after 30 rolls.
 fullgame_get_recapture_zone(s_last_recapture_zone)
 {
 	a_s_player_zones = [];
@@ -961,6 +1000,13 @@ fullgame_get_recapture_zone(s_last_recapture_zone)
 	return s_recapture_zone;
 }
 
+/*##############################################################################
+                              Dig spot respawn
+##############################################################################*/
+
+// Copy of vanilla dig_spots_respawn. The route's spots for the current phase
+// (Early Ice Spots, Round 10 Spots, Ending Spots) respawn first, within the
+// vanilla per-round limit.
 fullgame_dig_spots_respawn( a_dig_spots )
 {
 	while(!isDefined(level.a_dig_spots)) wait 0.05;
@@ -984,15 +1030,15 @@ fullgame_dig_spots_respawn( a_dig_spots )
             n_respawned_max += randomint( get_players().size );
 
 		override_dig_spots = undefined;
-        //custom logic
+        // Route spots by round, indexes into level.a_dig_spots
 		if(get_cfg_int("early_ice") && level.round_number < 5)
 		{
-			//exca box, mp40, nml door
+			// exca box, mp40, nml door
 			override_dig_spots = array(1, 17, 21);
 		}
 		else if(get_cfg_int("r10_digs") && level.round_number < 11)
 		{
-			//slow fast dig, cutch box, fast dig, far freya, front tank
+			// slow fast dig, cutch box, fast dig, far freya, front tank
 			override_dig_spots = array(2, 12, 13, 14, 27);
 		}
 		else if(get_cfg_int("ending_digs") && level.round_number < 16)
@@ -1062,6 +1108,12 @@ fullgame_dig_spots_respawn( a_dig_spots )
     }
 }
 
+/*##############################################################################
+                          Wunderfizz and crypt discs
+##############################################################################*/
+
+// Copy of vanilla get_weighted_random_perk: Fizz 1 and Fizz 2 force the perk of
+// the first and second use unless the player has it.
 fullgame_get_weighted_random_perk(player)
 {
 	hits = player maps\mp\gametypes_zm\_globallogic_score::getpersstat("use_perk_random");
@@ -1102,6 +1154,8 @@ fullgame_get_weighted_random_perk(player)
 	return level._random_perk_machine_perk_list[keys[0]];
 }
 
+// Copy of vanilla chamber_discs_randomize. disc_<n> is four digits, one turn
+// (0-3) per dial, each dial relative to the one before. 0 is random.
 fullgame_chamber_discs_randomize()
 {
 	level.n_disc_scrambles++;
@@ -1109,8 +1163,8 @@ fullgame_chamber_discs_randomize()
 	if(!isDefined(scramble))
 		scramble = 0;
 	discs = getentarray("crypt_puzzle_disc", "script_noteworthy");
-	//MODIFIED: the four dials, as vanilla picks them (the ones with levers); the
-	// main disc may sit anywhere in the array and must keep its position.
+	//MODIFIED: the four dials are the discs with levers (a target). The main
+	// disc may sit anywhere in the array and keeps its position.
 	dials = [];
 	foreach(disc in discs)
 		if(isdefined(disc.target)) dials[dials.size] = disc;
@@ -1132,6 +1186,12 @@ fullgame_chamber_discs_randomize()
 	maps\mp\zm_tomb_quest_crypt::chamber_discs_move_all_to_position(discs);
 }
 
+/*##############################################################################
+                                Powerup drops
+##############################################################################*/
+
+// Copy of vanilla randomize_powerups. First Drop puts its drop first in round 1.
+// Fist of Iron Nuke puts the nuke last from round 13 until it drops.
 fullgame_randomize_powerups()
 {
 	level.zombie_powerup_array = array_randomize( level.zombie_powerup_array );
@@ -1153,6 +1213,7 @@ fullgame_randomize_powerups()
 	}
 }
 
+// Index of a powerup in level.zombie_powerup_array, -1 if absent.
 get_powerup_index(powerup)
 {
 	for(i = 0; i < level.zombie_powerup_array.size; i++)
@@ -1165,6 +1226,9 @@ get_powerup_index(powerup)
 	return -1;
 }
 
+// Copy of vanilla powerup_drop. With Fist of Iron Nuke, once the player has 20
+// punch souls and 2 or fewer zombies are left, every kill drops and the nuke
+// moves to the next slot if it is still ahead in the cycle.
 fullgame_powerup_drop( drop_point )
 {
     if ( level.powerup_drop_count >= level.zombie_vars["zombie_powerup_drop_max_per_round"] )

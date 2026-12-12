@@ -1,3 +1,6 @@
+// Post-Fire practice mode: Fire crafted and in hand on a fresh round 13, the
+// Crazy Place kills and church torches ahead.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,16 +14,13 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Post-Fire
+                              Segment setup
 ##############################################################################*/
-// Ice and Wind completed and placed, Ice with "Ice prefills" souls (0 by default)
-// and Wind with none, Gen4 relay solved, the player on a fresh round 13,
-// the Fire staff crafted and in hand, the gramophone at the Lightning portal (open).
-// By Start Location (fire_spawn, user 2026-11-04): fire kills enter, in the Lightning
-// tunnel about to go in for the Crazy Place kills, and torches, in the Crazy Place
-// with the kills done, about to leave through the Ice exit (open) for the church
-// torches. Pre-Fire has the locations before the craft (split from Firestart, user
-// 2026-11-04).
+// Ice placed with "Ice prefills" souls, Wind with none, Gen4 relay solved, the
+// gramophone at the open Lightning portal. Start Location (fire_spawn): fire kills
+// enter, in the Lightning tunnel about to go in for the Crazy Place kills, or
+// torches, in the Crazy Place with the kills done, about to leave through the open
+// Ice exit for the church torches.
 
 // Start Location (fire_spawn).
 #define POSTFIRE_LOC_KILLS    0
@@ -28,9 +28,8 @@
 
 postfire_initialize()
 {
-    // Fire kills enter in the Lightning portal's teleport, torches on leaving the
-    // Crazy Place, every 5 seconds: the Fire craft's until the real ones are known
-    // (user, 2026-11-05).
+    // Start Times use the Fire craft range in 5 s steps. Fire kills enter starts in
+    // the Lightning portal's teleport, torches on leaving the Crazy Place.
     shared_start_time_add("kills", "portal", "portal", FIRE_CRAFT_MIN, FIRE_CRAFT_MAX, 5, FIRE_CRAFT_DEFAULT);
     shared_start_time_add("torches", "exit", "exit", FIRE_CRAFT_MIN, FIRE_CRAFT_MAX, 5, FIRE_CRAFT_DEFAULT);
     level.start_time_choices = ::postfire_start_time_choices;
@@ -59,15 +58,14 @@ postfire_segment()
     // The Fire split is behind: a split on it would start the run clock at once,
     // ahead of the start condition. The next split is the Lightning craft.
     segment.split = SPLIT_LIGHTNING;
-    // A fresh round 13 (user, 2026-12-08, was round 12 with 1 left): a 5 rounder Panzer 2 still comes in it.
-    segment.round = 13;
-    segment.tank_trips = 1; // One setup trip (church to bunkers), not two (user, 2026-10-20).
+    segment.round = 13; // A fresh round: a 5 rounder Panzer 2 still comes in it.
+    segment.tank_trips = 1; // One setup trip (church to bunkers).
     segment.staffs = array(ICE, WIND);
     segment.gems = array(ICE, FIRE, WIND);
     // Replaced at the end of the setup: only a missing portal spot leaves this one.
     segment.spots = shared_start_spots(CRAFT_FIRE_ORIGIN, CRAFT_FIRE_ANGLES, CRAFT_FIRE_ORIGIN, CRAFT_FIRE_ANGLES);
     segment.use_exit = false;
-    segment.solved_relays = array("relay_air"); // The route has the Gen4 Lightning relay solved from here on.
+    segment.solved_relays = array("relay_air"); // The Gen4 Lightning relay, solved at this point of the route.
     segment.first_scramble = 3;
     segment.disc_shortcut_gem = "crypt_gem_fire";
     segment.drone_option = true;
@@ -103,6 +101,9 @@ postfire_setup()
     if(isdefined(spots)) level.segment.spots = spots;
 }
 
+/*##############################################################################
+                              Menu
+##############################################################################*/
 postfire_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
@@ -141,7 +142,7 @@ postfire_default_cfg()
     return settings_ar;
 }
 
-// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+// Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.
 postfire_locations()
 {
     return mode_location_info("fire_spawn", array(POSTFIRE_LOC_KILLS, POSTFIRE_LOC_TORCHES), array("kills enter", "torches"), POSTFIRE_LOC_KILLS);

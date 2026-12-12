@@ -1,3 +1,6 @@
+// F4B Church mode: round 9 after the F4B Panzer round, the player ejected from Freya's head onto her foot at the
+// church, between Panzer Start and Pre-Ice.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -13,17 +16,14 @@
 /*##############################################################################
                               F4B Church
 ##############################################################################*/
-// Panzer Start's F4B Church location as its own mode (user, 2026-11-29: named F4B Church, the Panzer round is behind
-// it), between Panzer Start and Pre-Ice. Synthetic,
-// no robot walks: Freya's left foot at the church box in round 8's trio (cycle 5, her hatch), every soul box full,
-// round 9 with Zombies Left 1-5, Panzer 1 done (its Fire lower part given). At release the player is ejected from
-// Freya's head (shared_robot_head_eject) and lands on that foot. The clock reads the moment a run presses the exit:
+// Synthetic, no robot walks: Freya's left foot at the church box in round 8's trio (cycle 5, her hatch), every soul
+// box full, round 9 with Zombies Left 1-5, Panzer 1 dead (its Fire lower part given). At release the player is ejected
+// from Freya's head (shared_robot_head_eject) and lands on that foot. The clock reads the moment a run presses the exit:
 // cycle 5's start, the foot's stomp offset and F4B_EXIT_DELAY. The next cycle is computed from it.
-// Stamin-Up and Jugg (user, 2026-11-29: it needs Stamin-Up, Panzer Start gave it Jugg only).
-// The rest as Panzer Start: Ice and Wind parts plus the ice gem, never another Fire part, the R2L lightning part with
-// the R2L Route row (and Cycle 1 Foot), the Ice route's doors, the dirty tablet, Gens 1-5 captured (Gen 6 never), the
-// gramophone in hand, Early Gram row, the Wind disc collected, Primary Weapon row, 10000 points, claymore, the Double
-// Tap challenge at a run's progress (shared_points_spent, user 2026-12-08: 5 generators, both perks).
+// Stamin-Up and Jugg. The rest as Panzer Start: Ice and Wind parts plus the ice gem, no other Fire part, the R2L
+// lightning part with the R2L Route row (and Cycle 1 Foot), the Ice route's doors, the dirty tablet, Gens 1-5 captured
+// (never Gen 6), the gramophone in hand, Early Gram row, the Wind disc collected, Primary Weapon row, 10000 points,
+// claymore, the Double Tap challenge at 5 generators and both perks (shared_points_spent).
 
 #define F4BCHURCH_FOOT         (328.672, -1989.32, 275.909)  // Freya's left foot, +63.85 s, zone_village_0
 #define F4BCHURCH_FOOT_OFFSET  63.85
@@ -32,7 +32,7 @@
 #define F4BCHURCH_SCORE        10000  // as Panzer Start
 #define F4BCHURCH_BOX_SOULS    30     // vanilla box_footprint_think
 #define F4BCHURCH_ROBOT_SNAP_MS 5000  // as Panzer Start
-#define F4BCHURCH_PLANE_SPAWN  "7:20" // F4B run: round 7 ends at 7:20 and the plane spawns (user, 2026-12-10, current best run)
+#define F4BCHURCH_PLANE_SPAWN  "7:20" // an F4B run's round 7 end, when the plane spawns
 
 f4bchurch_initialize()
 {
@@ -52,7 +52,7 @@ f4bchurch_segment()
 {
     segment = shared_segment();
     segment.split = SPLIT_ICE; // every box is full at setup: the Boxes split is behind
-    segment.start_split_label = "^8EJECT ^7"; // the clock starts at the eject (user, 2026-11-29)
+    segment.start_split_label = "^8EJECT ^7"; // the clock starts at the eject
     segment.round = F4BCHURCH_ROUND;
     segment.round_zombies = get_cfg_int("church_left");
     segment.primary_weapon = array("mp40_zm", "scar_zm", "raygun_mark2_zm")[get_cfg_int("f4b_weapon")];
@@ -72,7 +72,7 @@ f4bchurch_segment()
     segment.box_rewards = false;        // f4bchurch_fill_boxes fills the boxes natively instead.
     segment.tank_trips = 0;
     segment.kill_plane = false;
-    segment.plane_sync = true;          // flying at the start, Plane Spawn row (user, 2026-12-10)
+    segment.plane_sync = true;          // flying at the start, Plane Spawn row
     segment.plane_spawn_base = F4BCHURCH_PLANE_SPAWN;
     segment.claymore = get_cfg_int("clay");
     segment.perks = array("specialty_longersprint", "specialty_armorvest");
@@ -108,8 +108,8 @@ f4bchurch_eject()
     if(self shared_robot_head_eject(ROBOT_FREYA, F4BCHURCH_FOOT)) self thread f4bchurch_landing();
 }
 
-// Vanilla's footprint safe spot after the church landing let the player fall through the floor (live 2026-11-28):
-// once the eject sequence ends they stand on the church soul box's spot instead.
+// Vanilla's footprint safe spot after the church landing drops the player through the floor: once the eject sequence
+// ends they stand on the church soul box's spot instead.
 f4bchurch_landing()
 {
     self endon("disconnect");
@@ -169,7 +169,7 @@ f4bchurch_generators()
     shared_power_generators(array("start_bunker", "tank_trench", "mid_trench", "nml_right", "nml_left"));
 }
 
-// The church box (user, 2026-11-02: the one nearest Gen 6) is the soul box nearest Freya's left foot.
+// The church box (the one nearest Gen 6) is the soul box nearest Freya's left foot.
 f4bchurch_church_box()
 {
     best = undefined;

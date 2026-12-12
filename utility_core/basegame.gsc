@@ -1,3 +1,6 @@
+// Core of every map's practice tool: start-up from the map descriptor, basegame.cfg,
+// cheats, HUDs, chat commands and the out-of-playable-area and despawn check timing.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -12,18 +15,17 @@
 /*##############################################################################
                               Map descriptor and start-up
 ##############################################################################*/
-// The core never names map code. Each map's entry script (zm_tomb\o-prac-menu.gsc,
-// zm_prison\m-prac-menu.gsc) describes its map with this struct, fills in the hooks it
-// needs, registers its modes and calls practice_main and practice_init.
-// Every hook is optional:
+// The core never names map code. Each map's entry script describes its map with this
+// struct, fills in the hooks it needs, registers its modes and calls practice_main and
+// practice_init. Every hook is optional:
 //   initialize()               while the map loads, after the base cfg and before
 //                              the mode's initialize: map-wide replacefuncs
 //   build_hud_top(menu)        HUD rows right after the Speedometer
 //   build_hud(menu)            HUD rows after the core rows
 //   build_cheats(menu)         Cheats rows after the core rows
-//   extra_weapons              Give Weapon rows the core cannot see (giveitems.gsc)
+//   extra_weapons              Give Weapon rows the core cannot see
 //   give_weapon(weapon)        Give Weapon: true when the map gave it itself (self = player)
-//   build_map_menu(root)       the map's own root menus, in every mode (Victis)
+//   build_map_menu(root)       the map's own root menus, in every mode
 //   base_cfg_defaults(cfg)     returns cfg plus the map's basegame.cfg settings
 //   say_command(message)       chat words the core does not know (self = player)
 //   open_doors()               replaces the core Open Doors
@@ -36,6 +38,8 @@
 //   fixed_splits               the Timer menu is on or off only, no row per split
 //   character_names            the map's players by characterindex, for the Character row
 //   character_chosen(index)    the level state vanilla sets for that character
+//   say_help                   text appended to the chat help line
+//   menu_icon                  shader precached for the menu
 practice_map(menu_title, tool_name, cfg_dir, mode_dvar)
 {
     map = spawnstruct();
@@ -44,8 +48,8 @@ practice_map(menu_title, tool_name, cfg_dir, mode_dvar)
     map.cfg_dir = cfg_dir;           // Folder of every cfg file, like "O_PRAC/"
     map.mode_dvar = mode_dvar;       // Dvar holding the selected mode
     map.accent_color = (0.54, 0.17, 0.89);
-    map.cursor_color = (0.74, 0.56, 1);      // Lighter than the accent, so the bar stands out from the panel.
-    map.header_text_color = (1, 1, 1);       // Black on a light accent.
+    map.cursor_color = (0.74, 0.56, 1);      // Lighter than the accent, so the bar stands out from the panel
+    map.header_text_color = (1, 1, 1);       // Header text on the accent
     return map;
 }
 
@@ -54,7 +58,7 @@ practice_map(menu_title, tool_name, cfg_dir, mode_dvar)
 practice_main(map, version)
 {
     level.practice_map = map;
-    // The B2EE timer's init skips itself when this is set (every map and mode).
+    // The B2EE timer skips itself when this is set.
     level.practice_version = version;
 
     flag_init("menu_active");
@@ -69,11 +73,11 @@ practice_main(map, version)
     [[ level.mode.initialize ]]();
 
     flag_wait("initial_blackscreen_passed");
-    // A map may have started the run clock earlier (Mob: its afterlife intro).
+    // A map may start the run clock earlier.
     if(!isDefined(level.game_start_time)) level.game_start_time = getTime();
 }
 
-// Call from the entry's init().
+// Call from the entry's init(). Starts the mode, the core and the menus.
 practice_init()
 {
     level thread [[ level.mode.run ]]();
@@ -85,6 +89,9 @@ practice_init()
     if(level.practice_version == "DEV BUILD") level.menu_title += " " + level.practice_version;
 }
 
+/*##############################################################################
+                              Player spawn
+##############################################################################*/
 on_player_connect_menu()
 {
 	while(true)
@@ -94,6 +101,8 @@ on_player_connect_menu()
 	}
 }
 
+// Per spawn: damage and throw watchers, the menu once, and the speedometer
+// (host: basegame.cfg, client: its own <name>_speedometer dvar).
 on_player_spawned_menu()
 {
 	self endon("disconnect");
@@ -129,11 +138,11 @@ on_player_spawned_menu()
 }
 
 /*##############################################################################
-                              Follow Throws (Cheats, every map and mode)
+                              Follow Throws (Cheats)
 ##############################################################################*/
-// Follow Throws (user, 2026-11-23, follow_throws in basegame.cfg, applies at once): the player rides every
-// grenade they throw (basegame_follow_throw_weapons) and is put back where they threw it from. Claymores and the
-// Sliquifier also notify grenade_fire, so only throwables are followed.
+// Follow Throws (follow_throws, applies at once): the player rides every grenade they throw
+// and is put back where they threw it from. Claymores and the Sliquifier also notify
+// grenade_fire, so only basegame_follow_throw_weapons are followed.
 basegame_follow_throws_watch()
 {
     self endon("disconnect");
@@ -155,10 +164,10 @@ basegame_follow_throw_weapons()
     return array("frag_grenade_zm", "sticky_grenade_zm", "beacon_zm", "cymbal_monkey_zm", "emp_grenade_zm", "willy_pete_zm");
 }
 
-// Promod's nade training (first in Origins Gen practice): the player rides a script model that follows the
-// grenade, so the camera stays on its flight, upright, with free look. The out-of-playable-area
-// monitor is off and the player invulnerable for the ride (they sit on their own frag). Once the grenade lands,
-// explodes or is gone, the player waits 2 s there and, with return_after, goes back to the throw spot.
+// The player rides a script model that follows the grenade, so the camera stays on its flight,
+// upright, with free look. The out-of-playable-area monitor is off and the player invulnerable
+// for the ride (they sit on their own frag). Once the grenade lands, explodes or is gone, the
+// player waits 2 s there and, with return_after, goes back to the throw spot.
 basegame_follow_throw(grenade, return_after)
 {
     self endon("disconnect");
@@ -172,9 +181,8 @@ basegame_follow_throw(grenade, return_after)
     self notify("stop_player_out_of_playable_area_monitor");
     self enableinvulnerability();
 
-    // The mount never rotates: linked to the grenade it took on a frag's spin and turned the view and the body
-    // upside down (view fraction 0 did not stop it). It takes the grenade's position every server frame, set
-    // directly: a moveto every frame rubber banded.
+    // The mount is not linked to the grenade, so a frag's spin cannot turn the view upside down.
+    // It copies the grenade's position every server frame (a moveto per frame rubber bands).
     mover = spawn("script_model", grenade.origin);
     mover setmodel("tag_origin");
     mover.angles = (0, throw_angles[1], 0);
@@ -202,6 +210,7 @@ basegame_follow_throw(grenade, return_after)
     self.following_throw = undefined;
 }
 
+// self = grenade. Marks it landed once it stops moving.
 basegame_follow_throw_land()
 {
     self endon("death");
@@ -210,13 +219,12 @@ basegame_follow_throw_land()
 }
 
 /*##############################################################################
-                              Infinite Ammo (Cheats, every map and mode)
+                              Infinite Ammo (Cheats)
 ##############################################################################*/
-// Infinite Ammo (user, 2026-11-23, infinite_ammo in basegame.cfg, every player, applies at once): every 0.1 s each
-// player gets what a Max Ammo drop gives (vanilla full_ammo_powerup: givemaxammo on every weapon, which fills the
-// reserve and the offhand counts but never a magazine), so lethals, tacticals, claymores and the staffs' stock and
-// revive shots never run out while reloads stay. The tomahawk is skipped as Max Ammo skips it (it comes back). The
-// shield is repaired and takes no damage while it is on, held or planted.
+// Infinite Ammo (infinite_ammo, every player, applies at once): every 0.1 s each player gets
+// what a Max Ammo drop gives (vanilla full_ammo_powerup: givemaxammo on every weapon, which
+// fills the reserve and the offhand counts but never a magazine), so reloads stay. Weapons
+// Max Ammo skips are skipped. The shield is repaired and takes no damage, held or planted.
 basegame_infinite_ammo_monitor()
 {
     level endon("end_game");
@@ -231,6 +239,7 @@ basegame_infinite_ammo_monitor()
     }
 }
 
+// Tops up every weapon short of its reserve (offhands also their clip) and repairs the shield.
 basegame_infinite_ammo_fill()
 {
     if(self.sessionstate != "playing") return;
@@ -297,6 +306,9 @@ basegame_shield_deployed_damage(idamage)
     self [[ level.basegame_shield_deployed_damage ]](idamage);
 }
 
+/*##############################################################################
+                              Core set-up and basegame.cfg
+##############################################################################*/
 basegame_initialize()
 {
     basegame_cfg_init();
@@ -305,6 +317,7 @@ basegame_initialize()
     if(isDefined(level.practice_map.initialize)) [[ level.practice_map.initialize ]]();
 }
 
+// After the black screen: start-up message, then the core HUD and cheat monitors.
 basegame_run()
 {
     level thread say_command_monitor();
@@ -343,14 +356,14 @@ basegame_default_cfg()
     settings_ar["hud_speed"] = 1;
     settings_ar["hud_unitrigger"] = 0;
     settings_ar["hud_active_zones"] = 0;
-    settings_ar["hud_oopa"] = 1; // OOPA Countdown: 0 off, 1 on, 2 the map's spot only (Origins: R2L)
-    settings_ar["show_identifier"] = 1; // Plutonium's session identifier and script hashes (user, 2026-11-02).
-    settings_ar["menu_key"] = 0; // The key that opens the menu with melee: 0 special grenade (user, 2026-11-02), 1 dpad slot 1 (the shield).
-    settings_ar["infinite_ammo"] = 0; // Cheats: reserve ammo, grenades, claymores and the shield never run out (user, 2026-11-23).
-    settings_ar["follow_throws"] = 0; // Cheats: ride every thrown grenade, then back to the throw spot (user, 2026-11-23).
-    settings_ar["player_character"] = 0; // 0 as vanilla picks (row reads random), else 1 + the characterindex (user, 2026-11-06).
+    settings_ar["hud_oopa"] = 1; // OOPA Countdown: 0 off, 1 on, 2 the map's spot only
+    settings_ar["show_identifier"] = 1; // Plutonium's session identifier and script hashes
+    settings_ar["menu_key"] = 0; // Opens the menu with melee: 0 special grenade, 1 dpad slot 1 (the shield)
+    settings_ar["infinite_ammo"] = 0; // Cheats: reserve ammo, grenades, claymores and the shield never run out
+    settings_ar["follow_throws"] = 0; // Cheats: ride every thrown grenade, then back to the throw spot
+    settings_ar["player_character"] = 0; // Host: 0 as vanilla picks (row reads random), else 1 + the characterindex
     for(i = 2; i <= 4; i++)
-        settings_ar["player_character_" + i] = 0; // Co-op clients by player slot (user, 2026-11-10).
+        settings_ar["player_character_" + i] = 0; // Co-op clients by player slot, same values
 
     if(isDefined(level.practice_map.base_cfg_defaults))
         settings_ar = [[ level.practice_map.base_cfg_defaults ]](settings_ar);
@@ -374,26 +387,26 @@ basegame_toggle_show_identifier()
     basegame_apply_show_identifier();
 }
 
+// Core replacefuncs, every map and mode.
 basegame_overrides()
 {
     replacefunc( maps\mp\zombies\_zm::player_out_of_playable_area_monitor, ::basegame_player_out_of_playable_area_monitor);
     replacefunc( maps\mp\zombies\_zm_powerups::watch_for_drop, ::basegame_watch_for_drop );
 }
 
-//funcs
-
+// Spawns the powerup at the player, with the normal timeout.
 give_drop( drop )
 {
     powerup = level maps\mp\zombies\_zm_powerups::specific_powerup_drop( drop, self.origin );
     powerup thread maps\mp\zombies\_zm_powerups::powerup_timeout();
 }
 
-//HUD ELEMS
-
-// Point based HUD (hud_points: 0 off, 1 relative, 2 absolute). The monitor builds
-// the HUD when the setting is on and destroys it when it is off, so the menu
-// switches it without a restart. level.score_to_drop exists once the vanilla
-// drop watcher has started.
+/*##############################################################################
+                              Points HUD
+##############################################################################*/
+// Points to the next drop (hud_points: 0 off, 1 relative to the first player's score,
+// 2 absolute, every player's total). Built and destroyed by the setting, so it switches without a
+// restart. Purple once a drop is due. level.score_to_drop exists once the drop watcher runs.
 basegame_points_hud_monitor()
 {
     level endon("end_game");
@@ -455,8 +468,11 @@ basegame_points_hud_monitor()
     }
 }
 
-// The player's character, in every mode of the map. Vanilla's own function runs
-// after setting the index, as the B2 patches do (override_personality_character).
+/*##############################################################################
+                              Character
+##############################################################################*/
+// Wraps level.givecustomcharacters: the chosen characterindex is set, then vanilla's
+// function runs.
 basegame_character_install()
 {
     while(!isDefined(level.givecustomcharacters)) wait 0.05;
@@ -475,8 +491,8 @@ basegame_give_character()
     self [[ level.practice_give_character ]]();
 }
 
-// Each player keeps their own choice: the host the old key, a co-op client its
-// player slot's (2-4). Saved in the host's basegame.cfg.
+// The player's cfg key: player_character for the host, player_character_<slot 2-4>
+// for a co-op client. All saved in the host's basegame.cfg.
 basegame_character_key()
 {
     slot = self getentitynumber() + 1;
@@ -517,16 +533,18 @@ basegame_next_character(last)
     self iprintln("Character applies on restart");
 }
 
+/*##############################################################################
+                              Active Zones HUD
+##############################################################################*/
 // Active zones HUD (hud_active_zones): every zone the zone manager keeps active,
 // one per line. Built and destroyed by the setting, like the other optional HUDs.
 // setTextUnlimited, as the text keeps changing (settext fills the configstrings).
-// A dark box behind it, sized from the text, keeps it readable on bright ground
-// (user, 2026-11-06). HUD text has no measured size, so the box uses the
-// ACTIVE_ZONES_CHAR_WIDTH and ACTIVE_ZONES_LINE_HEIGHT estimates.
-#define ACTIVE_ZONES_CHAR_WIDTH   6
-#define ACTIVE_ZONES_LINE_HEIGHT  14
-#define ACTIVE_ZONES_BOX_MARGIN   4
-#define ACTIVE_ZONES_BOX_ALPHA    0.35
+// A dark box behind it, sized from the text, keeps it readable on bright ground.
+// HUD text has no measured size, so the box uses estimates.
+#define ACTIVE_ZONES_CHAR_WIDTH   6     // Estimated width of one character, HUD units
+#define ACTIVE_ZONES_LINE_HEIGHT  14    // Estimated line height, HUD units
+#define ACTIVE_ZONES_BOX_MARGIN   4     // Box padding around the text, HUD units
+#define ACTIVE_ZONES_BOX_ALPHA    0.35  // Box opacity
 
 basegame_active_zones_hud_monitor()
 {
@@ -553,8 +571,7 @@ basegame_active_zones_hud_monitor()
                 hud.aligny = "top";
                 hud.horzalign = "left";
                 hud.vertalign = "middle";
-                // Moved right and down from (-62, -65) so it clears the timers
-                // (user, 2026-10-29, from a screenshot at 720p).
+                // Clear of the timers.
                 hud.x = 100;
                 hud.y = 30;
                 hud.hidewheninmenu = 1;
@@ -609,12 +626,11 @@ basegame_plain_zone_name(zone)
     return name;
 }
 
-
-
-
-
-//OOOOOOOOOOOOOOOOVERUDDDDDDES
-
+/*##############################################################################
+                              Vanilla overrides
+##############################################################################*/
+// Vanilla watch_for_drop with score_to_drop kept in level.score_to_drop, so the
+// Points HUD can read it.
 basegame_watch_for_drop()
 {
     flag_wait( "start_zombie_round_logic" );
@@ -648,24 +664,21 @@ basegame_watch_for_drop()
 /*##############################################################################
                               Real-run check timing
 ##############################################################################*/
-// Vanilla's periodic checks tick on a fixed rhythm from the map start. Measured
-// with tools\timing_probe.gsc (2026-10-26, map restarts on Origins, Mob and
-// Buried), in run time (the T6 EE Timer's clock, zero when the black screen
-// ends; level.game_start_time):
+// Vanilla's periodic checks tick on a fixed rhythm in run time (ms since the black
+// screen ends, level.game_start_time):
 //   out of playable area   every 3 s at 2.2 s + 0.15 s x character index
 //   zombie despawn         every 10 s at 3.2 s
-#define PRACTICE_OOPA_PHASE_MS     2200
-#define PRACTICE_OOPA_INDEX_MS      150
-#define PRACTICE_DESPAWN_PHASE_MS  3200
+#define PRACTICE_OOPA_PHASE_MS     2200 // First OOPA check, run time ms
+#define PRACTICE_OOPA_INDEX_MS      150 // OOPA offset per character index, ms
+#define PRACTICE_DESPAWN_PHASE_MS  3200 // First despawn check, run time ms
 
-// A mode that starts mid-run (Origins segment starts, Mob plane starts) calls
-// this in its initialize, so those checks behave as in a real run from where it
-// starts:
-//   hold_flag    no checks until it is set (the start's release); undefined: the
+// A mode that starts mid-run calls this in its initialize, so those checks behave
+// as in a real run from where it starts:
+//   hold_flag    no checks until it is set (the start's release), undefined = the
 //                black screen
 //   clock_flag   set when the run clock starts at the start's time
-// Between the two the checks keep their normal period; when the clock starts,
-// each one's next tick waits for the real run's rhythm. Without this, vanilla.
+// Between the two the checks keep their normal period. When the clock starts, each
+// one's next tick waits for the real run's rhythm. Without this call, vanilla timing.
 // The mode initializes both flags (flag_init).
 practice_check_phasing(hold_flag, clock_flag)
 {
@@ -683,7 +696,7 @@ practice_checks_hold()
 
 // The wait between two ticks of a check with this period (seconds) that ticks
 // at run time reference_ms in a real run. Before the clock starts: the period,
-// cut short when it starts; then the first tick waits for the real rhythm and
+// cut short when it starts. Then the first tick waits for the real rhythm and
 // the rest the period. Returns whether the ticks are on that rhythm yet.
 practice_phased_wait(aligned, period, reference_ms)
 {
@@ -703,7 +716,7 @@ practice_phased_wait(aligned, period, reference_ms)
 // period_ms ticks next.
 practice_check_delay(reference_ms, period_ms)
 {
-    // % takes ints only: a float clock start killed the OOPA and despawn threads (live 2026-12-10).
+    // % takes ints only: a float operand kills the calling thread.
     delay_ms = int(reference_ms - (gettime() - level.game_start_time)) % period_ms;
     if(delay_ms < 0) delay_ms += period_ms;
     return delay_ms / 1000.0;
@@ -733,6 +746,9 @@ practice_despawn_wait(aligned)
     return practice_phased_wait(aligned, level.zombie_tracking_wait, PRACTICE_DESPAWN_PHASE_MS);
 }
 
+/*##############################################################################
+                              Out of playable area
+##############################################################################*/
 // Vanilla player_out_of_playable_area_monitor's condition: outside every life
 // brush, and in a kill brush or outside the enabled playable area.
 basegame_out_of_playable_area()
@@ -741,11 +757,10 @@ basegame_out_of_playable_area()
 }
 
 // OOPA Countdown (hud_oopa): a bar filling from each out-of-playable-area check
-// to the next, framed red once a check caught the player out. 1 on: while the
-// player is out of the playable area, or at the map's spot. 2: only at the
-// map's spot (practice_map oopa_hud_spot, self = player; Origins: the R2L trick
-// until trig_zone_bunker_6 fires). No bar before the first check (segment
-// starts hold it until their clock starts).
+// to the next, framed red once a check caught the player out. 1: while the player is
+// out of the playable area, or at the map's spot. 2: only at the map's spot
+// (practice_map oopa_hud_spot). No bar before the first check (phased modes
+// hold it until their release).
 basegame_oopa_hud_monitor()
 {
 	level endon("end_game");
@@ -784,6 +799,8 @@ basegame_oopa_hud_monitor()
 	}
 }
 
+// Vanilla player_out_of_playable_area_monitor. The oopa setting: 0 no kill, 1 kill
+// with the laugh, else kill without it.
 basegame_player_out_of_playable_area_monitor()
 {
 	self notify("stop_player_out_of_playable_area_monitor");
@@ -851,6 +868,9 @@ basegame_player_out_of_playable_area_monitor()
 	}
 }
 
+/*##############################################################################
+                              Speedometer
+##############################################################################*/
 basegame_speedometer()
 {
     self endon("kill_speedometer");
@@ -867,19 +887,21 @@ basegame_speedometer()
     }
 }
 
+// Shows the horizontal speed, coloured green -> yellow -> red across the sprint
+// speed range (cyan in afterlife).
 set_speedometer_color()
 {
-    velocity = int(length(self getvelocity() * (1, 1, 0))); //ignore vertical velocity
+    velocity = int(length(self getvelocity() * (1, 1, 0))); // Horizontal speed only
     self.speedometer setValue(velocity);
 
     if(isdefined( self.afterlife ) && self.afterlife )
     {
-        self.speedometer.color = (0.6, 1.0, 1.0);      //pale cyan
-        self.speedometer.glowcolor = (0.3, 0.8, 1.0);  //cyan glow
+        self.speedometer.color = (0.6, 1.0, 1.0);      // Pale cyan
+        self.speedometer.glowcolor = (0.3, 0.8, 1.0);  // Cyan glow
         return;
     }
 
-    //Speed range for color gradient
+    // Speed range of the colour gradient, units per second
     if(self hasperk("specialty_longersprint"))
     {
         min_speed = 310.0;
@@ -891,7 +913,7 @@ set_speedometer_color()
         max_speed = 350.0;
     }
 
-    //clamp value 0-1
+    // Position in the range, clamped to 0-1
     ratio = (velocity - min_speed) / (max_speed - min_speed);
     ratio = max(0, min(1, ratio));
 
@@ -909,6 +931,10 @@ set_speedometer_color()
 	}
 }
 
+/*##############################################################################
+                              Chat commands
+##############################################################################*/
+// Chat words: save slots, time and map first, then the core words, then the map's.
 say_command_monitor()
 {
 	while(true)
@@ -973,7 +999,13 @@ basegame_say_help()
 	self iprintln(line);
 }
 
-// Unitrigger HUD functions
+/*##############################################################################
+                              Unitrigger HUD
+##############################################################################*/
+// Shows the unitrigger the engine selected for each player: state, entity number,
+// name and type.
+
+// Menu action for the Unitrigger HUD row.
 basegame_toggle_unitrigger_hud()
 {
     level.base_cfg["hud_unitrigger"] = 1 - get_cfg_int("hud_unitrigger");
@@ -1073,7 +1105,10 @@ basegame_unitrigger_debug_text()
     return "^3Unit trigger: " + status + " ^7#" + trigger getentitynumber() + " " + name + " (" + type + ")";
 }
 
-// One owner creates, updates and destroys optional HUDs during gameplay.
+/*##############################################################################
+                              Zombie counter, health and zone HUDs
+##############################################################################*/
+// One owner creates, updates and destroys the zombie counters and health bars.
 basegame_optional_hud_monitor()
 {
     level thread basegame_watch_game_over();
@@ -1116,6 +1151,7 @@ basegame_optional_hud_monitor()
     }
 }
 
+// Health HUD (hud_health): value and bar, with the regen bar below.
 basegame_update_health_bar()
 {
     if(!get_cfg_int("hud_health"))
@@ -1172,7 +1208,7 @@ basegame_update_health_bar()
     self.practice_health_value.x = hud_edge_x("left", -30) + shift;
     self.practice_hud_shift = shift;
 
-    // Downed and game-over players keep 100 health; show them as dead.
+    // Downed and game-over players keep 100 health, so they show as dead.
     alive = self basegame_hud_alive();
     health = 0;
     if(alive) health = self.health;
@@ -1191,7 +1227,6 @@ basegame_update_health_bar()
     self basegame_update_regen_bar();
 }
 
-
 basegame_zone_hud_monitor()
 {
     level endon("end_game");
@@ -1203,6 +1238,7 @@ basegame_zone_hud_monitor()
     }
 }
 
+// Zone HUD (hud_zone): the player's zone as a plain name.
 basegame_update_zone_hud()
 {
     if(!get_cfg_int("hud_zone"))
@@ -1238,8 +1274,8 @@ basegame_update_zone_hud()
     }
 }
 
-
-// Observe damage notifications, including grenade self-damage.
+// Notes the time of the last hit for the regen bar, including grenade self-damage
+// and excluding friendly fire.
 basegame_health_damage_monitor()
 {
     self notify("practice_health_damage_monitor");
@@ -1257,6 +1293,8 @@ basegame_health_damage_monitor()
     }
 }
 
+// Fills from the last hit to the regen start: white for the normal delay, red for
+// the long delay after health fell below the overlay cutoff. Hidden at full health.
 basegame_update_regen_bar()
 {
     if(!isdefined(self.practice_regen_bg))
@@ -1312,7 +1350,6 @@ basegame_update_regen_bar()
     if(fraction > 0) self.practice_regen_fill.alpha = 0.9;
 }
 
-
 basegame_hud_alive()
 {
     // A solo bleed-out ends the game with the player still playing at full health.
@@ -1327,7 +1364,7 @@ basegame_watch_game_over()
     level.practice_game_over = true;
 }
 
-// x offset for the left-side HUD (zone, HP and regen); the map can move it
+// x offset for the left-side HUD (zone, HP and regen). The map can move it
 // around its own HUD icons.
 basegame_hud_left_shift()
 {

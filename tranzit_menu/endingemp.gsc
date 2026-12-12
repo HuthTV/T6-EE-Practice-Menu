@@ -1,3 +1,6 @@
+// Ending EMP mode: the Richtofen lights step on its own, from a frozen setup
+// with the power on and steps A and B done.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -13,33 +16,30 @@
 /*##############################################################################
                               Ending EMP
 ##############################################################################*/
-// The Richtofen ending on its own: power on, the jet gun tower step (A) and the
-// tower kills (B) done, so only the lights step (C) is left. Vanilla
-// richtofen_sidequest_c completes when four powered Denizen lights go out within
-// 5 s of the first (EMP grenades). The player starts by the power station light
-// on round 5 with the Ray Gun in hand, EMPs and every Denizen portal open (user,
-// 2026-11-06) and the first kill drops the Max Ammo. Round 5 has begun by the
-// release, and the run clock starts there at the Start Time setting (custom time
-// only, 7:00 to 15:00). The one split, Lights, records the step's completion.
+// Only the lights step (C) is left: vanilla richtofen_sidequest_c completes when
+// four powered Denizen lights go out within 5 s of the first (EMP grenades). The
+// player starts by the power station light on round 5 with the Ray Gun in hand,
+// EMPs and every Denizen portal open, and the first kill drops the Max Ammo. The
+// run clock starts at release at the Start Time setting. One split, Lights.
 // Settings pick the next four teleports. No save slots.
 //
-// Setup runs frozen and invulnerable at timescale 10, with a deadline. The power
-// switch is built and flipped as in a real game, so the power event runs in full
-// and every light comes on (user, 2026-11-06), which the lights step needs. As
-// vanilla, an EMP in the power room flips it off (zm_transit_emp_detonate).
+// Setup runs frozen and invulnerable at SETUP_TIMESCALE, with a deadline. The
+// power switch is built and flipped as in a real game, so the power event runs in
+// full and every light comes on, which the lights step needs. As vanilla, an EMP
+// in the power room flips the switch off.
 
 #define ENDINGEMP_DEADLINE_MS  180000   // Setup deadline (game time).
 #define ENDINGEMP_PORTAL_RANGE 96       // Start at least this far from the light: within 64 a portal takes the player.
-#define ENDINGEMP_ROUND        5
-#define ENDINGEMP_LIGHT        "powerstation"
-#define ENDINGEMP_TELEPORTS    4
+#define ENDINGEMP_ROUND        5        // Start round.
+#define ENDINGEMP_LIGHT        "powerstation" // Start light (script_noteworthy).
+#define ENDINGEMP_TELEPORTS    4        // Teleport rows in the menu.
 #define ENDINGEMP_ARRIVAL_MS   1500     // The fall from a light after a teleport ends within this.
 #define ENDINGEMP_STEP_MS      5000     // Game time before a power step is forced.
 #define ENDINGEMP_POWER_EVENT_MS 40000  // The power event takes 30 s of game time.
-#define ENDINGEMP_TIME_FIRST   "7:00"   // Start Time limits (user, 2026-11-06).
-#define ENDINGEMP_TIME_LAST    "15:00"
-#define ENDINGEMP_TIME_DEFAULT "11:00"  // The middle, until the route's real time is known.
-#define ENDINGEMP_LIGHTS_NEEDED 4       // Vanilla richtofen_sidequest_c.
+#define ENDINGEMP_TIME_FIRST   "7:00"   // Earliest Start Time.
+#define ENDINGEMP_TIME_LAST    "15:00"  // Latest Start Time.
+#define ENDINGEMP_TIME_DEFAULT "11:00"  // Default Start Time.
+#define ENDINGEMP_LIGHTS_NEEDED 4       // Lights richtofen_sidequest_c needs out.
 
 endingemp_initialize()
 {
@@ -57,7 +57,7 @@ endingemp_initialize()
 
 endingemp_run()
 {
-    setdvar("timescale", SETUP_TIMESCALE); // The highest that works (user, 2026-11-06).
+    setdvar("timescale", SETUP_TIMESCALE); // The highest that works.
     level.zombie_round_start_delay = 0; // Vanilla round_start waits 2 s.
     level thread endingemp_round();
     level thread endingemp_lights_split();
@@ -73,7 +73,7 @@ endingemp_default_cfg()
     settings_ar = practice_custom_time_defaults(settings_ar);
     settings_ar["emp_second_gun"] = 0;  // 0 the starting pistol, 1 MP5.
     settings_ar["emp_bowie"] = 1;
-    settings_ar["emp_light_cooldown"] = 0; // Index into endingemp_cooldowns, 0 vanilla (user, 2026-11-10).
+    settings_ar["emp_light_cooldown"] = 0; // Index into endingemp_cooldowns, 0 vanilla.
     settings_ar = tranzit_teleport_defaults(settings_ar);
     return settings_ar;
 }
@@ -89,6 +89,10 @@ endingemp_build_menu(root)
         tranzit_teleport_menu(settings);
 }
 
+/*##############################################################################
+                              Setup
+##############################################################################*/
+// Frozen and invulnerable: loadout, portals, power, start spot, round, then release.
 endingemp_setup()
 {
     self endon("disconnect");
@@ -110,7 +114,7 @@ endingemp_setup()
 
     iprintln("Ending setup: round");
     while(!flag("endingemp_round_started") && gettime() < deadline) wait 0.05;
-    // Full speed until the first zombie is on the map (user, 2026-11-06).
+    // Full speed until the first zombie is on the map.
     while(!get_current_zombie_count() && gettime() < deadline) wait 0.05;
 
     setdvar("timescale", 1);
@@ -130,8 +134,11 @@ endingemp_setup()
     if(get_cfg_int("emps_max")) level.zombie_vars["zombie_drop_item"] = 1;
 }
 
+/*##############################################################################
+                              Light messages and cooldown
+##############################################################################*/
 // A chat line for every light an EMP puts out, with the step's count, and when one
-// comes back on (user, 2026-11-10). A thread per light, so two in one blast both show.
+// comes back on. A thread per light, so two in one blast both show.
 endingemp_light_messages()
 {
     level thread endingemp_light_on_messages();
@@ -180,6 +187,7 @@ endingemp_cooldowns()
     return array(90, 30, 10, 5);
 }
 
+// Applies the Light Cooldown setting, polled so menu changes take effect at once.
 endingemp_cooldown_watch()
 {
     cooldowns = endingemp_cooldowns();
@@ -192,7 +200,10 @@ endingemp_cooldown_watch()
     }
 }
 
-// The switch built and flipped, then waits for the power event (30 s of game time)
+/*##############################################################################
+                              Power
+##############################################################################*/
+// Builds and flips the switch, then waits for the power event (30 s of game time)
 // and for every light. Vanilla's own electricswitch and powerevent do the rest.
 // Each step has a forced fallback, so a stalled step cannot leave the lights off.
 endingemp_power(deadline)
@@ -252,7 +263,7 @@ endingemp_force_lights()
 }
 
 // What finishing the last piece at the table does, with the three pieces taken off
-// the map and the switch's models shown (vanilla onuseplantobject_powerswitch).
+// the map and the switch's models shown (as vanilla onuseplantobject_powerswitch).
 endingemp_build_switch()
 {
     switch_stub = undefined;
@@ -274,6 +285,9 @@ endingemp_build_switch()
     level thread maps\mp\zombies\_zm_unitrigger::unregister_unitrigger(switch_stub);
 }
 
+/*##############################################################################
+                              Round, loadout and start spot
+##############################################################################*/
 // The flag goes up when the round has begun: level.round_number changes seconds
 // before that, in the break before the round.
 endingemp_round()
@@ -323,8 +337,7 @@ endingemp_open_portals()
     wait 1; // The hole rises out of the ground for 1 s.
 }
 
-// On the path node nearest the start light, facing it. The spot is printed so a
-// good one can be hardcoded later.
+// On the path node nearest the start light, facing it. Prints the spot to the console.
 endingemp_place()
 {
     light = tranzit_light(ENDINGEMP_LIGHT);
@@ -342,6 +355,9 @@ endingemp_place()
     self setplayerangles((0, facing[1], 0));
 }
 
+/*##############################################################################
+                              Split and vanilla overrides
+##############################################################################*/
 endingemp_lights_split()
 {
     level endon("end_game");
@@ -393,8 +409,8 @@ endingemp_richtofen_sidequest()
 {
     level endon( "power_turned_off" );
 
-    //MODIFIED: a Richtofen completion in the last game (player stat, read by
-    // sidequest_main) does not block the practice.
+    //MODIFIED: ignores a Richtofen completion in the last game (player stat read
+    // by sidequest_main) and starts with steps A and B done.
     if ( !flag( "power_on" ) )
         return;
 

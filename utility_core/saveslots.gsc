@@ -1,12 +1,12 @@
+// Save slots: named copies of a mode's settings in the Presets menu, with chat
+// commands slot, save and load.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 
-/*##############################################################################
-                              Save slots
-##############################################################################*/
 // Every mode with a settings menu has SAVESLOT_COUNT saved copies of its
 // settings, one cfg file each next to the mode's own (O_PRAC/prewind_slot1.cfg).
 // A slot file holds the mode cfg's keys plus slot_name, the name given in chat.
@@ -14,20 +14,20 @@
 //
 // Only the mode cfg is saved. The HUD and general settings in basegame.cfg are
 // shared by every mode and stay as they are. Loading lays the slot over the mode's
-// defaults (a setting added after the save keeps its default), saves that as the
+// defaults (a setting missing from the slot keeps its default), saves that as the
 // mode cfg and restarts the map, so every setting applies.
 //
 // Slot 1 starts with the mode's defaults, called Default, unless the mode fills it
-// itself (Fullgame's Normal 29 RNG). Restore Defaults puts it back.
+// itself. Restore Defaults puts it back.
 //
-// A slot's row is green with a star while the mode's settings match that slot, so it
-// shows what is loaded and goes the moment a setting changes (user, 2026-11-06).
-//
-// Chat "slot <n> <name>" names slot n of the current mode, "slot <n>" clears it.
-#define SAVESLOT_COUNT      4
-#define SAVESLOT_NAME_MAX   16  // Longer names run past the menu's right edge.
-#define SAVESLOT_DEFAULT_NAME   "Default"
+// A slot's row is green with a star while the mode's settings match that slot.
+#define SAVESLOT_COUNT          4           // Slots per mode.
+#define SAVESLOT_NAME_MAX       16          // Characters. Longer names run past the menu's right edge.
+#define SAVESLOT_DEFAULT_NAME   "Default"   // Name of slot 1 when it holds the mode's defaults.
 
+/*##############################################################################
+                              Menu
+##############################################################################*/
 // ">Slot n" rows of Presets, above Restore Defaults.
 add_saveslots_menu()
 {
@@ -60,6 +60,9 @@ saveslots_available()
 	return isDefined(level.mode_cfg_str) && isDefined(self.menu) && isDefined(self.menu.option_text["mapsettings"]);
 }
 
+/*##############################################################################
+                              Slot files
+##############################################################################*/
 // "O_PRAC/prewind.cfg" gives "O_PRAC/prewind_slot1.cfg".
 saveslot_file(slot)
 {
@@ -68,8 +71,7 @@ saveslot_file(slot)
 }
 
 // Read from the file every time: the file is the only copy, so the menu, Load
-// and a chat rename always see the same slot (a copy kept per map load showed a
-// renamed and saved slot as empty, user 2026-11-02).
+// and a chat rename always see the same slot.
 saveslot_get(slot)
 {
 	saved = [];
@@ -96,7 +98,7 @@ saveslot_put_default()
 }
 
 // Whether the mode's settings are what loading this slot gives: the slot over the
-// defaults. Keys only an old file holds do not count.
+// defaults. Slot keys the defaults lack do not count.
 saveslot_is_active(saved)
 {
 	foreach(key in getarraykeys(level.mode_cfg_defaults))
@@ -129,7 +131,11 @@ saveslot_title(slot)
 	return "Slot " + slot + " (" + name + ")";
 }
 
-// Overwriting a slot that holds settings asks once (leaving the row cancels it).
+/*##############################################################################
+                              Save and load
+##############################################################################*/
+// Saves the mode's settings, keeping the slot's name. The menu confirms an
+// overwrite of a slot that holds settings.
 saveslot_save(slot)
 {
 	name = saveslot_name(saveslot_get(slot));
@@ -142,6 +148,7 @@ saveslot_save(slot)
 	self refresh_menu();
 }
 
+// Lays the slot over the mode's defaults, writes the mode cfg and restarts the map.
 saveslot_load(slot)
 {
 	saved = saveslot_get(slot);
@@ -159,14 +166,18 @@ saveslot_load(slot)
 	self set_gamemode(level.gamemode);
 }
 
+/*##############################################################################
+                              Chat commands
+##############################################################################*/
 saveslot_rename_help(slot)
 {
 	self iprintln("Type in chat: ^3slot " + slot + " <name>^7 (up to " + SAVESLOT_NAME_MAX + " characters)");
 	self iprintln("^3slot " + slot + "^7 alone clears the name");
 }
 
-// Chat "slot <n> <name>". Gets the message as typed, so the name keeps its case.
-// Returns whether the message was this command.
+// Chat "slot <n> [name]" names or clears, "save <n> [name]" saves, "load <n or name>"
+// loads. Gets the message as typed, so the name keeps its case. Returns whether the
+// message was one of these commands.
 saveslot_say_command(message)
 {
 	words = strtok(message, " ");
@@ -232,7 +243,7 @@ saveslot_say_usage(command)
 	}
 }
 
-// The slot number word says, or 0.
+// The slot number word names, or 0 if it is not one.
 saveslot_number(word)
 {
 	slot = int(word);
@@ -240,7 +251,7 @@ saveslot_number(word)
 	return slot;
 }
 
-// The slot called name, or 0.
+// The slot called name (any case), or 0.
 saveslot_find(name)
 {
 	for(slot = 1; slot <= SAVESLOT_COUNT; slot++)

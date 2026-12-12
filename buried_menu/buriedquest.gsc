@@ -1,3 +1,6 @@
+// Quest settings shared by Buried's modes: tunnel sign roles, wisp forks,
+// lantern teleports and the maze switches, with the vanilla overrides they drive.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -9,8 +12,8 @@
 /*##############################################################################
                               Buried quest settings
 ##############################################################################*/
-// Rows every mode with the quest uses: the signs each side punches (yes or random,
-// user 2026-11-10), Richtofen's wisp forks and Maxis's lantern teleports.
+// Rows every mode with the quest uses: the signs each side punches (yes or
+// random), Richtofen's wisp forks and Maxis's lantern teleports.
 
 buried_quest_install()
 {
@@ -271,12 +274,12 @@ buried_gl_lantern_move( s_current )
 /*##############################################################################
                               Maze switches
 ##############################################################################*/
-// Richtofen's maze lever step (zm_buried_sq_ip). Lever n sits on the wall of
-// the n-th blocker of the maze's active layout (a lever with no wall in the
-// layout stays at its own struct). Each maze change re-places the levers and
-// rolls their side, a wrong attempt resets them, the solution order is rolled
-// once when the step starts. Settings go by colour, the lever's model (struct
-// order is blue, green, red, yellow, logged live 2026-11-05).
+// Richtofen's maze lever step. Lever n sits on the wall of the n-th blocker of
+// the maze's active layout (a lever with no wall in the layout stays at its own
+// struct). Each maze change re-places the levers and rolls their side, a wrong
+// attempt resets them, the solution order is rolled once when the step starts.
+// Settings go by colour, read from the lever's model (struct order is blue,
+// green, red, yellow).
 
 // In menu order.
 buried_switch_colors()
@@ -313,7 +316,7 @@ buried_lock_maze()
 
 // is_flip for the lever of that colour on a wall whose right vector is v_right. Side
 // N / W puts the lever on the north face of an east-west wall or the west face
-// of a north-south wall (north = +y, east = +x, to confirm in game).
+// of a north-south wall (north = +y, east = +x). Random rolls 0 or 1.
 buried_lever_flip(color, v_right)
 {
     side = get_cfg_int("switch_side_" + color);
@@ -471,8 +474,8 @@ buried_maze_menu(menu)
         add_cfg_choice(menu, labels[i] + " Order", "switch_order_" + colors[i], array("random", "1st", "2nd", "3rd", "4th"));
 }
 
-// The chosen layout up at once instead of from the next maze change (Maze Prac, set
-// while the player is frozen): one vanilla change onto the locked one-layout list.
+// Puts the locked layout up at once instead of at the next maze change: one
+// vanilla change onto the one-layout list. Needs buried_lock_maze first.
 buried_maze_apply_now()
 {
     if(!get_cfg_int("maze_layout") || !isdefined(level._maze)) return;

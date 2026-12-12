@@ -1,3 +1,5 @@
+// Staff puzzle RNG settings: menu rows and the vanilla overrides that apply them
+// (Ice code, Wind rings, Fire torches, Crazy Place walls).
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,7 +13,7 @@
 ##############################################################################*/
 // Settings that force the random parts of the staff puzzles. Each puzzle's RNG is
 // offered by the modes that still have it ahead, from the first puzzle the mode
-// passes to puzzle_rng_install (PUZZLE_RNG_* in oprac.gsh):
+// passes to puzzle_rng_install (PUZZLE_RNG_*):
 //   Ice code       Fullgame, Pre-Ice, Post-Ice, Panzerstart
 //   Wind rings     the same, Pre-Wind, Post-Wind
 //   Fire torches   the same, Pre-Fire, Post-Fire
@@ -79,7 +81,7 @@ puzzle_rng_build_menus(parent)
     if(puzzle_rng_shows("ice"))
     {
         ice = add_submenu(parent, "ice_code", "Ice Code " + puzzle_rng_ice_summary(), "Ice Code");
-            // Row = a tile, left to right as seen from the shooting spot; value =
+            // Row = a tile, left to right as seen from the shooting spot, value =
             // which shot of the code it is. 1 6 5 4 3 2 is the optimal order.
             for(tile = 1; tile <= 6; tile++)
             {
@@ -95,8 +97,8 @@ puzzle_rng_build_menus(parent)
     {
         wind = add_submenu(parent, "wind_rings", "Wind Rings " + puzzle_rng_wind_summary(), "Wind Rings");
             // Shots each ring needs. The game gives every ring 1 to 3, so one shot
-            // on all four is possible (4 shots in all, the least). Rows inner to
-            // outer, as the summary (user, 2026-11-29). Keys stay outer = 1.
+            // on all four (4 in all) is the least. Rows inner to outer, as the
+            // summary. Keys number outer = 1.
             labels = array("Outer", "Ring 2", "Ring 3", "Inner");
             names = array("random", "1 shot", "2 shots", "3 shots");
             for(ring = 4; ring >= 1; ring--)
@@ -109,9 +111,8 @@ puzzle_rng_build_menus(parent)
     {
         fire = add_submenu(parent, "fire_torches", "Fire Torches " + puzzle_rng_fire_summary(), "Fire Torches");
             // One row per torch group that has a choice (the game picks one of its
-            // two candidates at random). The torch numbers of the three pairs are the
-            // user's (2026-10-29): in map order 11 5 9 7 3 6, taken as three groups of
-            // two candidates. If a number lights the other torch, swap the pair.
+            // candidates at random). Two-candidate groups are named by the runners'
+            // torch numbers, in map order 11 / 5, 9 / 7, 3 / 6.
             numbers = array(array(11, 5), array(9, 7), array(3, 6));
             keys = [];
             row = 0;
@@ -138,7 +139,7 @@ puzzle_rng_build_menus(parent)
     }
     if(puzzle_rng_has("chamber"))
     {
-        // Per visit to the Crazy Place (see the Crazy Place walls section), up to two
+        // Per visit to the Crazy Place (see Crazy Place walls below), up to two
         // staffs to clear. The wall never lands on a cleared staff during the visit.
         walls = add_submenu(parent, "chamber_walls", "Crazy Place Walls", "Walls");
             names = puzzle_rng_chamber_names();
@@ -156,10 +157,13 @@ puzzle_rng_build_menus(parent)
     }
 }
 
-// The optimal torches 7, 5 and 3 (user, 2026-11-02): 5 of the 11 / 5 pair, 7 of
-// 9 / 7 and 3 of 3 / 6, as candidates of the torch rows (1 based, row order). The
-// groups that have a choice are known once fire_puzzle_2_init ran (map load), so
-// before that cfg is returned unchanged.
+/*##############################################################################
+                              Presets and row summaries
+##############################################################################*/
+// The optimal torches 7, 5 and 3: 5 of the 11 / 5 pair, 7 of 9 / 7 and 3 of
+// 3 / 6, as candidates of the torch rows (1 based, row order). The groups that
+// have a choice are known once fire_puzzle_2_init ran (map load), before that
+// cfg is returned unchanged.
 puzzle_rng_fire_optimal(cfg)
 {
     if(!isdefined(level.puzzle_fire_sizes)) return cfg;
@@ -182,9 +186,8 @@ puzzle_rng_fire_set_optimal()
     self refresh_menu();
 }
 
-// The best staff puzzle RNG (Full Game presets other than Normal 29 rng, user
-// 2026-11-02): Ice code 1 6 5 4 3 2, every Wind ring 1 shot, the route's
-// Crazy Place walls, torches 7 5 3.
+// The best staff puzzle RNG: Ice code 1 6 5 4 3 2, every Wind ring 1 shot,
+// the route's Crazy Place walls, torches 7 5 3.
 puzzle_rng_best(cfg)
 {
     cfg["ice_tile_1"] = 1;
@@ -194,8 +197,7 @@ puzzle_rng_best(cfg)
     return puzzle_rng_fire_optimal(cfg);
 }
 
-// The staffs each route visit clears (user, 2026-11-02), element numbers as the
-// walls settings (1 Fire, 2 Wind, 3 Lightning, 4 Ice, 0 none).
+// The staffs each route visit clears, element numbers as the walls settings (1 Fire, 2 Wind, 3 Lightning, 4 Ice, 0 none).
 puzzle_rng_route_walls(cfg)
 {
     walls = array(
@@ -217,7 +219,7 @@ puzzle_rng_route_walls(cfg)
     return cfg;
 }
 
-// Submenu row summaries (user, 2026-11-29): each setting in row order, set values in the value colour,
+// Submenu row summary: each setting in row order, set values in the value colour,
 // PUZZLE_RNG_RANDOM_MARK (white) for random, in white square brackets: "Ice Code [1 ? 5 4 ? 2]".
 puzzle_rng_summary(values)
 {
@@ -239,7 +241,7 @@ puzzle_rng_ice_summary()
     return puzzle_rng_summary(values);
 }
 
-// Shots per ring, inner to outer (user, 2026-11-29).
+// Shots per ring, inner to outer.
 puzzle_rng_wind_summary()
 {
     values = [];
@@ -318,10 +320,9 @@ puzzle_rng_ice_random()
 
 // Vanilla change_ice_gem_value picks a random unsolved tile as the next answer. A
 // wrong shot flips every tile back, so the shot being asked for is the number of
-// tiles solved since then, plus one. Tiles are numbered by x, smallest first, the
-// way the MP40 tile clue counts them (shared_mp40_tile_clue), so the numbers match
-// what runners already read. A shot with no setting, or whose tile is already
-// solved, picks randomly as vanilla does.
+// tiles solved since then, plus one. Tiles are numbered by x, smallest first, as
+// the MP40 tile clue counts them (shared_mp40_tile_clue). A shot with no setting,
+// or whose tile is already solved, picks randomly as vanilla does.
 puzzle_rng_change_ice_gem_value()
 {
     ice_gem = getent("ice_chamber_gem", "targetname");
@@ -349,6 +350,7 @@ puzzle_rng_ice_sorted()
     return ordered;
 }
 
+// The tile whose setting asks for the current shot, else a random unsolved one.
 puzzle_rng_next_ice_tile()
 {
     ordered = puzzle_rng_ice_sorted();
@@ -391,6 +393,7 @@ puzzle_rng_ring_number(ring)
     return int(tokens[tokens.size - 1]);
 }
 
+// Vanilla ceiling_ring_randomize with the ring's saved shot count (0 random).
 puzzle_rng_ceiling_ring_randomize()
 {
     shots = 1 + randomint(3);
@@ -457,16 +460,17 @@ puzzle_rng_fire_puzzle_2_init()
 // crystal has been picked up (vanilla changes no wall before that) and ends when
 // the chamber is empty. Visits are counted from 1 for the whole game. For each of
 // the first 8 (or one per level.puzzle_rng_visit_labels) the menu has two staffs
-// to clear. The wall never lands on a cleared
-// staff during that visit; it goes between the others, so with two cleared it goes
-// back and forth between the other two. A visit with nothing cleared, and every
-// visit after the last, is vanilla random. The settings are read at every change,
-// so a menu change applies at the next one.
+// to clear. The wall never lands on a cleared staff during that visit, it goes
+// between the others, so with two cleared it goes back and forth between the
+// other two. A visit with nothing cleared, and every visit after the last, is
+// vanilla random. The settings are read at every change, so a menu change
+// applies at the next one.
 // Timing is vanilla: a change as soon as a visit starts if the last one is older
 // than its wait, otherwise when that wait ends. The one addition: if the wall left
 // from the last visit is a staff this visit clears, it changes at once.
-// The route's Crazy Place visits (user, 2026-11-02). Full Game and the segment
-// starts set level.puzzle_rng_visit_labels to these before their cfg loads.
+
+// The route's Crazy Place visits. Full Game and the segment starts set
+// level.puzzle_rng_visit_labels to these before their cfg loads.
 puzzle_rng_route_visit_labels()
 {
     return array("Ice Gem", "Ice Code", "Wind Gem", "Wind Puzzle", "Fire Gem", "Fire Kills", "Fire Place", "Piano", "Upgrade", "Raise Hell");
@@ -496,7 +500,7 @@ puzzle_rng_visit_count()
 
 // Row text "1. Ice gem" when the mode names its visits (set before its cfg
 // loads), else "Visit 1". Only the number takes the cursor colour: the ^7 keeps
-// the name and the cleared staffs' brackets and commas white (user, 2026-11-02).
+// the name and the cleared staffs' brackets and commas white.
 puzzle_rng_visit_row(visit)
 {
     if(isdefined(level.puzzle_rng_visit_labels)) return visit + ".^7 " + level.puzzle_rng_visit_labels[visit - 1];
@@ -537,7 +541,7 @@ puzzle_rng_chamber_is_cleared(cleared, element)
     return false;
 }
 
-// " [Fire, Ice]" for the row of a visit that clears staffs, else "" (square, user 2026-11-29).
+// " [Fire, Ice]" for the row of a visit that clears staffs, else "".
 puzzle_rng_visit_text(visit)
 {
     names = puzzle_rng_chamber_names();

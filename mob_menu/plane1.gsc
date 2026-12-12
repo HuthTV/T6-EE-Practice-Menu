@@ -1,3 +1,6 @@
+// Plane I mode: round 3 with 1 to 6 zombies, the route done up to the first
+// plane and every plane part in hand, with a set drop cycle and points.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -8,17 +11,10 @@
 #include scripts\zm\mob_menu\planeutil;
 #inline scripts\zm\mob_menu\mob;
 
-/*##############################################################################
-                              Plane 1
-##############################################################################*/
-// The old M-Practice Plane 1 segment: round 3 with 1 to 6 zombies, the route
-// done up to the first plane and every plane part in hand, with the drop cycle
-// and points the old tool set.
-
-#define PLANE1_ROUND  3
+#define PLANE1_ROUND        3        // Default and lowest start round.
 #define PLANE1_TIME_FIRST   "4:30"   // Plane Time presets: the route's boarding window,
-#define PLANE1_TIME_LAST    "6:30"   // every 5 s; default in the middle (user,
-#define PLANE1_TIME_DEFAULT "5:30"   // 2026-10-14).
+#define PLANE1_TIME_LAST    "6:30"   // every 5 s, default in the middle.
+#define PLANE1_TIME_DEFAULT "5:30"
 
 plane1_initialize()
 {
@@ -52,7 +48,7 @@ plane1_build_menu(root)
 plane1_default_cfg()
 {
     settings_ar = [];
-    settings_ar["docks_souls"] = 0;     // 0: 4 to 6 at random (old "Plane 1 fills").
+    settings_ar["docks_souls"] = 0;     // 0: 4 to 6 at random.
     settings_ar["prebuilt_plane"] = 1;   // Built and ready to board.
     settings_ar = mob_plane_default_cfg(settings_ar, PLANE1_ROUND, START_ZOMBIES_RANDOM);
     return settings_ar;
@@ -64,8 +60,8 @@ plane1_docks_souls_text()
     return "random 4-6";
 }
 
-// Old M-Practice plane1_drop, unchanged: a nuke second in the drop cycle, the
-// cycle index at 3, and points a little short of the next point drop.
+// At release: a nuke second in the drop cycle, the cycle index at 3, and points
+// a little short of the next point drop.
 plane1_drops()
 {
     drops = array_randomize(array("full_ammo", "insta_kill", "double_points", "fire_sale"));

@@ -1,3 +1,5 @@
+// The practice menu shared by every map: menu tree, row builders, settings rows,
+// input loop, drawing and the core cheat actions.
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -14,8 +16,8 @@
                               Menu panel layout
 ##############################################################################*/
 // HUD units from the screen center
-#define MENU_X              250     // Left edge 146, right edge 354.
-#define MENU_Y              -64     // Bottom edge 34.5: the last row's bar touches the border.
+#define MENU_X              250     // Panel center x. Edges at 146 and 354.
+#define MENU_Y              -64     // Panel center y. Bottom edge 34.5, where the last row's cursor bar meets the border.
 #define MENU_WIDTH          208
 #define MENU_HEIGHT         157
 #define MENU_BORDER         2
@@ -24,58 +26,54 @@
 #define MENU_BOTTOM         (MENU_Y + MENU_HEIGHT / 2)
 #define MENU_HEADER_Y       -150
 #define MENU_HEADER_HEIGHT  18
-#define MENU_HEADER_TEXT_Y  (MENU_HEADER_Y - 1) // High enough that a g stays on the header: black on the black panel it looks cut off.
+#define MENU_HEADER_TEXT_Y  (MENU_HEADER_Y - 1) // Raised so a descender stays on the header, not on the black panel.
 
-#define MENU_ROWS           9
+#define MENU_ROWS           9       // Visible rows.
 #define MENU_FIRST_ROW_Y    -132
-#define MENU_ROW_SPACING    17      // The font's own line height: all rows are one text.
+#define MENU_ROW_SPACING    17      // The rows' font line height: all rows are one text.
 
-// Plain text shows a percent sign as a dot (exe I_CleanChar) and only a hud label
-// keeps it (chat test, live 2026-11-06). So a row written "3% Drops" draws the "3%"
-// as a label on its own element, the text leaves room for it, and only rows on
-// screen cost an element.
-#define MENU_PERCENT_PAD    "      "  // Wider than "3%" in the rows' font: 4 overlapped (live 2026-11-06).
+// Plain text shows a percent sign as a dot, only a hud label keeps it. A row written
+// "3% Drops" draws the "3%" as a label on its own element and the text leaves room
+// for it. Only rows on screen cost an element.
+#define MENU_PERCENT_PAD    "      "  // Wider than "3%" in the rows' font.
 
-// Holding frag on a long row. The action slot buttons cannot repeat: they read true
-// for one frame however long the key is held (live 2026-11-05). Frag reads as held,
-// and is free while the menu blocks offhands.
+// Holding frag repeats a long row. Action slot buttons read true for one frame however
+// long the key is held, so they cannot repeat. Frag reads as held and is free while
+// the menu blocks offhands.
 #define MENU_HOLD_VALUES    10      // A row with this many values or more repeats.
 #define MENU_HOLD_DELAY     400     // Milliseconds held before the first repeat.
 #define MENU_HOLD_STEP      100     // Milliseconds between repeats.
-#define MENU_HOLD_LABEL     "REPEAT" // Controls box text for frag held on a row that repeats (menu_row_repeats).
-#define MENU_SELECT_LABEL   "SELECT" // and for frag on any other row: it acts as Enter.
+#define MENU_HOLD_LABEL     "REPEAT" // Controls box text for frag on a row that repeats (menu_row_repeats).
+#define MENU_SELECT_LABEL   "SELECT" // Controls box text for frag on any other row, where it acts as Enter.
 
-// Two presses on a row that asks first must be this far apart, so a double tap
-// cannot pass (milliseconds).
-#define MENU_ARM_DELAY      300
+#define MENU_ARM_DELAY      300     // Milliseconds between the two presses of a confirm row, so a double tap cannot pass.
 
 #define MENU_HELP_WIDTH     MENU_WIDTH
 #define MENU_HELP_HEIGHT    83
-#define MENU_HELP_GAP       4       // Between the panel and the box under it.
+#define MENU_HELP_GAP       4       // Between the panel and the controls box under it.
 #define MENU_ICON_SIZE      56
-#define MENU_ICON_DROP      6       // The emblem sits this far below the box's middle, clear of the list position (user, 2026-11-29).
+#define MENU_ICON_DROP      6       // Emblem offset below the controls box's middle, clear of the list position.
 
 #define MENU_CURSOR_ALPHA   .45
 #define MENU_CURSOR_HEIGHT  17
 
 #define MENU_TEXT_COLOR        (1, 1, 1)
-#define MENU_TAG_COLOR         "^3"    // Start Location tags: the value colour (user, 2026-11-29: not purple)
-#define MENU_LIVE_COLOR        "^1"    // [live]: red (user, 2026-11-29)
-// The tag column's left edge: just past the widest mode name with a tag, Post-Lightning (user, 2026-11-29), so it
-// stays put while scrolling. An estimate from the rows' font (about 5.8 units a character): tune it by eye.
+#define MENU_TAG_COLOR         "^3"    // Start Location tags, the value colour.
+#define MENU_LIVE_COLOR        "^1"    // [live] tag.
+// Tag column left edge: just past the widest mode name with a tag (Post-Lightning), so it
+// stays put while scrolling. Estimated from the rows' font, about 5.8 units a character.
 #define MENU_TAG_X             (MENU_LEFT + 96)
 #define MENU_BACKGROUND_COLOR  (0, 0, 0)
 
 /*##############################################################################
                               Menu tree
 ##############################################################################*/
-// Builds every menu. Builds again after change, so labels always show current values.
-// The root keeps one order in every mode (root_menu_order). Presets exists before the
-// mode builds, so a mode can add its own presets above the save slots.
+// Builds every menu. Rebuilt after every change, so labels show current values.
+// Presets exists before the mode builds, so a mode can add presets above the save slots.
 build_menu_tree()
 {
 	root = self.menu.root;
-	// The cfg keys each row's label reads (create_option), for the Reset All rows.
+	// Collects the cfg keys each row's label reads (create_option), for the Reset All rows.
 	self.menu.built = [];
 	level.menu_key_log = [];
 	create_menu(root, undefined, level.mode.label);
@@ -96,16 +94,14 @@ build_menu_tree()
 	self sort_root_menu();
 }
 
-// The root rows in the order of common use, by menu id. A root menu that ends up
-// empty is hidden (sort_root_menu), so each mode shows only the menus it has.
+// Root rows by menu id, in order of common use. An empty root menu is hidden (sort_root_menu).
 root_menu_order()
 {
-	// Cheats under Settings, Voice Lines right above HUD (user, 2026-11-29).
 	return array("gamemodes", "mapsettings", "cheats", "loadout", "puzzles", "special_ai", "randomness", "victis", "teleport", "afterlife", "tomahawk", "voicelines", "HUD", "presets", "general");
 }
 
-// Stable sort of the root menu's rows by root_menu_order, leaving out submenus with
-// no rows. Rows that are not a submenu keep the rank of an unlisted menu.
+// Stable sort of the root rows by root_menu_order, dropping empty submenus. Unlisted
+// submenus and plain rows rank right after the mode's Settings menu, confirm rows last.
 sort_root_menu()
 {
 	root = self.menu.root;
@@ -137,7 +133,7 @@ sort_root_menu()
 		sorted[pos] = row;
 	}
 
-	// Every per-row array moves with its row (a Settings row's right-hand tag, hold and frag actions).
+	// Every per-row array moves with its row.
 	foreach(field in array("text", "func", "arg1", "arg2", "right", "live", "keys", "hold_func", "hold_label", "frag_func", "frag_label"))
 	{
 		old = self menu_row_field(field, root);
@@ -148,7 +144,7 @@ sort_root_menu()
 	}
 }
 
-// A per-row array of menu by name (sort_root_menu).
+// A per-row array of menu by field name, for sort_root_menu.
 menu_row_field(field, menu)
 {
 	switch(field)
@@ -189,11 +185,12 @@ menu_row_field_set(field, menu, rows)
 /*##############################################################################
                               Reset All rows
 ##############################################################################*/
-// Loadout & Items, Puzzles & Map State, Special AI and RNG end with Reset All to Default (user, 2026-11-29): every
-// mode setting a row under that menu shows, its submenus included, goes back to the mode's default. A row's keys are
-// the cfg keys read while its label was built (get_cfg_int and get_cfg_float log them, create_option takes them) plus
-// a key or key array it acts on. A key that a row outside the menu also reads (a Start Location read while building)
-// is left alone, so the reset never moves a setting the menu does not own. Applies on restart, as any setting.
+// The menus in reset_menu_ids end with Reset All to Default: every mode setting shown
+// under that menu, submenus included, goes back to the mode's default. A row's keys are
+// the cfg keys read while its label was built (logged by get_cfg_int and get_cfg_float,
+// taken by create_option) plus the key or key array it acts on. A key also read by a
+// row outside the menu is left alone, so the reset never moves a setting the menu does
+// not own. Applies on restart, as any mode setting.
 reset_menu_ids()
 {
 	return array("loadout", "puzzles", "special_ai", "randomness");
@@ -244,6 +241,7 @@ menu_is_under(menu, category)
 	return false;
 }
 
+// Sets keys back to the mode defaults and saves the mode cfg.
 menu_reset_keys(keys, title)
 {
 	foreach(key in keys)
@@ -253,10 +251,13 @@ menu_reset_keys(keys, title)
 	self refresh_menu();
 }
 
+/*##############################################################################
+                              Root submenus and confirm rows
+##############################################################################*/
 build_modes_menu(root)
 {
 	modes = add_submenu(root, "gamemodes", "Practice Modes", "Modes");
-	// Setups are written for one player: co-op gets the first mode, Fullgame (user, 2026-11-06).
+	// Setups are written for one player: co-op lists only the first mode, Fullgame.
 	count = level.modes.size;
 	if(get_players().size > 1) count = 1;
 	for(i = 0; i < count; i++)
@@ -264,8 +265,8 @@ build_modes_menu(root)
 		mode = level.modes[i];
 		if(mode_is_implemented(mode))
 		{
-			// "Pre-Ice   [floor]   [live]": the Start Location it loads with (mode_location_tag) in the tag column,
-			// [live] at the right edge (user, 2026-11-29).
+			// "Pre-Ice   [floor]   [live]": the Start Location it loads with (mode_location_tag)
+			// in the tag column, [live] at the right edge.
 			live = gamemode_live_tag(mode.name);
 			location = mode_location_tag(mode);
 			create_option(modes, mode.label, ::set_gamemode, mode.name);
@@ -279,20 +280,19 @@ build_modes_menu(root)
 	}
 }
 
-// Last row of Presets, for a mode with settings (every mode builds them as "mapsettings").
-// It deletes the mode's saved cfg and writes a new one from the defaults, so every
-// setting of the mode resets, not only that menu's, and keys left by older
-// versions go too. It asks once before doing it.
+// Last root row, for a mode with a Settings menu ("mapsettings"). Deletes the mode's
+// saved cfg and writes a new one from the defaults, so every mode setting resets and
+// stale keys go too. Asks once first.
 add_restore_defaults_option()
 {
 	if(!isDefined(self.menu.option_text["mapsettings"]) || !isDefined(level.mode_cfg_defaults)) return;
-	// In the main menu, its last row (user, 2026-11-29: was the last row of Presets).
 	create_confirm_option(self.menu.root, "Restore " + level.mode.label + " Defaults", "Confirm Restore Defaults", ::restore_mode_defaults);
 }
 
-// A row that asks first: the first press arms it, a second press runs func.
-// Leaving the row cancels (menu_disarm). label and func stay with the row, keyed by
-// menu and label, because a row carries only two arguments.
+// A row that asks first: the first press arms it and shows confirm_label, a second
+// press runs func(arg1, arg2). Leaving the row disarms it (menu_disarm). func and its
+// arguments are kept in self.menu.confirm keyed by menu and label, as a row carries
+// only two arguments.
 create_confirm_option(menu, label, confirm_label, func, arg1, arg2)
 {
 	id = menu + "/" + label;
@@ -359,10 +359,9 @@ timer_last_split_fixed()
 	self iprintln("The last split always shows");
 }
 
-// Loads another map's classic game with Plutonium's zmmap (user, 2026-11-04: a
-// plain map command with the gametype dvars gives the Victis maps no session
-// with permaperks). Each map's practice script loads with its map, so the new
-// map opens with its own menu when that map's script is installed.
+// Loads another map's classic game with Plutonium's zmmap. A plain map command with
+// the gametype dvars gives the Victis maps no session with permaperks. The new map
+// opens with its own menu only when that map's practice script is installed.
 build_change_map_menu(parent)
 {
 	menu = add_submenu(parent, "changemap", "Change Map");
@@ -429,7 +428,7 @@ change_map_say_command(message)
 	return true;
 }
 
-// Options every mode has. Anything mode specific goes in the modes own menu.
+// Rows every mode has. Mode-specific rows go in the mode's own menu.
 build_general_menu(root)
 {
 	general = add_submenu(root, "general", "General");
@@ -445,7 +444,7 @@ build_general_menu(root)
 }
 
 // >Timer when the mode has one, core rows, the map's top rows (build_hud_top) after
-// the Speedometer, then the map's rows (build_hud). Order by the user, 2026-11-02.
+// the Speedometer, the map's rows (build_hud), then Active Trigger last.
 build_hud_menu(root)
 {
 	label = "HUD";
@@ -466,7 +465,6 @@ build_hud_menu(root)
 		add_cfg_toggle(hud, "Active Zones", "hud_active_zones");
 	if(isDefined(level.practice_map.build_hud))
 		self [[ level.practice_map.build_hud ]](hud);
-	// Always the last row (user, 2026-11-02).
 	create_option(hud, "Active Trigger: " + cfgint_compare("hud_unitrigger"), ::basegame_toggle_unitrigger_hud);
 }
 
@@ -474,7 +472,6 @@ build_hud_menu(root)
 build_cheats_menu(root)
 {
 	cheats = add_submenu(root, "cheats", "Cheats");
-		// Give Drop first, Open Doors second (user, 2026-11-29).
 		drops = add_submenu(cheats, "drops", "Give Drop");
 			add_drop_option(drops, "Nuke", "nuke");
 			add_drop_option(drops, "Max Ammo", "full_ammo");
@@ -505,18 +502,17 @@ add_drop_option(menu, label, drop)
 		create_option(menu, label, ::give_drop, drop);
 }
 
-
 /*##############################################################################
                               Building menus
 ##############################################################################*/
-// Every menu is a string id. Its options live in parallel arrays indexed by row:
-// option_text, option_func, option_arg1 and option_arg2.
+// Every menu is a string id. Its rows live in parallel arrays indexed by row
+// (option_text, option_func, option_arg1, option_arg2 and the optional extras).
 create_menu(menu, parent, title)
 {
 	self.menu.title[menu] = title;
 	self.menu.parent[menu] = parent;
 	self.menu.cursor[menu] = 0;
-	// A rebuild can produce fewer options than last time; drop the old ones.
+	// A rebuild can produce fewer rows than the last one, so the old ones are dropped.
 	self.menu.option_text[menu] = [];
 	self.menu.option_func[menu] = [];
 	self.menu.option_arg1[menu] = [];
@@ -540,7 +536,7 @@ create_option(menu, text, func, arg1, arg2)
 	self.menu.option_arg1[menu][index] = arg1;
 	self.menu.option_arg2[menu][index] = arg2;
 
-	// The cfg keys this row's label read (get_cfg_int, during build_menu_tree), plus the key it acts on.
+	// The cfg keys this row's label read during build_menu_tree, plus the key or keys it acts on.
 	keys = [];
 	if(isDefined(level.menu_key_log))
 	{
@@ -556,8 +552,7 @@ create_option(menu, text, func, arg1, arg2)
 	self.menu.option_keys[menu][index] = keys;
 }
 
-// Gives the last row of menu text in the right-hand column, right-aligned so every row's tag lines up (user,
-// 2026-11-29: Practice Modes' live and Start Location tags, a Settings row's Start Location).
+// Gives the last row of menu text in the tag column (left edge MENU_TAG_X), so every row's tag lines up.
 set_option_right(menu, text)
 {
 	index = self.menu.option_text[menu].size - 1;
@@ -571,18 +566,17 @@ set_option_live(menu, text)
 	self.menu.option_live[menu][index] = text;
 }
 
-// Draws value and a percent sign inside the last row of menu, x units from the row's left edge (the width of the text
-// before it). The row's text leaves room there with spaces.
+// Draws value and a percent sign inside the last row of menu, x units from the row's left
+// edge (the width of the text before it). The row's text leaves room there with spaces.
 set_option_percent(menu, value, x)
 {
 	index = self.menu.option_text[menu].size - 1;
 	self.menu.option_percent[menu][index] = array(value, x);
 }
 
-// Gives the last row of menu a hold action: a tap on frag still acts as Enter, but
-// holding it past MENU_HOLD_DELAY runs func(arg1, arg2) once instead (a row with a
-// hold action never repeats). label replaces REPEAT in the controls box while the
-// cursor is on the row.
+// Gives the last row of menu a hold action: a tap on frag still acts as Enter, a hold
+// past MENU_HOLD_DELAY runs func(arg1, arg2) once instead, and the row never repeats.
+// label names it in the controls box while the cursor is on the row.
 set_option_hold(menu, func, label)
 {
 	index = self.menu.option_text[menu].size - 1;
@@ -590,9 +584,8 @@ set_option_hold(menu, func, label)
 	self.menu.option_hold_label[menu][index] = label;
 }
 
-// Gives the last row of menu a frag action: a press on frag runs func(arg1, arg2) instead of acting as Enter, once
-// per press (Practice Modes: a mode's next Start Location, user 2026-11-29). label names it in the controls box while
-// the cursor is on the row.
+// Gives the last row of menu a frag action: each frag press runs func(arg1, arg2) instead
+// of acting as Enter. label names it in the controls box while the cursor is on the row.
 set_option_frag(menu, func, label)
 {
 	index = self.menu.option_text[menu].size - 1;
@@ -601,7 +594,7 @@ set_option_frag(menu, func, label)
 }
 
 // Adds a ">label" row to parent that opens the new submenu id, and returns id.
-// title is the heading shown inside the submenu; it defaults to label.
+// title is the heading shown inside the submenu, label when undefined.
 add_submenu(parent, id, label, title)
 {
 	if(!isDefined(title)) title = label;
@@ -638,12 +631,11 @@ add_cfg_pick_menu(parent, id, label, key, names, order)
 	}
 }
 
-// A setting that steps through names; the saved value is the index into names.
+// A setting that steps through names. The saved value is the index into names.
 add_cfg_choice(menu, label, key, names)
 {
 	create_option(menu, label + ": ^3" + names[get_cfg_int(key)], ::cfg_increment_int, key, array(0, names.size - 1));
 }
-
 
 /*##############################################################################
                               Settings
@@ -681,7 +673,7 @@ cfg_toggle_binary(setting)
 }
 
 // Steps to the next value in range, wrapping from range[1] back to range[0]. A range
-// of MENU_HOLD_VALUES or more also repeats while Enter is held.
+// of MENU_HOLD_VALUES or more also repeats while frag is held.
 cfg_increment_int(setting, range)
 {
     if(range[1] - range[0] + 1 >= MENU_HOLD_VALUES) self.menu.step_repeats = true;
@@ -692,7 +684,7 @@ cfg_increment_int(setting, range)
     self cfg_set_int(setting, value);
 }
 
-// cfg_increment_int for a row that repeats while held whatever its range.
+// cfg_increment_int for a row that repeats while held, whatever its range.
 cfg_increment_held(setting, range)
 {
     self.menu.step_repeats = true;
@@ -702,6 +694,7 @@ cfg_increment_held(setting, range)
 /*##############################################################################
                               Menu engine
 ##############################################################################*/
+// The player's menu loop: open chord, navigation, Enter, frag and hold actions.
 initialize_menu()
 {
 	self endon("disconnect");
@@ -722,15 +715,14 @@ initialize_menu()
 	{
 		self menu_offhand_guard();
 		if(self menu_open()) self menu_clear_actionslots();
-		// The game ended its own ignoreme while the menu is open (Zombie Blood ran
-		// out): keep ignoring for now, and leave it off on close.
+		// The game cleared ignoreme while the menu is open (Zombie Blood ran out): keep
+		// ignoring until close, then leave it off.
 		if(self menu_open() && !is_true(self.ignoreme))
 		{
 			self.menu.saved_ignoreme = false;
 			self.ignoreme = 1;
 		}
-		// A fresh melee press closes the menu from any depth. It stays on the same
-		// row, so opening it again goes back there.
+		// A fresh melee press closes the menu from any depth. Reopening returns to the same row.
 		if(self menu_open())
 		{
 			melee = self meleebuttonpressed();
@@ -742,8 +734,7 @@ initialize_menu()
 			self thread open_menu();
 			self.menu.melee_held = true; // The open chord's melee does not close it.
 			wait .15;
-			// The open chord may share a button with the navigation: it acts only
-			// once released.
+			// The open chord may share a button with navigation, which acts only once released.
 			while(self menu_button_pressed()) wait .05;
 		}
 		if(self menu_open() && self menu_button_pressed())
@@ -782,8 +773,7 @@ initialize_menu()
 				}
 				else if(isDefined(hold_func) && self fragbuttonpressed() && !self actionslotthreebuttonpressed())
 				{
-					// Frag on a row with a hold action: released early it steps as
-					// Enter does, held it runs the hold action.
+					// Frag on a row with a hold action: a tap acts as Enter, a hold runs the hold action.
 					if(self menu_frag_held())
 						self thread [[ hold_func ]](arg1, arg2);
 					else
@@ -808,7 +798,7 @@ initialize_menu()
 	}
 }
 
-// Frag is still held MENU_HOLD_DELAY after the press (real time, as menu_hold_steps).
+// Whether frag is still held MENU_HOLD_DELAY after the press, in real time (see menu_hold_steps).
 menu_frag_held()
 {
 	timescale = float(getdvar("timescale"));
@@ -822,13 +812,13 @@ menu_frag_held()
 	return false;
 }
 
-// Repeats a long row while frag stays held. The rebuild runs every step, but the cfg
-// is written once, on release, so a hold does not rewrite the file ten times a second.
+// Repeats a long row while frag stays held. The menu rebuilds every step, the cfg is
+// written once on release.
 menu_hold_steps(func, arg1, arg2)
 {
 	self.menu.holding_step = true;
 	self.menu.hold_unsaved = undefined;
-	// getTime runs with timescale (10 during a held setup): the hold keeps real time.
+	// getTime scales with timescale (raised during held setups): the hold keeps real time.
 	timescale = float(getdvar("timescale"));
 	if(timescale < 1) timescale = 1;
 	next_step = getTime() + MENU_HOLD_DELAY * timescale;
@@ -847,11 +837,13 @@ menu_hold_steps(func, arg1, arg2)
 	if(isDefined(self.menu.hold_unsaved)) self cfg_save(self.menu.hold_unsaved);
 }
 
-// Offhand throws (special and lethal) are blocked while the menu is open, and with
-// the special grenade chord also while melee is held, so the chord cannot toss it and
-// releasing melee leaves the block on until the menu closes. Only this guard
-// re-enables what it disabled. With the equipment chord, holding melee empties the
-// equipment slot until it is released, so the chord cannot use the equipment.
+/*##############################################################################
+                              Offhands and action slots
+##############################################################################*/
+// Blocks offhand throws (special and lethal) while the menu is open, and with the
+// special grenade chord also while melee is held, so the chord cannot throw. Only this
+// guard re-enables what it disabled. With the equipment chord, holding melee empties
+// the equipment slot instead, so the chord cannot use the equipment.
 menu_offhand_guard()
 {
 	holding_chord_key = self meleebuttonpressed();
@@ -862,8 +854,7 @@ menu_offhand_guard()
 	}
 	if(self menu_open() || holding_chord_key)
 	{
-		// Every tick, not once: the game re-enables offhands itself (a perk drink ending, a Crazy Place teleport),
-		// and a frag press on a Practice Modes row threw a grenade (user, 2026-11-29).
+		// Every tick: the game re-enables offhands itself (a perk drink ending, a Crazy Place teleport).
 		self disableoffhandweapons();
 		self.menu.offhand_blocked = true;
 	}
@@ -881,6 +872,7 @@ menu_offhand_held_by_game()
 	return self maps\mp\zombies\_zm_laststand::player_is_in_laststand();
 }
 
+// Empties the chord's slot while melee is held with the menu closed, restores it on release.
 menu_equipment_slot_guard(melee_held)
 {
 	if(self menu_open()) return; // The menu empties and restores every slot.
@@ -897,17 +889,17 @@ menu_equipment_slot_guard(melee_held)
 	}
 }
 
-// The navigation buttons are also the game's equipment slots. While the menu is
-// open the slots are emptied (the buttons are still read, so navigation works) and
-// close_menu hands them back. GSC cannot read a slot, so the restore rebuilds each
-// one from the vanilla rule that sets it. Shooting, aiming and movement are untouched.
+// The navigation buttons are also the game's equipment slots. While the menu is open
+// the slots are empty (the buttons still read, so navigation works) and close_menu
+// gives them back. GSC cannot read a slot, so the restore rebuilds each one from the
+// vanilla rule that sets it.
 menu_clear_actionslots()
 {
 	for(slot = 1; slot <= 4; slot++)
 		self setactionslot(slot, "");
 }
 
-// Slot 1 and 2, the two the opening chord can use.
+// Restores slot 1 or 2, the two the open chord can use.
 menu_restore_slot(slot)
 {
 	if(slot == 1)
@@ -933,8 +925,8 @@ menu_restore_actionslots()
 	self menu_restore_slot(1);
 	self menu_restore_slot(2);
 
-	// 3: alt mode, or the revive staff when the held weapon has none and it is owned
-	// (the rule of Origins watch_staff_usage).
+	// 3: alt mode, or the revive staff when it is owned and the held weapon has no alt
+	// mode, as vanilla watch_staff_usage.
 	weapon = self getcurrentweapon();
 	upgraded_staff = issubstr(weapon, "staff_") && issubstr(weapon, "_upgraded_zm");
 	if(!self hasweapon("staff_revive_zm") || (!upgraded_staff && weapon != "none" && weaponaltweaponname(weapon) != "none"))
@@ -946,11 +938,15 @@ menu_restore_actionslots()
 	if(self hasweapon("claymore_zm")) self setactionslot(4, "weapon", "claymore_zm");
 }
 
+/*##############################################################################
+                              Open chord, open and close
+##############################################################################*/
 menu_button_pressed()
 {
 	return self actionslotonebuttonpressed() || self actionslottwobuttonpressed() || self actionslotthreebuttonpressed() || self actionslotfourbuttonpressed() || self fragbuttonpressed();
 }
 
+// Whether the open chord (melee plus the Menu Key button) is held.
 get_open_buttons()
 {
 	if(!self meleebuttonpressed()) return false;
@@ -959,8 +955,8 @@ get_open_buttons()
 	return self secondaryoffhandbuttonpressed();
 }
 
-// The Menu Key setting (General Settings): 0 melee + the special grenade opens the
-// menu, 1 melee + dpad slot 1 (the shield on Origins). A saved value past 1 counts as 1.
+// The Menu Key setting (General): 0 is melee + special grenade, 1 is melee + dpad
+// slot 1 (the shield on Origins). A saved value past 1 counts as 1.
 menu_chord_slot()
 {
 	if(get_cfg_int("menu_key") > 1) return 1;
@@ -972,8 +968,8 @@ menu_equipment_chord()
 	return menu_chord_slot() > 0;
 }
 
-// Zombies ignore the player while the menu is open. Closing gives back what the
-// game had set, so Zombie Blood and last stand keep theirs.
+// Zombies ignore the player while the menu is open. Closing restores the game's own
+// ignoreme, so Zombie Blood and last stand keep theirs.
 open_menu()
 {
 	self.menu.saved_ignoreme = is_true(self.ignoreme);
@@ -1005,9 +1001,10 @@ enter_menu(menu)
 	self update_scrollbar();
 }
 
+// Rebuilds the tree and redraws, keeping every menu's cursor.
 refresh_menu()
 {
-	// Rebuilding moves every cursor back to the top; keep where the player was.
+	// Rebuilding moves every cursor back to the top, so the old positions are restored.
 	saved_cursor = [];
 	foreach(menu in getArrayKeys(self.menu.cursor))
 		saved_cursor[menu] = self.menu.cursor[menu];
@@ -1023,7 +1020,10 @@ refresh_menu()
 		self update_scrollbar();
 }
 
-// A mode setting differs from what the map loaded with.
+/*##############################################################################
+                              Restart note and saved state
+##############################################################################*/
+// Whether a restart-only mode setting differs from what the map loaded with.
 menu_restart_pending()
 {
 	if(!isDefined(level.mode_cfg) || !isDefined(level.mode_cfg_loaded)) return false;
@@ -1042,7 +1042,8 @@ menu_cfg_applies_live(key)
 	return false;
 }
 
-// The open menu and every row kept in a dvar, so they survive map_restart.
+// Dvar holding the open menu and every cursor, so they survive map_restart.
+// Format "<gamemode>|<menu>|<menu>=<row>,...".
 menu_state_dvar()
 {
 	return level.practice_map.mode_dvar + "_state";
@@ -1069,8 +1070,11 @@ menu_load_state()
 	}
 }
 
-// Frag on the row that opens menu (the mode's Settings row) steps the live mode's Start Location, as on its
-// Practice Modes row (user, 2026-11-29). The mode must be registered with mode_locations.
+/*##############################################################################
+                              Settings row extras
+##############################################################################*/
+// Frag on the row that opens menu (the mode's Settings row) steps the live mode's Start
+// Location, as on its Practice Modes row. The mode must be registered with mode_locations.
 set_menu_location_frag(menu)
 {
 	parent = self.menu.parent[menu];
@@ -1087,7 +1091,7 @@ mode_location_step_live()
 	self mode_location_step(level.gamemode);
 }
 
-// Adds " [tag]" to the row that opens menu, inline (the Settings row, user 2026-11-29: no tag column there).
+// Appends " [tag]" inline to the row that opens menu.
 set_menu_tag(menu, tag)
 {
 	parent = self.menu.parent[menu];
@@ -1096,10 +1100,12 @@ set_menu_tag(menu, tag)
 			self.menu.option_text[parent][row] += " ^9[" + MENU_TAG_COLOR + tag + "^9]";
 }
 
-// The game draws only so many HUD elements, and the player's own HUDs share them:
-// past the limit, rows and bars go missing (live 2026-11-05, at 36 here). The menu
-// stays at 12. So all rows are one text, and a frame is 2 elements, an accent rectangle
-// under a solid black one. Count before adding one.
+/*##############################################################################
+                              Drawing
+##############################################################################*/
+// The game draws only so many HUD elements, shared with the player's own HUDs: past
+// the limit, rows and bars go missing. So all rows are one text, and a frame is 2
+// elements, an accent rectangle under a solid black one. Count before adding one.
 menu_draw_frame(name, left, right, top, bottom)
 {
 	x = (left + right) / 2;
@@ -1111,6 +1117,7 @@ menu_draw_frame(name, left, right, top, bottom)
 	self.menu.hud[name + "Back"] = self create_rectangle(x, y, width - MENU_BORDER, height - MENU_BORDER, MENU_BACKGROUND_COLOR, "white", 1, 1);
 }
 
+// Creates the menu's HUD elements. update_scrollbar fills them.
 draw_menu()
 {
 	// One frame holds the header and the rows, a second the controls.
@@ -1123,7 +1130,7 @@ draw_menu()
 	self.menu.hud["Title"].color = level.practice_map.header_text_color;
 
 	// Right-aligned so a long submenu title never runs into the main title. Same font
-	// and size as the title: the big font is taller than the header and hung into the rows.
+	// and size as the title: the big font is taller than the header.
 	self.menu.hud["SubTitle"] = self create_text(self.menu.title[self.menu.current], "default", 1.4, "RIGHT", MENU_RIGHT - 4, MENU_HEADER_TEXT_Y, 0);
 	self.menu.hud["SubTitle"].color = level.practice_map.header_text_color;
 	self.menu.hud["SubTitle"] thread hud_fade(1, .1);
@@ -1136,17 +1143,16 @@ draw_menu()
 
 	self.menu.hud["Rows"] = self create_text("", "objective", 1.4, "TOPLEFT", MENU_LEFT + 7, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2, 1);
 
-	// The tag column (set_option_right), one text left-aligned at MENU_TAG_X, and the right edge (set_option_live),
-	// one text right-aligned. They took the place of the "5/13" element, now in the header (update_scrollbar), so
-	// the menu has 13 elements. Separate texts also keep each short: the rows' one text went past the hud text
-	// limit on Practice Modes once every Start Location had a tag (every row vanished, user 2026-11-29).
+	// The tag column (set_option_right), one text left-aligned at MENU_TAG_X, and the right
+	// edge (set_option_live), one text right-aligned. Separate texts keep each under the hud
+	// text length limit, past which a text draws nothing.
 	self.menu.hud["RowsRight"] = self create_text("", "objective", 1.4, "TOPLEFT", MENU_TAG_X, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2, 1);
-	// "5/22" on a list longer than the visible rows, top right of the controls box (user, 2026-11-29).
+	// "5/22" on a list longer than the visible rows, top right of the controls box.
 	self.menu.hud["Position"] = self create_text("", "small", 1.2, "TOPRIGHT", MENU_RIGHT - 6, MENU_BOTTOM + MENU_HELP_GAP + 5, 1);
 	self.menu.hud["RowsLive"] = self create_text("", "objective", 1.4, "TOPRIGHT", MENU_RIGHT - 7, MENU_FIRST_ROW_Y - MENU_ROW_SPACING / 2, 1);
 }
 
-// The controls box. frag_line is its first line (menu_frag_line).
+// The controls box text. frag_line is its first line (menu_frag_line).
 menu_help_text(frag_line)
 {
 	return frag_line + "\n^7UP/DOWN [^3[{+actionslot 1}]^7]/[^3[{+actionslot 2}]^7]\n^7SELECT/EXIT [^3[{+actionslot 3}]^7]/[^3[{+actionslot 4}]^7]\n^7CLOSE [^3[{+melee}]^7]\n^3\"help\" ^7IN CHAT";
@@ -1159,9 +1165,9 @@ menu_frag_line(label, tap)
 	return "^7HOLD [^3[{+frag}]^7] " + label;
 }
 
-// The controls box names what frag does on the highlighted row (user, 2026-11-29: REPEAT on every row made no
-// sense): its frag action, its hold action, HOLD REPEAT on a row that repeats while held (menu_row_repeats), else
-// SELECT, as frag acts as Enter there. Only a change rewrites the text.
+// Names what frag does on the highlighted row: its frag action, its hold action, HOLD
+// REPEAT on a row that repeats (menu_row_repeats), else SELECT, as frag acts as Enter
+// there. Only a change rewrites the text.
 menu_update_help(menu, cursor)
 {
 	line = menu_frag_line(MENU_SELECT_LABEL, true);
@@ -1175,8 +1181,8 @@ menu_update_help(menu, cursor)
 	self.menu.hud["Help"] setTextUnlimited(menu_help_text(line));
 }
 
-// Whether holding frag repeats the row: what cfg_increment_int, cfg_increment_held and the map's own repeating
-// steps (level.practice_map.repeat_funcs) raise step_repeats for.
+// Whether holding frag repeats the row: the rows that cfg_increment_int, cfg_increment_held,
+// practice_custom_time_step and the map's repeat_funcs raise step_repeats for.
 menu_row_repeats(menu, cursor)
 {
 	if(!isDefined(self.menu.option_func[menu]) || !isDefined(self.menu.option_func[menu][cursor])) return false;
@@ -1195,6 +1201,8 @@ menu_row_repeats(menu, cursor)
 	return false;
 }
 
+// Redraws the current menu: visible rows, tags, percents, cursor, controls box, title
+// and list position. Also saves the menu state.
 update_scrollbar()
 {
 	menu = self.menu.current;
@@ -1259,7 +1267,7 @@ update_scrollbar()
 	if(count > MENU_ROWS) position = "^3" + (cursor + 1) + "^7/^3" + count;
 	if(isDefined(self.menu.hud["Position"])) self.menu.hud["Position"] setTextUnlimited(position);
 
-	// The title makes way for the note: no element of its own.
+	// The restart note replaces the title, so it needs no element of its own.
 	title = level.menu_title;
 	if(menu_restart_pending()) title = "Restart to apply";
 	self.menu.hud["Title"] setTextUnlimited(title);
@@ -1290,7 +1298,7 @@ menu_show_percent(slot, row, value, x)
 	self.menu.hud[key].alpha = 1;
 }
 
-// Percents from slot first on are not on screen now.
+// Hides the percent elements from slot first on.
 menu_hide_percents(first)
 {
 	for(slot = first; slot < MENU_ROWS; slot++)
@@ -1353,8 +1361,8 @@ fast_quit()
     KillServer();
 }
 
-// Docile Zombies (user, 2026-11-22): zombies ignore the player, also after Zombie Blood ends (its end clears
-// ignoreme). Robots and other scripted walkers carry on. Off gives the game back its own ignoreme (none).
+// Docile Zombies: zombies ignore the player, also after Zombie Blood ends (its end clears
+// ignoreme). Robots and other scripted walkers carry on. Off clears ignoreme.
 toggle_docile()
 {
     if(!self.docile)
@@ -1382,7 +1390,7 @@ docile_loop()
     }
 }
 
-// Zombie Spawns (user, 2026-11-22): stops or resumes spawning. Zombies already out stay, the round does not end.
+// Zombie Spawns: stops or resumes spawning. Zombies already out stay, the round does not end.
 toggle_zombie_spawns()
 {
     if(flag("spawn_zombies")) flag_clear("spawn_zombies");

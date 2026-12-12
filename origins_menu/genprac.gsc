@@ -1,3 +1,6 @@
+// Gen prac: back to back generator recapture attacks on round 15, on the chosen
+// generators, with G-Strike throws that can teleport or carry the player.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,6 +14,9 @@
 #include scripts\zm\utility_core\basegame;
 #inline scripts\zm\origins_menu\oprac;
 
+/*##############################################################################
+                              Setup and player
+##############################################################################*/
 genprac_initialize()
 {
     replacefunc( maps\mp\zm_tomb_capture_zones::recapture_round_start, ::genprac_recapture_round_start);
@@ -19,7 +25,6 @@ genprac_initialize()
     replacefunc( maps\mp\zombies\_zm_weap_beacon::player_throw_beacon, ::genprac_player_throw_beacon);
     setDvar("basegame_oopa", 0);
 
-    // Initialize genprac-specific cfg system
     mode_cfg_load("genprac", genprac_default_cfg());
 }
 
@@ -42,12 +47,13 @@ on_player_connect_gen()
 	}
 }
 
+// Loadout, every foot box filled, the player at the start spot, then frag (G)
+// returns them there.
 on_player_spawned_gen()
 {
-
 	self waittill("spawned_player");
-	// The loadout as soon as the player is in the game with the starting pistol
-	// (the vanilla spawn loadout would replace it).
+	// Loadout once the player has the starting pistol (the vanilla spawn loadout
+	// would replace it).
 	while(self.sessionstate != "playing" || !self hasweapon("c96_zm")) wait 0.05;
 	self.score = 10000;
 	self giveWeapon("mp40_zm");
@@ -63,7 +69,6 @@ on_player_spawned_gen()
     {
 		a_box.n_souls_absorbed = 30;
 		a_box notify("soul_absorbed", self);
-
     }
 
 	self setOrigin( (-173, -20, 320) );
@@ -74,8 +79,6 @@ on_player_spawned_gen()
     setDvar("timescale", 1);
     wait 0.5; // Normal speed for 500 ms before the player is released.
     self freezecontrols( 0 );
-
-
 
     while(true)
     {
@@ -94,6 +97,9 @@ on_player_spawned_gen()
     }
 }
 
+/*##############################################################################
+                                    Menu
+##############################################################################*/
 genprac_build_menu(root)
 {
 	gen_prac = add_submenu(root, "mapsettings", "Settings", level.mode.label);
@@ -109,6 +115,7 @@ genprac_build_menu(root)
 		if(get_cfg_int("teleport_throw") == THROW_FOLLOW) add_cfg_toggle(gen_prac, "Return After Landing", "throw_return");
 }
 
+// Activate All: every generator on and throws set to teleport.
 genprac_reset_all_gens()
 {
     level.mode_cfg["start_bunker"] = 1; //gen1
@@ -122,6 +129,10 @@ genprac_reset_all_gens()
     self refresh_menu();
 }
 
+/*##############################################################################
+                                 Map state
+##############################################################################*/
+// Skips to round 15 at timescale 10, then runs recapture attacks back to back.
 genprac_setup_map()
 {
     setDvar("timescale", 10);
@@ -150,6 +161,7 @@ genprac_setup_map()
 	}
 }
 
+// Captures every generator.
 activate_generators() {
     a_s_generator = getstructarray("s_generator", "targetname");
 
@@ -159,6 +171,10 @@ activate_generators() {
     }
 }
 
+/*##############################################################################
+                                  G-Strike
+##############################################################################*/
+// Teleport throws: moves the player to each landed G-Strike.
 beacon_tp()
 {
     while(true)
@@ -171,13 +187,14 @@ beacon_tp()
     }
 }
 
-// The G-Strike ride is core's Follow Throws ride (basegame_follow_throw), with the
-// Return After Landing row deciding the way back.
+// Follow throws: core's basegame_follow_throw ride, Return After Landing decides
+// the way back.
 genprac_follow_throw(grenade)
 {
     self basegame_follow_throw(grenade, get_cfg_int("throw_return"));
 }
 
+// Refills the G-Strike every second.
 beacon_ammo()
 {
 	while ( true )
@@ -187,6 +204,11 @@ beacon_ammo()
         }
 }
 
+/*##############################################################################
+                            Recapture overrides
+##############################################################################*/
+// Picks a random player controlled generator enabled in Active Gens, else any
+// player controlled one.
 genprac_get_recapture_zone( s_last_recapture_zone )
 {
     a_s_player_zones = [];
@@ -248,6 +270,8 @@ genprac_get_recapture_zone( s_last_recapture_zone )
 
 #using_animtree("zombie_beacon");
 
+// Vanilla player_throw_beacon plus the Follow throw ride and the landing spot
+// for Teleport throws.
 genprac_player_throw_beacon( grenade, num_attractors, max_attract_dist, attract_dist_diff )
 {
     self endon( "disconnect" );
@@ -267,7 +291,7 @@ genprac_player_throw_beacon( grenade, num_attractors, max_attract_dist, attract_
         }
 
         if ( get_cfg_int( "teleport_throw" ) == THROW_FOLLOW )
-            self thread genprac_follow_throw( grenade ); // ADDED
+            self thread genprac_follow_throw( grenade ); // MODIFIED: Follow throw ride.
 
         grenade hide();
         model = spawn( "script_model", grenade.origin );
@@ -354,8 +378,10 @@ genprac_player_throw_beacon( grenade, num_attractors, max_attract_dist, attract_
                     model thread start_artillery_launch_normal( grenade );
 
                 level.beacons[level.beacons.size] = grenade;
+                //MODIFIED: landing spot for Teleport throws (beacon_tp).
                 level.beacon_cord = grenade.origin;
                 level notify( "beacon_land" );
+                //MODIFIED END
             }
             else
             {
@@ -371,6 +397,7 @@ genprac_player_throw_beacon( grenade, num_attractors, max_attract_dist, attract_
     }
 }
 
+// Vanilla recapture_round_start with the target from genprac_get_recapture_zone.
 genprac_recapture_round_start()
 {
     flag_set( "recapture_event_in_progress" );
@@ -384,7 +411,7 @@ genprac_recapture_round_start()
 
     while ( !flag( "recapture_zombies_cleared" ) && get_captured_zone_count() > 0 )
     {
-        s_recapture_target_zone = genprac_get_recapture_zone( s_recapture_target_zone );
+        s_recapture_target_zone = genprac_get_recapture_zone( s_recapture_target_zone ); // MODIFIED: Active Gens target.
         level.zone_capture.recapture_target = s_recapture_target_zone.script_noteworthy;
         s_recapture_target_zone maps\mp\zm_tomb_capture_zones_ffotd::recapture_event_start();
 
@@ -417,12 +444,10 @@ genprac_recapture_round_start()
     flag_clear( "generator_under_attack" );
 }
 
-// Vanilla get_progress_rate, except the recapture zombies never drain the
-// generator: its progress stays full, so a wave killed fast does not have to wait
-// for the progress to refill before the next one comes. With no drain the progress
-// never changes during the attack, and capture_progress_think leaves its loop on
-// the first update after the zombies are gone (the progress-changed test compares
-// before the clamp to 100).
+// Vanilla get_progress_rate, except recapture zombies never drain the generator:
+// progress stays full, so the next wave needs no refill wait. capture_progress_think
+// then leaves its loop on the first update after the zombies are gone (its
+// progress-changed test compares before the clamp to 100).
 genprac_get_progress_rate( n_players_in_zone, n_players_total )
 {
     if ( flag( "recapture_event_in_progress" ) && self ent_flag( "current_recapture_target_zone" ) )
@@ -449,6 +474,9 @@ genprac_get_progress_rate( n_players_in_zone, n_players_total )
     return n_rate;
 }
 
+/*##############################################################################
+                               Cfg and Panzer
+##############################################################################*/
 genprac_default_cfg()
 {
     settings_ar = [];
@@ -465,6 +493,7 @@ genprac_default_cfg()
     return settings_ar;
 }
 
+// Replaces mechz_spawning_logic: no Panzers spawn.
 genprac_mechz_spawning_logic()
 {
     return 0;

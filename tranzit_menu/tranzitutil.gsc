@@ -1,3 +1,6 @@
+// Code shared by the TranZit modes: Denizen lights and teleport rows, and the
+// drop settings (3% drops, EMPs Max Ammo).
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -8,16 +11,10 @@
 #inline scripts\zm\tranzit_menu\tranzit;
 
 /*##############################################################################
-                              TranZit mode helpers
-##############################################################################*/
-// Code more than one TranZit mode uses: the Denizen lights and teleports and the
-// drop settings (3% drops, the EMPs Max Ammo).
-
-/*##############################################################################
                               Denizen lights
 ##############################################################################*/
 // The lamp posts (structs "screecher_escape") named by their script_noteworthy,
-// the names vanilla set_screecher_zone_origin (zm_transit_sq) knows. A Denizen
+// the names vanilla set_screecher_zone_origin knows. A Denizen
 // hole opens under a powered one and teleports the player to another.
 tranzit_light_names()
 {
@@ -123,7 +120,7 @@ tranzit_teleport_player( player )
         playsoundatposition( "zmb_screecher_portal_arrive", dest_light.origin );
         player maps\mp\zombies\_zm_gump::player_teleport_blackscreen_on();
         player setorigin( dest_light.origin );
-        //MODIFIED: Ending EMP's landing check reads these.
+        //MODIFIED: endingemp_player_wait_land reads these.
         player.tranzit_arrival_light = dest_light;
         player.tranzit_arrival_time = gettime();
         //MODIFIED END
@@ -137,8 +134,8 @@ tranzit_teleport_player( player )
                               Drops
 ##############################################################################*/
 // "percent_drops" off: only point drops (vanilla also drops on 3% of kills).
-// "emps_max": as Buried's Max After Round Infinity, the Max Ammo waits at the end of
-// the drop cycle (victis.gsc) and tranzit_release_emps_max makes it the next drop.
+// "emps_max": the Max Ammo waits at the end of the drop cycle until
+// tranzit_release_emps_max makes it the next drop.
 tranzit_drops_install()
 {
     replacefunc(maps\mp\zombies\_zm_powerups::powerup_drop, ::tranzit_powerup_drop);

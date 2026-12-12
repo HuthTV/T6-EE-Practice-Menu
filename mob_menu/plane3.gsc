@@ -1,3 +1,7 @@
+// Plane III mode: two trips to the bridge counted as done, the plane built,
+// refuelled and ready to board, every soul catcher full. Start round and items
+// are settings.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -8,20 +12,12 @@
 #include scripts\zm\mob_menu\planeutil;
 #inline scripts\zm\mob_menu\mob;
 
-/*##############################################################################
-                              Plane 3
-##############################################################################*/
-// The third plane: two trips to the bridge counted as done, the plane built and
-// refuelled and ready to board, every soul catcher full. New in this tool
-// (the old M-Practice listed it as "coming soon"); the start round and items
-// are settings until the route's real state is known.
-
 #define PLANE3_CYCLES      2     // Trips to the bridge already done.
-#define PLANE3_ROUND       9     // Default start round (placeholder, see multimap_plan.md).
+#define PLANE3_ROUND       9     // Default start round.
 #define PLANE3_TIME_FIRST   "13:00"   // Plane Time presets: the route's boarding window,
-#define PLANE3_TIME_LAST    "15:00"   // every 5 s; default in the middle (user,
-#define PLANE3_TIME_DEFAULT "14:00"   // 2026-10-14).
-#define PLANE3_MAX_ROUND   20
+#define PLANE3_TIME_LAST    "15:00"   // every 5 s, default in the middle.
+#define PLANE3_TIME_DEFAULT "14:00"
+#define PLANE3_MAX_ROUND   20    // Highest start round in the menu.
 
 plane3_initialize()
 {

@@ -1,3 +1,6 @@
+// Shared menu helpers: cfg files and reads, the mode registry, Start Location
+// tags, HUD edge placement, timer settings and a few player actions.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -8,11 +11,15 @@
 #include scripts\zm\utility_core\basegame;
 #include scripts\zm\utility_core\menu_base;
 
+/*##############################################################################
+                              Config files
+##############################################################################*/
 getCFG( string )
 {
     return level.mode_cfg[string];
 }
 
+// write defaults to true.
 setCFG( string, val, write)
 {
     level.mode_cfg[string] = val;
@@ -20,6 +27,7 @@ setCFG( string, val, write)
     write_config();
 }
 
+// Parses key=value lines into an array keyed by setting.
 read_config( file_name )
 {
     cfg_settings = [];
@@ -72,6 +80,7 @@ cfg_load(file_name, defaults)
     return defaults;
 }
 
+// Loads the live mode's cfg, with timer and split keys added to its defaults.
 mode_cfg_load(name, defaults)
 {
     level.mode_cfg_str = level.practice_map.cfg_dir + name + ".cfg";
@@ -89,6 +98,9 @@ mode_cfg_load(name, defaults)
     splits_snapshot();
 }
 
+/*##############################################################################
+                              Mode registry
+##############################################################################*/
 // Omit initialize and run to register a placeholder mode. build_menu(root) adds
 // the mode's own menus after Practice Modes. Returns the mode, so the caller can
 // add data fields to it.
@@ -107,12 +119,12 @@ register_mode(name, label, initialize, run, build_menu)
 /*##############################################################################
                               Start Location tags
 ##############################################################################*/
-// A mode with Start Locations shows the one it loads with after its row in Practice Modes (user, 2026-11-29), so
-// picking a mode tells which start it gives. A map registers each such mode's info function after its modes:
-// mode_locations(name, ::<mode>_locations). The mode's own Start Location row uses the same info.
+// A mode with Start Locations shows the one it loads with after its Practice Modes row. A map registers each such
+// mode's info function after its modes: mode_locations(name, ::<mode>_locations). The mode's own Start Location row
+// uses the same info.
 
 // The cfg key, its values and labels in row order, and the default value. presets (optional) is a function of a
-// location value returning other settings that location sets, as an array of key to value (Panzer Start's discs).
+// location value returning the other settings that location sets, as an array of key to value.
 mode_location_info(key, values, labels, default_value, presets)
 {
     info = spawnstruct();
@@ -130,8 +142,8 @@ mode_locations(name, info_func)
         if(mode.name == name) mode.location_info = info_func;
 }
 
-// The index of a saved value (a cfg string or an int: made a string first, comparing the two types is a script error),
-// the default's for a value no longer listed.
+// Row index of a saved value, or of the default for an unlisted value. value is a cfg string or an int, made a
+// string first: comparing the two types is a script error.
 mode_location_index(info, value)
 {
     text = "";
@@ -171,9 +183,9 @@ mode_location_value(mode, info)
     return level.mode_location_saved[mode.name];
 }
 
-// Frag on a Practice Modes row (user, 2026-11-29): the mode's next Start Location, before picking the mode. The live
-// mode sets it as its own Settings row does, another mode gets it written into its cfg (a mode never opened gets a cfg
-// holding only these keys, its defaults fill the rest when it loads). Applies when that mode loads.
+// Frag on a Practice Modes row: steps the mode to its next Start Location before it is picked. The live mode sets it
+// as its own Settings row does, another mode gets it written into its cfg (a mode never opened gets a cfg holding only
+// these keys, its defaults fill the rest when it loads). Applies when that mode loads.
 mode_location_step(name)
 {
     mode = undefined;
@@ -214,9 +226,9 @@ mode_location_tag(mode)
 ##############################################################################*/
 // An element anchored past a screen edge (a negative x on the left, a positive x
 // on the right) is cut off on the narrower aspect ratios and sits too far in on
-// the wider ones. hud_edge_x moves it by the per-ratio correction the B2OP patch
-// uses for the same engine (4:3, 3:2 and 5:4 count as 4:3). Anything placed near
-// an edge goes through hud_edge_x or hud_set_point. Splitscreen is left alone.
+// the wider ones. hud_edge_x moves it by a fixed correction per ratio (4:3, 3:2
+// and 5:4 count as 4:3). Anything placed near an edge goes through hud_edge_x or
+// hud_set_point. Splitscreen is left alone.
 
 // 169 (16:9 and the ratios between), 1610, 43 or 2109, from the r_mode dvar.
 hud_aspect()
@@ -271,12 +283,12 @@ hud_set_point(point, relative, x, y)
 // a toggle for each split from the mode's first split on, except the last, which
 // always shows. Everything defaults on unless the mode's defaults say otherwise.
 //
-//     mode_timer(register_mode(...), true, SPLIT_ICE);
+//     mode_timer(register_mode(...), true, SPLIT_ICE)
 //
 // The map names its splits in run order on its practice_map (split_names for the
 // settings, split_labels for the menu). The map's timer code hands its HUDs to
 // timer_main_hud (split rows and the live row) and timer_segment_hud (the top
-// timer), so those toggles apply at once; split toggles apply on restart.
+// timer), so those toggles apply at once. Split toggles apply on restart.
 mode_timer(mode, has_segment_timer, first_split)
 {
     mode.timer = spawnstruct();
@@ -301,7 +313,7 @@ splits_snapshot()
 
 // Whether the timer draws split index. A hidden split is still waited for (the
 // map's waits rely on their order) and still starts the run clock and restarts
-// the segment timer; it just gets no row. The last split, and splits of modes
+// the segment timer. It only gets no row. The last split, and splits of modes
 // that declared no timer, always show.
 split_shown(index)
 {
@@ -324,9 +336,9 @@ timer_main_hud(hud)
     hud.alpha = timer_main_alpha();
 }
 
-// Drawn in the top pass, over end_game's foreground black background (_zm.gsc
-// player_intermission, sort 100), as B2EE's split rows are. The last split row is
-// made after end_game, so without this it sits under that background.
+// Draws in the top pass, over end_game's foreground black background
+// (player_intermission, sort 100). The last split row is made after end_game, so
+// without this it sits under that background.
 timer_hud_on_top(hud)
 {
     hud.foreground = 1;
@@ -371,6 +383,9 @@ toggle_timer_segment()
     timer_segment_refresh();
 }
 
+/*##############################################################################
+                              Mode selection
+##############################################################################*/
 mode_is_implemented(mode)
 {
     return isDefined(mode.initialize) && isDefined(mode.run);
@@ -388,13 +403,17 @@ get_mode(name)
 set_gamemode(mode)
 {
     setDvar(level.practice_map.mode_dvar, mode);
-    // The new mode opens on the main page, never back in Practice Modes (user, 2026-11-29): its root is the mode name
+    // The new mode opens on its main page, not in Practice Modes: the saved current menu is the mode's root
     // (menu_load_state reads "mode|current menu|cursors").
     setDvar(level.practice_map.mode_dvar + "_state", mode + "|" + mode + "|");
     setDvar("timescale", 1);
     map_restart();
 }
 
+/*##############################################################################
+                              Weapons and HUD cleanup
+##############################################################################*/
+// Pack-a-Punches the held weapon with full ammo.
 upgrade_weapon()
 {
     baseweapon = get_base_name(self getcurrentweapon());
@@ -416,6 +435,7 @@ get_upgrade(weapon)
         return get_upgrade_weapon(weapon, 1 );
 }
 
+// Destroys every HUD element in array, one level of nested arrays included.
 destroy_array(array)
 {
 	keys=getArrayKeys(array);
@@ -427,17 +447,20 @@ destroy_array(array)
 			array[keys[ a ] ] destroy();
 }
 
+/*##############################################################################
+                              Cfg values and labels
+##############################################################################*/
+// Mode cfg first, then base cfg, else 0.
 get_cfg_int(setting)
 {
-    // While the menu builds, the keys a row's label reads (create_option, Reset All rows).
+    // While the menu builds, logs the keys a row's label reads (create_option, Reset All rows).
     if(isDefined(level.menu_key_log)) level.menu_key_log[level.menu_key_log.size] = setting;
-    // Check mode_cfg first (primary), then fallback to base_cfg
     if(isDefined(level.mode_cfg) && isDefined(level.mode_cfg[setting]))
         return int(level.mode_cfg[setting]);
     else if(isDefined(level.base_cfg[setting]))
         return int(level.base_cfg[setting]);
     else
-        return 0; // default fallback
+        return 0;
 }
 
 get_cfg_float(setting)
@@ -451,6 +474,7 @@ get_cfg_float(setting)
         return 0;
 }
 
+// Label for a cfg int: d_true or d_false when given, else on or off.
 cfgint_compare(setting, d_true, d_false)
 {
     value = get_cfg_int(setting);
@@ -467,6 +491,7 @@ cfgint_compare(setting, d_true, d_false)
     }
 }
 
+// As cfgint_compare for a plain value.
 int_compare(value, d_true, d_false)
 {
     if(isDefined(d_true))
@@ -481,7 +506,10 @@ int_compare(value, d_true, d_false)
     }
 }
 
-// The host's setting is the cfg's hud_speed; other players keep theirs in a dvar.
+/*##############################################################################
+                              Player actions
+##############################################################################*/
+// The host's setting is the cfg's hud_speed, other players keep theirs in a dvar.
 // Starts or stops the HUD at once.
 cfg_toggle_speedometer()
 {
@@ -560,7 +588,11 @@ open_all_doors()
     setdvar( "zombie_unlock_all", 0 );
 }
 
-
+/*##############################################################################
+                              Time and player helpers
+##############################################################################*/
+// "mm:ss.cc" of custom_duration (ms) or of the game so far. ms 0 drops the
+// centiseconds.
 game_time_string(ms = 1, custom_duration)
 {
     duration = 0;
@@ -607,6 +639,7 @@ set_points( amount )
     self.score = amount;
 }
 
+// Keeps health topped up until disable_godmode.
 demi_god()
 {
     self endon( "disable_godmode" );

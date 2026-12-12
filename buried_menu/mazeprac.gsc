@@ -1,3 +1,6 @@
+// Maze Prac mode: Richtofen's maze switches, round 2 with a few zombies left,
+// in the maze.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -9,13 +12,7 @@
 #include scripts\zm\buried_menu\buriedstart;
 #inline scripts\zm\buried_menu\buried;
 
-/*##############################################################################
-                              Maze Prac
-##############################################################################*/
-// Richtofen's maze switches, the step Maxis does not have: round 2 with a few zombies
-// left, in the maze (user, 2026-11-06).
-
-#define MAZEPRAC_TIME_FIRST   "6:00"   // Start Time limits (user, 2026-11-06).
+#define MAZEPRAC_TIME_FIRST   "6:00"   // Start Time range, m:ss.
 #define MAZEPRAC_TIME_LAST    "8:00"
 #define MAZEPRAC_TIME_DEFAULT "7:00"
 
@@ -45,7 +42,7 @@ mazeprac_build_menu(root)
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         practice_custom_time_menu(settings);
         create_option(settings, "Zombies Left: ^3" + get_cfg_int("start_zombies"), ::cfg_increment_int, "start_zombies", array(1, 3));
-        add_cfg_toggle(settings, "Fountain Max", "guillotine_max", "^2yes", "^3no"); // Old cfg key kept.
+        add_cfg_toggle(settings, "Fountain Max", "guillotine_max", "^2yes", "^3no"); // Cfg key guillotine_max is kept for saved settings.
         maze = add_submenu(settings, "maze", "Switches");
             buried_maze_menu(maze);
 }
@@ -56,12 +53,12 @@ mazeprac_default_cfg()
     settings_ar = practice_custom_time_defaults(settings_ar);
     settings_ar = buried_quest_defaults(settings_ar);
     settings_ar["start_zombies"] = 2;
-    settings_ar["guillotine_max"] = 1; // A time bomb at the fountain (user, 2026-11-06).
+    settings_ar["guillotine_max"] = 1; // A time bomb at the fountain.
     settings_ar = buried_maze_defaults(settings_ar);
     return settings_ar;
 }
 
-// The chosen layout is up before the switches spawn (setup stays frozen far longer).
+// Puts the chosen layout up before the switches spawn, while setup is frozen.
 mazeprac_maze()
 {
     flag_wait("initial_blackscreen_passed");

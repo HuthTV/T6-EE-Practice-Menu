@@ -1,3 +1,5 @@
+// Maxis Wisp mode: round 2, full round, at the oil lamp ready to craft it.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -9,12 +11,7 @@
 #include scripts\zm\buried_menu\buriedstart;
 #inline scripts\zm\buried_menu\buried;
 
-/*##############################################################################
-                              Maxis Wisp
-##############################################################################*/
-// Round 2, full round, at the oil lamp ready to craft it (user, 2026-11-06).
-
-#define WISPMAX_TIME_FIRST   "5:00"   // Start Time limits (user, 2026-11-06).
+#define WISPMAX_TIME_FIRST   "5:00"   // Start Time range, m:ss.
 #define WISPMAX_TIME_LAST    "7:00"
 #define WISPMAX_TIME_DEFAULT "6:00"
 

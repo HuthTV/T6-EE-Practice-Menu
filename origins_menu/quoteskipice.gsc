@@ -1,3 +1,5 @@
+// Quote Skip: Ice. Maxis quote skip practice on the dig (ice) clue.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -12,17 +14,16 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Quote Skip: Ice
+                              Setup
 ##############################################################################*/
-// Maxis quote skip on the dig (ice) clue (user, 2026-11-26, footage for ..\T6-Origins-Video first): Pre-Ice's state
-// (round 10 with 1 zombie alive, the Ice route's doors, perks and parts) with a held start at the Ice tunnel, facing
-// out, and the bunker (spawn) and village (church) ice parts collected (user, vanilla staff_ice_dig_pieces: [0] lower
-// in the bunker, [1] middle in No Man's Land, [2] upper in the village). The NML part stays in its digs: vanilla's dig part check
-// (dig_spot_get_staff_piece, which also sends sam_clue_dig) runs on every dig, snow is forced (no part turns up
-// without it, Snow row), and every NML and village dig spot is out at release. The first dig gives zombie blood (Blood
-// Dig row: the second). Any dig starts the clue's 10 s timer, the last ice part pickup ends it.
+// Pre-Ice's state (round 10 with 1 zombie alive, the Ice route's doors, perks and parts) with a held start at the Ice
+// tunnel, facing out, and the bunker and village ice parts collected (vanilla staff_ice_dig_pieces: [0] lower in the
+// bunker, [1] middle in No Man's Land, [2] upper in the village). The NML part stays in its digs: vanilla's dig part
+// check (dig_spot_get_staff_piece, which also sends sam_clue_dig) runs on every dig, snow is forced (no part turns up
+// without it, Snow row), and every NML and village dig spot is out at release. The first dig gives zombie blood
+// (Blood Dig row: the second). Any dig starts the clue's 10 s timer, the last ice part pickup ends it.
 
-#define QSICE_SPOT_FALLBACK  (-46.571, 172.697, -751.875) // Pre-Ice's floor spot, if the tunnel landing is not found
+#define QSICE_SPOT_FALLBACK  (-46.571, 172.697, -751.875) // Pre-Ice's floor spot, used if the tunnel landing is not found
 
 quoteskipice_initialize()
 {
@@ -49,9 +50,9 @@ quoteskipice_segment()
     segment.gems = array(ICE);
     shared_ice_route(segment);
     segment.leave_gramophone = !get_cfg_int("early_gram");
-    segment.tank_trips = 0; // the tank stays where the game starts it (user, 2026-11-26)
-    segment.tablet = ::shared_tablet_in_birdbath; // charged, clean in the church birdbath: pick it up (user)
-    segment.ice_parts = array("lower_staff", "upper_staff"); // bunker (spawn) and village (church): NML stays in the digs (user)
+    segment.tank_trips = 0; // The tank stays where the game starts it
+    segment.tablet = ::shared_tablet_in_birdbath; // Charged and clean in the church birdbath, to pick up
+    segment.ice_parts = array("lower_staff", "upper_staff"); // Bunker and village: the NML part stays in the digs
     segment.use_exit = false;
     segment.setup = ::quoteskipice_setup;
     return segment;
@@ -63,8 +64,7 @@ quoteskipice_setup()
     spots = shared_tunnel_portal_spots(ICE);
     if(isdefined(spots))
     {
-        // Leaving the tunnel: the landing spot, facing the tunnel mouth (portal yaw 127 + 133 = 260, picked from
-        // screenshots at 187 to 277, live 2026-11-26)
+        // The tunnel landing spot, facing out of the tunnel mouth (portal yaw 127 + 133 = 260)
         yaw = spots.craft_angles[1] + 133;
         level.segment.spots = shared_start_spots(spots.craft_origin, (0, yaw, 0), spots.craft_origin, (0, yaw, 0));
     }
@@ -73,14 +73,14 @@ quoteskipice_setup()
     shared_story_pin("sam_clue_dig");
 }
 
-// At the release: snow (each round, when the Snow row forces it) and every NML and village dig spot out
+// At the release: every NML and village dig spot out, then snow each round when the Snow row forces it
 quoteskipice_release()
 {
     level endon("end_game");
     while(!isdefined(level.segment) || !isdefined(level.flag) || !isdefined(level.flag[level.segment.story_release])) wait 0.05;
     flag_wait(level.segment.story_release);
-    // The NML part's misses have built up in a run: more than 3 makes the next NML dig give it for sure (vanilla
-    // dig_spot_get_staff_piece, user 2026-11-26: first NML dig in the rig gave a weapon)
+    // A run has built up NML part misses: more than 3 makes the next NML dig give the part for sure
+    // (vanilla dig_spot_get_staff_piece)
     foreach(piece in level.ice_staff_pieces)
         if(isdefined(piece.zone_substr) && piece.zone_substr == "nml") piece.num_misses = 4;
     foreach(spot in level.a_dig_spots)
@@ -96,11 +96,11 @@ quoteskipice_release()
     {
         quoteskipice_snow();
         level waittill("end_of_round");
-        wait 2.5; // after vanilla weather_manager rolled the next round's weather
+        wait 2.5; // After vanilla weather_manager rolls the next round's weather
     }
 }
 
-// As vanilla's force_weather_snow devgui command (zm_tomb_dig)
+// As vanilla's force_weather_snow devgui command
 quoteskipice_snow()
 {
     level.weather_snow = 5;
@@ -147,7 +147,7 @@ quoteskipice_default_cfg()
     settings_ar["skip_first_disc"] = 0;
     settings_ar = shared_part_defaults(settings_ar);
     settings_ar = shared_segment_item_defaults(settings_ar);
-    settings_ar["quote_lock"] = undefined; // the lock is what this mode practises (shared_quote_lock_option)
+    settings_ar["quote_lock"] = undefined; // The lock is what this mode practises (shared_quote_lock_option)
     settings_ar["headshot_reward"] = 0;
     settings_ar["early_gram"] = 1;
 

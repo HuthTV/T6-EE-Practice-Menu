@@ -1,3 +1,6 @@
+// Shared setup of Buried's quest starts: builds the side's tower, then plays
+// each quest stage to its end, places the player and releases them.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -20,20 +23,20 @@
 //   round         the round the player starts on
 //   zombies       zombies left in it, undefined for a full round
 //   spot          where the player starts, undefined for the oil lamp marker
-//   angles        the view the player starts with (log one with z_tools/position_hud.gsc, chat !pos)
+//   angles        the view the player starts with
 //   past_lamp     the lamp is built and the stages go on up to ip (maze or bells)
 //   fountain_bomb a time bomb set on the fountain that starts Sharpshooter
 //   first_split   the next split (BURIED_SPLIT_*)
 //   springpad     a built Trample Steam placed here (origin), with springpad_angles,
 //                 or with springpad_hand true and no origin, held instead of placed
-// Setup runs frozen and invulnerable at timescale 10, with a deadline. Open with the
-// user: the loadout (Paralyzer, MP5, Time Bomb, Galvaknuckles, Vulture Aid for Richtofen) is partly a guess.
+// Setup runs frozen and invulnerable at timescale 10, with a deadline.
 
-#define BURIED_START_DEADLINE_MS  300000    // Game time.
+#define BURIED_START_DEADLINE_MS  300000    // Setup limit, game time.
 #define BURIED_LAMP_MARKER        (-275, -1160, 201) // generator_use_trigger
 #define BURIED_START_TIMESCALE    10
 #define BURIED_START_WATCHDOG_MS  5000      // Past the deadline, game time.
 
+// Defaults: Richtofen, round 2, before the lamp, timer from Time Travel.
 buried_start()
 {
     start = spawnstruct();
@@ -51,7 +54,7 @@ buried_start_install()
     buried_quest_install();
 }
 
-// The mode's run.
+// The mode's run, with the struct from buried_start().
 buried_start_run(start)
 {
     setdvar("timescale", BURIED_START_TIMESCALE);
@@ -68,6 +71,7 @@ buried_start_round(start)
     flag_set("buried_start_round");
 }
 
+// Runs the quest up to the start, then releases the player and starts the timer.
 buried_start_setup(start)
 {
     self endon("disconnect");
@@ -77,7 +81,7 @@ buried_start_setup(start)
     if(!was_demigod) self toggle_demigod();
     self thread buried_start_watchdog(deadline, was_demigod);
 
-    // A side finished last game has its tower pieces removed (zm_buried_sq).
+    // A side finished last game has its tower pieces removed.
     if(is_true(level.richcompleted) || is_true(level.maxcompleted))
         iprintln("^1Last game's side blocks the quest: set EE Progress to incomplete");
 
@@ -178,16 +182,16 @@ buried_start_springpad(spot, angles)
     print("B-Prac: Trample Steam at " + spot);
 }
 
-// As a stage is announced: vanilla sets the name in every init_stage.
+// Waits until the quest reaches that stage: vanilla sets the name in every init_stage.
 buried_start_wait_stage(name, deadline)
 {
     while(!(isdefined(level._cur_stage_name) && level._cur_stage_name == name) && gettime() < deadline) wait 0.05;
     if(gettime() >= deadline) iprintln("^1Quest setup timed out at " + name);
 }
 
-// Paralyzer and MP5 on both sides (user, 2026-11-10). The starting guns go first:
-// vanilla weapon_give takes the current gun when the player already holds the
-// weapon limit, which would drop one of the two.
+// Paralyzer, MP5, Galvaknuckles and Time Bomb, plus Vulture Aid for Richtofen.
+// The starting guns go first: vanilla weapon_give takes the current gun when the
+// player already holds the weapon limit, which would drop one of the two.
 buried_start_loadout(start)
 {
     foreach(weapon in self getweaponslistprimaries())
@@ -307,8 +311,7 @@ buried_start_fountain_bomb()
     self thread maps\mp\zombies\_zm_weap_time_bomb::swap_weapon_to_detonator(bomb);
 }
 
-// The start spot, or the path node nearest the oil lamp marker. Printed so a good
-// one can be hardcoded later.
+// The start spot, or the path node nearest the oil lamp marker facing the lamp.
 buried_start_place(start)
 {
     spot = start.spot;

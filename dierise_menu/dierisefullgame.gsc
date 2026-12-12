@@ -1,3 +1,7 @@
+// Die Rise Fullgame: a normal game from round 1 with the run's RNG set (spawn
+// building perk, blue building perk elevators, Trample Steam part spots and the
+// tower code).
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -9,25 +13,22 @@
 #inline scripts\zm\dierise_menu\dierise;
 
 /*##############################################################################
-                              Die Rise Fullgame
+                              Mode setup and menu
 ##############################################################################*/
-// A normal game from round 1 with the run's RNG set: the spawn building's perk,
-// the blue building's perk elevators, where each Trample Steam part spawns, and
-// the final tower code (the order the tower's sides are punched).
 
-#define SPAWN_PERK_RANDOM       0
+#define SPAWN_PERK_RANDOM       0   // spawn_perk values: vanilla coin flip.
 #define SPAWN_PERK_SPEED_COLA   1
 #define SPAWN_PERK_WHOS_WHO     2
 
-#define ELEVATOR_UP_RANDOM  0
+#define ELEVATOR_UP_RANDOM  0   // elevator_up: vanilla coin flip, 1 left, 2 right.
 
-#define PART_RANDOM     0
-#define PART_SPAWN      1
-#define PART_OUTSIDE    2
+#define PART_RANDOM     0   // part_* values: either spot.
+#define PART_SPAWN      1   // The spot nearer START_ORIGIN.
+#define PART_OUTSIDE    2   // The other spot.
 
-#define START_ORIGIN    (1464, 1377, 3397)  // Where a game starts, to tell the part spots apart.
+#define START_ORIGIN    (1464, 1377, 3397)  // Game start position, tells the part spots apart.
 
-#define TOWER_SIDES     4
+#define TOWER_SIDES     4   // Tower legs punched in the final step.
 
 dierisefullgame_initialize()
 {
@@ -45,7 +46,7 @@ dierisefullgame_run()
     level thread dierisefullgame_splits();
 }
 
-// The B2EE timer's Die Rise splits (wait_for_split).
+// Fixed splits: Symbols, then High Maintenance.
 dierisefullgame_splits()
 {
     level endon("end_game");
@@ -214,8 +215,7 @@ dierisefullgame_init_elevator_perks()
 ##############################################################################*/
 // The blue building's four perk elevators hold PaP, Jug, Mule and Double Tap in
 // any order. Sweatshop Left and Right are the two with the start coin flip.
-// Left and right read looking north at both, from the geometry only: swap the
-// names of rows 0 and 1 if they are the wrong way round in game.
+// Left and right are as seen looking north at both.
 dierisefullgame_perk_elevators()
 {
     elevators = [];
@@ -226,6 +226,7 @@ dierisefullgame_perk_elevators()
     return elevators;
 }
 
+// key: cfg key, name: vanilla elevator name (entity elevator_bldg<name>_body).
 dierisefullgame_perk_elevator(key, label, name)
 {
     elevator = spawnstruct();
@@ -376,10 +377,9 @@ dierisefullgame_init_elevator( elevatorname, force_starting_floor, force_startin
 /*##############################################################################
                               Trample Steam parts
 ##############################################################################*/
-// Each piece has two spawn structs ("springpad_zm_<model>", zm_highrise_buildables,
-// logged live). Spawn is the one nearer the start of the game, Outside the other:
-// near spots are 180-320 units from it, far ones 575-990. The console prints each
-// spot as the piece spawns ("D-Prac: Door spot 1 ...").
+// Each piece has two spawn structs ("springpad_zm_<model>"). Spawn is the one
+// nearer START_ORIGIN (180-320 units), Outside the other (575-990). The console
+// prints each spot as the piece spawns.
 dierisefullgame_springpad_parts()
 {
     parts = [];
@@ -445,7 +445,7 @@ dierisefullgame_generate_zombie_buildable_piece( buildablename, modelname, radiu
         buildable_pieces[index].hasspawned = 0;
     }
 
-    //MODIFIED: a Trample Parts setting leaves only its chosen spawn
+    //MODIFIED: a Trample Parts setting leaves only its chosen spawn.
     piece.spawns = dierisefullgame_springpad_spawns( buildablename, modelname, buildable_pieces );
     //MODIFIED END
     piece.buildablename = buildablename;

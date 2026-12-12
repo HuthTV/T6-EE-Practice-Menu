@@ -1,3 +1,6 @@
+// Buried's split timer: the B2EE timer's solo Buried splits, drawn by the core
+// split timer.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -5,12 +8,8 @@
 #include scripts\zm\utility_core\splits;
 #inline scripts\zm\buried_menu\buried;
 
-/*##############################################################################
-                              Buried split timer
-##############################################################################*/
-// The B2EE timer's solo Buried splits (wait_for_split), drawn by the core split timer.
-// Bells (Maxis) or Levers (Richtofen) is named by the tower, built before it. Splits run from first to Sharpshooter, each case
-// falls through to the next.
+// Splits from first to Sharpshooter, each case falls through to the next.
+// Bells (Maxis) or Levers (Richtofen) is named by the tower, built before it.
 buried_split_timer(first)
 {
     level endon("end_game");

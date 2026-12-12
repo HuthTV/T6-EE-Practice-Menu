@@ -1,3 +1,5 @@
+// Quote Skip: Wind. Maxis quote skip practice on the wind clue.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -12,19 +14,13 @@
 #include scripts\zm\origins_menu\staffutil;
 #inline scripts\zm\origins_menu\oprac;
 
-/*##############################################################################
-                              Quote Skip: Wind
-##############################################################################*/
-// Maxis quote skip practice (user, 2026-11-22) on the wind clue: round 7 mid-round at Gen 5, after No Man's Land.
-// Freya walks next (cycle 4 at 6:42, start time 6:35) with the hatch in her left foot. A dig on the way gives zombie
-// blood, the stomp in blood takes you into her head, and grabbing the last wind part (lower, in Freya's head) in
-// Samantha's line leaves story_vo_playing stuck: the Maxis drone never speaks. The plane and Panzer clues are
-// Quote Skip: Plane / Panzer (quoteskip.gsc).
-// Footage first (user): the map state is close to a run, not complete. Open: soul box fill, real start times and
-// split starts, which ice part the route has.
+// Round 7 mid-round at Gen 5, after No Man's Land. Freya walks next (cycle 4 at 6:42, start time 6:35) with the
+// hatch in her left foot. A dig on the way gives zombie blood, the stomp in blood takes the player into her head, and
+// grabbing the last wind part (lower, in Freya's head) in Samantha's line leaves story_vo_playing stuck: the Maxis
+// drone never speaks.
 
-#define QUOTESKIPWIND_GEN5_BOX  (-2138.38, -300.07, 176) // Panzerstart's Gen 5 soul box origin
-#define QUOTESKIPWIND_LEFT      7 // zombies of the round still alive or to come when the Gen 5 box fills (user)
+#define QUOTESKIPWIND_GEN5_BOX  (-2138.38, -300.07, 176) // Gen 5 soul box origin
+#define QUOTESKIPWIND_LEFT      7 // zombies of the round alive or to come when the Gen 5 box fills
 
 quoteskipwind_initialize()
 {
@@ -43,7 +39,7 @@ quoteskipwind_segment()
     segment = shared_segment();
     segment.split = SPLIT_ICE;
     segment.round = 7;
-    segment.round_kills = 0; // The whole round ahead (user): the box fills with QUOTESKIPWIND_LEFT zombies left
+    segment.round_kills = 0; // The whole round ahead: the box fills with QUOTESKIPWIND_LEFT zombies left
     segment.gems = [];
     segment.tank_trips = 0;
     segment.kill_plane = false;
@@ -52,7 +48,7 @@ quoteskipwind_segment()
     segment.generators = ::shared_quoteskip_generators;
     segment.perks = array("specialty_longersprint");
     segment.score = 3000;
-    segment.excluded_doors = array(CHURCH_BOX, CHURCH_STAIRS); // The church opens on round 7, after the wind part.
+    segment.excluded_doors = array(CHURCH_BOX, CHURCH_STAIRS); // The church opens later in round 7, after the wind part
     segment.use_exit = false;
     segment.setup = ::quoteskipwind_setup;
     return segment;
@@ -66,7 +62,7 @@ quoteskipwind_setup()
     // One wind part per robot head: upper in Odin's, middle in Thor's, lower in Freya's
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "upper_staff");
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "middle_staff");
-    // The Gen 5 box open and filling: it needs every kill of the round but the last QUOTESKIPWIND_LEFT (box 30 souls)
+    // Gen 5 box open and part filled, so the round's kills up to the last QUOTESKIPWIND_LEFT fill its 30 souls
     souls = 30 - (practice_round_zombie_count(level.segment.round) - QUOTESKIPWIND_LEFT);
     if(souls < 1) souls = 1;
     if(souls > 29) souls = 29;

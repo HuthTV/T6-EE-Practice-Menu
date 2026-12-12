@@ -1,3 +1,5 @@
+// Origins map descriptor and hooks for the core menu, Origins cheats, and the
+// menus and settings shared by several Origins modes.
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -14,14 +16,12 @@
 /*##############################################################################
                               Origins map hooks
 ##############################################################################*/
-// Everything Origins adds to the core menus and HUD (see practice_map in
-// utility_core\basegame.gsc). Settings are saved in O_PRAC/ since 2026-10-25;
-// older builds keep theirs in OPRAC/, so either can be installed. The keys and
-// mode dvar are the ones O-Practice always used.
+// The Origins map descriptor: everything Origins adds to the core menus and HUD
+// (see practice_map). Settings live in O_PRAC/.
 shared_practice_map()
 {
     map = practice_map("Huth's O-Prac", "Huth's Origins Practice Tool", "O_PRAC/", "o_menu_gamemode");
-    // Run splits in SPLIT_* order (oprac.gsh); Freedom, the last, always shows.
+    // Run splits in SPLIT_* order. Freedom, the last, always shows.
     map.split_names = array("nml", "boxes", "ice", "wind", "fire", "lightning", "freedom");
     map.split_labels = array("NML", "Boxes", "Ice", "Wind", "Fire", "Lightning", "Freedom");
     map.build_hud_top = ::shared_build_hud;
@@ -47,38 +47,37 @@ shared_practice_map()
     return map;
 }
 
-// At load in every mode: the clue threads run through shared_story_clue (storyvo.gsc), the story lines note who speaks.
+// Load time, every mode: installs the Story VO copies (clue threads and story lines) and the plane spawn copy.
 shared_map_initialize()
 {
     shared_story_map_install();
     shared_story_lines_install();
-    // The plane's spawn runs through the copy in every mode, so the Plane Cycle Display knows when its path starts.
+    // The plane spawns through the copy in every mode, so the Plane Cycle Display knows when its path starts.
     replacefunc(maps\mp\zm_tomb_main_quest::staff_biplane_drop_pieces, ::shared_staff_biplane_drop_pieces);
 }
 
-// With the core HUDs, every mode
+// Map HUD threads, started with the core HUDs in every mode.
 shared_map_run()
 {
     level thread shared_story_hud_monitor();
     level thread shared_plane_display();
 }
 
-// As vanilla's assign_lowest_unused_character_index.
+// Index 2 sets level.has_richtofen, as vanilla assign_lowest_unused_character_index does.
 origins_character_chosen(index)
 {
     if(index == 2) level.has_richtofen = 1;
 }
 
-// The menu runs on classic Origins only. zm_tomb has no other game mode; the
+// The menu runs on classic Origins only. zm_tomb has no other game mode, the
 // check keeps every map's entry the same shape.
 shared_map_active()
 {
     return is_classic();
 }
 
-// OOPA Countdown spot (core basegame_oopa_hud_monitor): the R2L trick, until
-// trig_zone_bunker_6 fires (vanilla sets activate_zone_bunker_6_tank, then
-// deletes the trigger). In zone_bunker_6, or out of bounds in zone_bunker_tank_b.
+// OOPA Countdown spot for the R2L trick: in zone_bunker_6, or out of bounds in
+// zone_bunker_tank_b, until trig_zone_bunker_6 fires (activate_zone_bunker_6_tank set).
 shared_r2l_hud_spot()
 {
     if(flag("activate_zone_bunker_6_tank")) return false;
@@ -117,9 +116,8 @@ shared_build_cheats(cheats)
 		create_option(gems, "Ice", ::give_gem, ICE);
 }
 
-// Voice Lines (user, 2026-11-29), a root menu near the top, every Origins mode: the mode's Quote Skip Lock (a mode
-// asks for it with shared_add_quote_lock_row while it builds, this runs after), Samantha Promises (was in Cheats) and
-// the Story VO HUD, also kept in HUD (the same setting in both).
+// Voice Lines root menu, every mode: the mode's Quote Skip Lock (requested with shared_add_quote_lock_row
+// while the mode builds, this runs after), Samantha Promises and the Story VO HUD (same setting as in HUD).
 shared_build_voice_menu(root)
 {
 	voice = add_submenu(root, "voicelines", "Voice Lines");
@@ -128,7 +126,7 @@ shared_build_voice_menu(root)
 			if(level.shared_quote_lock_row) add_cfg_choice(voice, "Quote Skip Lock", "quote_lock", array("none", "partial"));
 			else add_cfg_choice(voice, "Quote Skip Lock", "quote_lock", array("none", "partial", "full"));
 		}
-		// Reads "Samantha Promises (20%s)" (user, 2026-12-08). 102: width of the text before the 20, 8 spaces: its own width
+		// Reads "Samantha Promises (20%s)": 102 is the width of the text before the 20, the 8 spaces leave room for it.
 		add_cfg_toggle(voice, "Samantha Promises (        s)", "sam_promises");
 		set_option_percent(voice, 20, 102);
 		add_cfg_choice(voice, "Story VO HUD", "hud_story_vo", array("^3off", "^2on", "^3Quote Skip"));
@@ -136,9 +134,9 @@ shared_build_voice_menu(root)
 
 shared_base_cfg_defaults(settings_ar)
 {
-    settings_ar["hud_oopa"] = 2; // OOPA Countdown: R2L only by default (user, 2026-10-26).
-    settings_ar["hud_story_vo"] = STORY_HUD_OFF; // Story VO and clue panels, every mode (user, 2026-11-26), off by default (user, 2026-11-28)
-    settings_ar["sam_promises"] = 0; // Samantha's 20% promise conversations on zombie blood, off by default in every mode (user, 2026-12-08)
+    settings_ar["hud_oopa"] = 2; // OOPA Countdown: R2L only
+    settings_ar["hud_story_vo"] = STORY_HUD_OFF; // Story VO and clue panels
+    settings_ar["sam_promises"] = 0; // Samantha's 20% promise conversations on zombie blood
     return settings_ar;
 }
 
@@ -168,8 +166,8 @@ shared_open_tank_zones()
     }
 }
 
-// The slot left of the HP shows the G-Strike tablet while it is carried
-// (vanilla zm_tomb_ee_side: stage 1 muddy, stage 4 clean).
+// Whether the player carries the G-Strike tablet (sq_one_inch_punch_stage 1 muddy, 4 clean),
+// shown in the slot left of the HP.
 shared_carrying_tablet()
 {
     stage = self.sq_one_inch_punch_stage;
@@ -187,6 +185,7 @@ shared_tablet_shift()
 /*##############################################################################
                               Origins cheats
 ##############################################################################*/
+// Gives every staff, gramophone, drone and shield part to the host.
 get_all_parts()
 {
     players = get_players();
@@ -222,8 +221,8 @@ get_all_parts()
 	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("tomb_shield_zm", "bracket");
 }
 
-// Cheat: puts the staff's gem (crystal) in the player's hands, as picking it up
-// would. A player carries one gem at a time; taking one drops the held one.
+// Puts the staff's gem (crystal) in the player's hands, as picking it up
+// would. A player carries one gem at a time, taking one drops the held one.
 give_gem(staff_id)
 {
     switch(staff_id)
@@ -258,7 +257,7 @@ shared_give_listed_weapon(weapon)
         if(issubstr(gun, "staff_") && gun != weapon) self takeweapon(gun);
     self giveitems_make_room(weapon);
     self maps\mp\zombies\_zm_weapons::weapon_give(weapon, undefined, undefined, 0);
-    // With no wait after the give: this adds the revive staff, and vanilla (watch_staff_usage) takes an upgraded
+    // No wait after the give: this adds the revive staff, and vanilla watch_staff_usage takes an upgraded
     // staff away at the next weapon change when the player has none.
     maps\mp\zm_tomb_craftables::set_player_staff(weapon, self);
     return true;
@@ -367,7 +366,7 @@ shared_build_templar_menu(parent)
 	}
 }
 
-// The gens a Templars attack can pick, "[2 3 4 5]", gens in the value colour (user, 2026-11-29).
+// The gens a Templars attack can pick, "[2 3 4 5]", gens in the value colour.
 shared_templar_summary(set)
 {
 	text = "";
@@ -403,7 +402,7 @@ shared_build_vinyls_menu(parent)
 		create_option(vinyls, "All Random", ::shared_reset_locations, shared_vinyl_keys());
 }
 
-// Steps random, each spot, collected. Holding frag opens the item's whitelist.
+// One part row: steps random, each spot, collected. Holding frag opens the item's whitelist.
 shared_add_part_choice(menu, key)
 {
 	part = shared_part(key);
@@ -477,12 +476,11 @@ shared_reset_locations(keys)
 	self refresh_menu();
 }
 
-// Returns the menu so a mode can add its own rows below the shared ones. The AFD (Ascend from Darkness)
-// delay is in every mode with the Panzer menu (user, 2026-11-02).
+// Panzer gaps and the AFD (Ascend from Darkness) delay. Returns the menu so a mode can add its own rows below.
 shared_build_panzer_menu(parent)
 {
 	panzer = add_submenu(parent, "panzer", "Panzer");
-		// Rounds from the Panzer before (user, 2026-11-29: "Panzer II Gap").
+		// Gap: rounds after the Panzer before.
 		create_option(panzer, "Panzer II Gap: ^3" + cfgint_compare("panzer_2", get_cfg_int("panzer_2") + " rounds", "random"), ::shared_cycle_panzer, 2);
 		create_option(panzer, "Panzer III Gap: ^3" + cfgint_compare("panzer_3", get_cfg_int("panzer_3") + " rounds", "random"), ::shared_cycle_panzer, 3);
 		create_option(panzer, "AFD Delay: ^3" + shared_mechz_delay_text(), ::shared_mechz_delay_step);
@@ -494,12 +492,13 @@ shared_build_panzer_menu(parent)
 ##############################################################################*/
 // The EE mech fight (step 4) spawns 8 Panzers, at most 4 alive, waiting 0.5 to
 // 1 s between spawns. mechz_delay "0" keeps it random, "0.5" or "1" fixes it.
-// Installed by Full Game and every segment start (shared_segment_install).
+// Installed by Full Game and every segment start.
 shared_mechz_delay_install()
 {
 	replacefunc( maps\mp\zm_tomb_ee_main_step_4::stage_logic, ::shared_mechz_stage_logic);
 }
 
+// mechz_delay compares as a string, so 0.5 and 1 match exactly.
 shared_mechz_delay_text()
 {
 	switch("" + get_cfg_float("mechz_delay"))
@@ -522,7 +521,7 @@ shared_mechz_delay_step()
 	self refresh_menu();
 }
 
-// Vanilla zm_tomb_ee_main_step_4 stage_logic with the spawn delay setting.
+// Vanilla zm_tomb_ee_main_step_4::stage_logic with the spawn delay setting.
 shared_mechz_stage_logic()
 {
 /#
@@ -555,8 +554,11 @@ shared_mechz_stage_logic()
     maps\mp\zombies\_zm_sidequests::stage_completed( "little_girl_lost", level._cur_stage_name );
 }
 
-// all_random_cycles is the "All Random" action for Robot Cycles; Full Game's
-// also randomizes Rain fire, the segment starts' keeps it. Cycles before
+/*##############################################################################
+                              Robot, disc, Panzer and Templars rows
+##############################################################################*/
+// Robot Cycles and Robot Feet menus. all_random_cycles is the mode's "All Random"
+// action for cycles (Full Game's also resets Rain Fire). Cycles before
 // first_cycle cannot happen in the mode and get no rows.
 shared_build_robot_menus(parent, all_random_cycles, first_cycle = 1, show_rain_robot = true)
 {
@@ -573,16 +575,16 @@ shared_build_robot_menus(parent, all_random_cycles, first_cycle = 1, show_rain_r
 		create_option(feet, "All Random", ::shared_all_random_feet);
 }
 
-// Robot Cycles and Feet rows (user, 2026-11-29): one letter per cycle from first_cycle, O T F or L R, random as
-// PUZZLE_RNG_RANDOM_MARK, no spaces (17 cycles must fit the row). Cycles after the last one set are left off, all
-// random reads "[?]". Set letters in the value colour, ? white.
+// Row summary for Robot Cycles and Feet: one letter per cycle from first_cycle, O T F or L R, random as
+// PUZZLE_RNG_RANDOM_MARK, no spaces. Cycles after the last one set are left off, all random reads "[?]".
+// Set letters in the value colour, ? white.
 shared_robot_summary(prefix, first_cycle)
 {
 	last = first_cycle - 1;
 	for(cycle = first_cycle; cycle <= ROBOT_CYCLE_COUNT; cycle++)
 		if(get_cfg_int(prefix + cycle) >= 0) last = cycle;
 	if(last < first_cycle) return "[" + PUZZLE_RNG_RANDOM_MARK + "]";
-	// At most ROBOT_SUMMARY_MAX letters, so the row never runs off the menu (user, 2026-11-29).
+	// At most ROBOT_SUMMARY_MAX letters, so the row never runs off the menu.
 	if(last > first_cycle + ROBOT_SUMMARY_MAX - 1) last = first_cycle + ROBOT_SUMMARY_MAX - 1;
 	text = "";
 	for(cycle = first_cycle; cycle <= last; cycle++)
@@ -599,9 +601,10 @@ rain_foot_text()
 {
     foot = get_cfg_int("rain_foot");
     if(foot == 0 || foot == 1) return level.foot[foot];
-    return level.foot[-1]; // Legacy 2 and other fallback values behave as Random.
+    return level.foot[-1]; // Any other value reads as random.
 }
 
+// Disc presets write only the scrambles still ahead (shared_first_scramble).
 shared_random_discs()
 {
 	if(shared_first_scramble() <= 1) level.mode_cfg["disc_1"] = 0;
@@ -641,6 +644,7 @@ shared_all_random_feet()
 	self refresh_menu();
 }
 
+// Panzer gap steps random (0), 4, 5.
 shared_cycle_panzer( num )
 {
 	setting = "panzer_" + num;
@@ -655,6 +659,7 @@ shared_cycle_panzer( num )
 	self refresh_menu();
 }
 
+// Templars gap steps random (0), 3, 4, 5.
 shared_toggle_templar_round(set)
 {
 	setting = "temps_" + set + "_round";
@@ -688,6 +693,8 @@ shared_reset_scramble( num )
 	self refresh_menu();
 }
 
+// disc_N is four digits, top disc first, each the turns (1 or 2) from the disc
+// above, 0 random. Flips one digit between 1 and 2, a random scramble becomes 1111.
 shared_flip_scramble(index, num)
 {
 	setting = "disc_" + num;
@@ -715,6 +722,7 @@ shared_flip_scramble(index, num)
 	self refresh_menu();
 }
 
+// One disc's colour for its row, decoded from the turns of the discs above it.
 shared_scramble_text( index, num )
 {
 	setting = "disc_" + num;
@@ -739,6 +747,7 @@ shared_scramble_text( index, num )
 	}
 }
 
+// All four colours as letters for the scramble's submenu row, bottom disc first, "[YRPB]".
 shared_scramble_text_line( num )
 {
 	setting = "disc_" + num;

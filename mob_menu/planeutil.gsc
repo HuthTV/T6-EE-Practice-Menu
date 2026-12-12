@@ -1,3 +1,6 @@
+// Shared setup of the Mob plane segment modes (Plane I, II, III and Warden's
+// Nade): settings rows, the automatic route setup and the plane cycle helpers.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -18,28 +21,28 @@
 // to that plane: doors, key, afterlife boxes, generators, nixie code and gondola
 // open, the plane built (Plane I, or the parts in hand) or flown and refuelled
 // (Plane II and III), so the player only boards it. The setup is automatic:
-// it starts in the opening afterlife, revives the player, and runs at timescale
-// 10 from map load while the rounds before the start round are skipped; the
-// segment starts when the start round begins.
+// it starts in the opening afterlife, revives the player, and runs at
+// SETUP_TIMESCALE from map load while the rounds before the start round are
+// skipped. The segment starts when the start round begins.
 //
 // Each mode passes its own data in a struct from mob_plane_segment():
 //   cycles         plane trips already done: 0, 1 or 2
 //   start_round    round the segment starts on
 //   start_zombies  zombies in the start round: 1 to 6 or START_ZOMBIES_RANDOM
-//                  (1 to 6 at random), never the whole round (user, 2026-11-05)
-//   docks_souls    souls in the docks soul catcher; 0 picks 4 to 6
+//                  (1 to 6 at random), never the whole round
+//   docks_souls    souls in the docks soul catcher, 0 picks 4 to 6
 //   all_wolves     fill every soul catcher instead
 //   prebuilt       Plane I: build the plane, so the player only boards it
 //   tomahawk       give the tomahawk
 //   perks          perk specialties to give
-//   split          MOB_SPLIT_PLANE_n: the split boarding this plane records; it
-//                  starts the run clock at the mode's start time ("Plane Time")
-//                  or undefined for a mode with no timer
+//   split          MOB_SPLIT_PLANE_n, the split boarding this plane records. It
+//                  starts the run clock at the mode's start time ("Plane Time").
+//                  Undefined for a mode with no timer
 //   on_start       optional mode function, run with self = player at the start
 //   spot           where the player starts, undefined for the roof
 //   on_setup       optional mode function, run with self = player once placed
 
-// Old M-Practice Plane 1 doors (zombie_door trigger origins).
+// Doors the route has bought by Plane I (zombie_door trigger origins).
 #define DOOR_SPAWN_M14    (2105, 10581, 1374)
 #define DOOR_CAFE_TRAP    (2205, 9645, 1378)
 #define DOOR_CAFE_STAIRS  (2429, 9793, 1374)
@@ -50,6 +53,7 @@
 #define DOOR_CITADEL      (416, 9438, 1146)
 #define DOOR_DOCKS_WOLF   (136, 6322, 102)
 
+// A segment struct with the Plane I defaults, for the mode to adjust.
 mob_plane_segment()
 {
     segment = spawnstruct();
@@ -65,6 +69,7 @@ mob_plane_segment()
     return segment;
 }
 
+// Adds the shared plane segment cfg keys to a mode's defaults.
 mob_plane_default_cfg(settings_ar, start_round, start_zombies)
 {
     settings_ar["start_round"] = start_round;
@@ -80,7 +85,7 @@ mob_plane_default_cfg(settings_ar, start_round, start_zombies)
 
 // Load-time part of every plane segment (the mode's initialize). Out-of-area and
 // despawn checks wait for the setup to end (plane_released), then follow a real
-// run's timing from the Plane Time clock (core practice_check_phasing).
+// run's timing from the Plane Time clock.
 mob_plane_install()
 {
     flag_init("plane_released");
@@ -115,6 +120,7 @@ mob_plane_settings_menu(settings, min_round, max_round)
         add_cfg_toggle(perks, "Deadshot", "perk_deadshot");
 }
 
+// Value text of the Zombies Left row.
 mob_start_zombies_text()
 {
     if(get_cfg_int("start_zombies") == START_ZOMBIES_RANDOM) return "random 1-" + START_ZOMBIES_MAX;
@@ -125,7 +131,7 @@ mob_start_zombies_text()
 // then sets up the segment for the host and opens the menu.
 mob_run_plane_segment(segment)
 {
-    // Timescale 10 from map load (the black screen and the opening afterlife
+    // SETUP_TIMESCALE from map load (the black screen and the opening afterlife
     // too) until the start round begins (mob_plane_setup).
     setdvar("timescale", SETUP_TIMESCALE);
     level thread mob_plane_round(segment);
@@ -137,9 +143,9 @@ mob_run_plane_segment(segment)
     player mob_plane_setup(segment);
 }
 
-// Skips straight to the start round (core practice_set_round, as O-Prac's
-// segment starts do). In solo, Brutus never spawns before round 9, so the
-// plane rounds need no Brutus catch-up.
+// Skips straight to the start round with the chosen zombies left. In solo,
+// Brutus never spawns before round 9, so the plane rounds need no Brutus
+// catch-up.
 mob_plane_round(segment)
 {
     zombies = segment.start_zombies;
@@ -149,7 +155,7 @@ mob_plane_round(segment)
 
 // Fully automatic: the work only a ghost can do while the game's opening
 // afterlife lasts, a scripted revive, then the rest with the body, all at
-// timescale 10 until the start round begins.
+// SETUP_TIMESCALE until the start round begins.
 mob_plane_setup(segment)
 {
     self endon("disconnect");
@@ -207,7 +213,7 @@ mob_plane_setup(segment)
     if(!was_demigod) self toggle_demigod();
 }
 
-// Plane 1's route: the roof catcher full and the docks one part way; later
+// Plane I's route: the roof catcher full and the docks one part way. Later
 // planes have every catcher full.
 mob_plane_wolves(segment)
 {
@@ -223,11 +229,11 @@ mob_plane_wolves(segment)
 }
 
 /*##############################################################################
-                              Plane cycles already done (Plane 2 and 3)
+                              Plane cycles already done (Plane II and III)
 ##############################################################################*/
 // Builds the plane, then leaves the game as vanilla does after a completed
 // trip to the bridge: quest count raised, perks unlocked and the plane reset
-// for fuel, then refuels it (vanilla zm_alcatraz_sq track_quest_status_thread,
+// for fuel, then refuels it (vanilla track_quest_status_thread,
 // bestow_quest_rewards and prep_for_new_quest). The trip itself is not flown.
 mob_complete_plane_cycles(cycles)
 {

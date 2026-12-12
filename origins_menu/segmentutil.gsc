@@ -1,3 +1,6 @@
+// Origins segment starts: shared setup (hooks, tank, doors, relays, mound, discs,
+// rounds, rewards), the segment timer, plane sync, schedules, items and the
+// segment runner every Pre and Post staff mode uses.
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -18,7 +21,6 @@
                               Segment replacefuncs
 ##############################################################################*/
 // Hooks every segment start installs (through shared_segment_install).
-// delete_zombie_noone_looking is not hooked: the former copy matched vanilla exactly.
 shared_segment_replacefuncs()
 {
     // Tank
@@ -42,10 +44,10 @@ shared_segment_replacefuncs()
     replacefunc( maps\mp\zombies\_zm_craftables::generate_zombie_craftable_piece, ::shared_generate_zombie_craftable_piece );
     replacefunc( maps\mp\zm_tomb_craftables::randomize_craftable_spawns, ::shared_randomize_craftable_spawns );
 
-    // Out-of-playable-area and despawn checks on a real run's timing from the
-    // start's clock (start_robots, set by shared_start_clock). Held
-    // starts hold them until release (shared_held_start_install). Pre-Ice, from
-    // the black screen. The out-of-area check is the core monitor (basegame).
+    // Out-of-playable-area and despawn checks on a real run's rhythm, timed from
+    // the start's clock (start_robots, set by shared_start_clock). Held starts
+    // hold them until release (shared_held_start_install), Pre-Ice runs them from
+    // the black screen. The out-of-area check is the core monitor.
     practice_check_phasing(undefined, "start_robots");
     replacefunc( maps\mp\zm_tomb_distance_tracking::zombie_tracking_init, ::shared_segment_zombie_tracking_init );
 }
@@ -53,10 +55,8 @@ shared_segment_replacefuncs()
 /*##############################################################################
                               Tank functions
 ##############################################################################*/
-// Setup trip speed (vanilla drives at 8 mph) and the slow final stretch before a
-// station (shared_tank_slow_arrival).
-#define TANK_SETUP_MPH      100
-#define TANK_SLOW_DISTANCE  400
+#define TANK_SETUP_MPH      100 // setup trip speed, vanilla drives at 8 mph
+#define TANK_SLOW_DISTANCE  400 // units before a station where a setup trip drops to 8 mph
 
 shared_tank_disable_free_ride() //OVERRIDE: maps\mp\zm_tomb_tank::activate_tank_wait_with_no_cost
 {
@@ -169,16 +169,11 @@ shared_tank_movement() //OVERRIDE: maps\mp\zm_tomb_tank::tank_movement
     }
 }
 
-// Setup trips cruise at TANK_SETUP_MPH; this drops the tank to the vanilla 8 mph
-// for the last TANK_SLOW_DISTANCE before the next station. Fast enough, the tank
-// passes several path nodes in one server frame, and vanilla follow_path only
-// catches one "reached_node" per frame, so it could miss the station's node that
-// sends "tank_stop": at 400 mph (about 350 units a frame) the tank drove on and
-// was gone (user, 2026-10-20). 100 mph is about 88 units a frame, and the slow
-// stretch is 4+ frames of it. The station is the first "tank_stop" node ahead on
-// the path, found from follow_path's n_next_node. (TANK_SETUP_MPH and
-// TANK_SLOW_DISTANCE are defined above shared_tank_movement.)
-
+// Drops a setup trip to the vanilla 8 mph for the last TANK_SLOW_DISTANCE before
+// the next station. follow_path catches one "reached_node" per server frame, so a
+// fast tank can pass the station's "tank_stop" node and drive on (400 mph is about
+// 350 units a frame, 100 mph about 88). The station is the first "tank_stop" node
+// ahead of follow_path's n_next_node.
 shared_tank_slow_arrival(n_original_max_mph)
 {
     self endon("death");
@@ -194,7 +189,7 @@ shared_tank_slow_arrival(n_original_max_mph)
     }
     if(!isdefined(stop_node) || !isdefined(stop_node.script_noteworthy) || stop_node.script_noteworthy != "tank_stop")
     {
-        // No station found ahead: play it safe at the vanilla speed.
+        // No station ahead: vanilla speed for the whole trip.
         self setvehmaxspeed(n_original_max_mph);
         self setspeedimmediate(8);
         return;
@@ -235,18 +230,17 @@ shared_open_doors(excluded_targets)
 ##############################################################################*/
 shared_relays()
 {
-	if(shared_relay_solved("relay_start"))   level.electric_relays["start"].position = 1;         //3 start
-	if(shared_relay_solved("relay_tank"))    level.electric_relays["tank_platform"].position = 0; //1 start
-	if(shared_relay_solved("relay_air"))     level.electric_relays["air"].position = 2;           //0 start
-	if(shared_relay_solved("relay_elec"))    level.electric_relays["elec"].position = 0;          //1 start
-	if(shared_relay_solved("relay_ruins"))   level.electric_relays["ruins"].position = 2;         //3 start
-	if(shared_relay_solved("relay_ice"))     level.electric_relays["ice"].position = 3;           //1 start
-	if(shared_relay_solved("relay_village")) level.electric_relays["village"].position = 2;       //1 start
+	if(shared_relay_solved("relay_start"))   level.electric_relays["start"].position = 1;         // vanilla 3
+	if(shared_relay_solved("relay_tank"))    level.electric_relays["tank_platform"].position = 0; // vanilla 1
+	if(shared_relay_solved("relay_air"))     level.electric_relays["air"].position = 2;           // vanilla 0
+	if(shared_relay_solved("relay_elec"))    level.electric_relays["elec"].position = 0;          // vanilla 1
+	if(shared_relay_solved("relay_ruins"))   level.electric_relays["ruins"].position = 2;         // vanilla 3
+	if(shared_relay_solved("relay_ice"))     level.electric_relays["ice"].position = 3;           // vanilla 1
+	if(shared_relay_solved("relay_village")) level.electric_relays["village"].position = 2;       // vanilla 1
 	foreach(relay in level.electric_relays)  relay thread maps\mp\zm_tomb_quest_elec::update_relay_rotation();
 }
 
-// A relay the start always has solved (the mode's solved_relays: the route has
-// done it by then), else the relay setting.
+// True when the mode's solved_relays lists key: the route has solved it by this start.
 shared_relay_forced(key)
 {
 	if(!isdefined(level.segment) || !isdefined(level.segment.solved_relays)) return false;
@@ -255,6 +249,7 @@ shared_relay_forced(key)
 	return false;
 }
 
+// Solved by the route or by the relay setting.
 shared_relay_solved(key)
 {
 	return shared_relay_forced(key) || get_cfg_int(key);
@@ -301,8 +296,8 @@ shared_build_relays_menu(parent)
 			shared_add_relay_row(relays, labels[i], keys[i]);
 }
 
-// Spawn, Gen5, Middle and Top Church solved. Gen2 (tank_platform) too once
-// the route has done it (every start after Ice).
+// Spawn, Gen 5, Middle and Top Church solved. Gen 2 (tank_platform) as
+// gen2_solved says (every start after Ice).
 shared_relay_defaults(settings_ar, gen2_solved)
 {
 	foreach(key in shared_relay_keys())
@@ -322,10 +317,9 @@ shared_zombies_left_text(key)
 	return "full round";
 }
 
-// Picks the gramophone back up from an element's portal, as using it again does
-// (vanilla run_gramophone_teleporter, here shared_run_gramophone_teleporter): the
-// player carries it on and that portal closes. Retries until the gramophone
-// loop is waiting for the use again (at most 5 s).
+// Picks the gramophone back up from an element's portal, as a second use does
+// (shared_run_gramophone_teleporter): the player carries it on and the portal
+// closes. Retries until the teleporter loop takes the use (at most 5 s).
 shared_take_gramophone(element)
 {
     gram = undefined;
@@ -343,9 +337,11 @@ shared_take_gramophone(element)
 /*##############################################################################
                               Mound functions
 ##############################################################################*/
+// Opens every mound entrance through its gramophone trigger, silently and at once.
+// leave_gramophone: the gramophone stays placed instead of going back in hand.
 shared_open_mound(leave_gramophone)
 {
-    if(!isdefined(level.shared_mound_discs_armed)) // First opening silent discs.
+    if(!isdefined(level.shared_mound_discs_armed)) // the first opening's scramble sets the discs silently
     {
         level.shared_mound_discs_armed = true;
         level.shared_mound_discs_pending = true;
@@ -363,7 +359,7 @@ shared_open_mound_stairs(leave_gramophone)
         wait 0.05;
         position = getstruct(self.targetname + "_position", "targetname");
     }
-    self.shared_mound_silent = true; // Only openings requested by this helper.
+    self.shared_mound_silent = true; // silences only this opening, see shared_fast_mound_unlock
     flag_clear("gramophone_placed");
     position.trigger notify("trigger", get_players()[0]);
     self waittill("movedone");
@@ -409,8 +405,8 @@ shared_fast_mound_unlock( str_vinyl_record ) // OVERRIDE: maps\mp\zm_tomb_main_q
                 }
 
                 t_door trigger_off();
-                // MODIFIED: shared setup omits music/stairs audio. Ordinary
-                // openings retain native sounds, even if this override is installed.
+                // MODIFIED: setup openings play no song or stairs sound. Player
+                // openings keep them.
                 if(!isdefined(self.shared_mound_silent) || !self.shared_mound_silent)
                 {
                     str_song = trig_position maps\mp\zm_tomb_main_quest::get_gramophone_song();
@@ -424,7 +420,7 @@ shared_fast_mound_unlock( str_vinyl_record ) // OVERRIDE: maps\mp\zm_tomb_main_q
                 if ( isdefined( trig_position.script_flag ) )
                     flag_set( trig_position.script_flag );
 
-                level setclientfield( "crypt_open_exploder", 1 ); // MODIFIED: vanilla 10 seconds
+                level setclientfield( "crypt_open_exploder", 1 ); // MODIFIED: stairs drop in 0.05 s, vanilla 10 s
                 self movez( -260, 0.05, 0, 0 );
                 self waittill( "movedone" );
                 self connectpaths();
@@ -453,22 +449,19 @@ shared_fast_mound_unlock( str_vinyl_record ) // OVERRIDE: maps\mp\zm_tomb_main_q
     trig_position.trigger = undefined;
 }
 
-// Index in the dials array of the disc the player spins first: the "Top" disc of
-// the scramble menus (shared_build_disc_menu), which reads dial 3.
-#define DISC_FIRST_DIAL 3
+#define DISC_FIRST_DIAL 3 // dials index of the disc spun first, the "Top" disc of shared_build_disc_menu
 
 shared_chamber_discs_randomize() // OVERRIDE: maps\mp\zm_tomb_quest_crypt::chamber_discs_randomize
 {
-    // Native calls: mound opening, then each completed chamber-orb puzzle.
+    // Vanilla calls this at the mound opening, then after each chamber orb puzzle.
     level.n_disc_scrambles++;
     scramble = get_cfg_int("disc_" + level.n_disc_scrambles);
     discs = getentarray("crypt_puzzle_disc", "script_noteworthy");
     foreach(disc in discs)
         while(!isdefined(disc.position)) wait 0.05;
 
-    //MODIFIED: the four dials, as vanilla picks them (the ones with levers).
-    // The main disc carries the gems; its position must stay untouched, and the
-    // entity array does not promise it comes first.
+    //MODIFIED: only the four dials (the discs with levers), as vanilla picks them.
+    // The gem disc keeps its position, and the entity array order is not fixed.
     dials = [];
     foreach(disc in discs)
         if(isdefined(disc.target)) dials[dials.size] = disc;
@@ -476,7 +469,7 @@ shared_chamber_discs_randomize() // OVERRIDE: maps\mp\zm_tomb_quest_crypt::chamb
 
     first_dial_position = dials[DISC_FIRST_DIAL].position;
 
-    // The scramble first: the disc_N preset, or random turns.
+    // The scramble: the disc_N preset (one digit per dial), or random turns.
     prev_disc_pos = 0;
     for(i = 1; i <= dials.size; i++)
     {
@@ -486,17 +479,16 @@ shared_chamber_discs_randomize() // OVERRIDE: maps\mp\zm_tomb_quest_crypt::chamb
         prev_disc_pos = dials[i - 1].position;
     }
 
-    //MODIFIED: opening shortcut, applied over the scramble. Every dial shows the
-    // start's staff colour except one, which the "Disc Turn" option (last_disc)
-    // sets: 0 random, 1 = 0 turns, 2 = 1 turn...
+    //MODIFIED: opening shortcut over the scramble. Every dial shows the start's
+    // staff colour except dial 2, turned by last_disc: 0 random, N = N - 1 turns.
     shortcut_gem = shared_disc_shortcut_gem();
     if(isdefined(shortcut_gem))
     {
-        aligned = maps\mp\zm_tomb_quest_crypt::chamber_disc_get_gem_position(shortcut_gem); // Vanilla: the position that lines a dial up with this gem.
+        aligned = maps\mp\zm_tomb_quest_crypt::chamber_disc_get_gem_position(shortcut_gem); // position that lines a dial up with this gem
         setting = get_cfg_int("last_disc");
         turns = setting - 1;
         if(setting == 0) turns = randomintrange(0, 4);
-        // segment.last_disc_aligned: every dial lined up, no Last Disc Turn.
+        // segment.last_disc_aligned: every dial lined up, last_disc ignored.
         if(level.segment.last_disc_aligned) turns = 0;
         dials[0].position = aligned;
         dials[1].position = aligned;
@@ -506,17 +498,15 @@ shared_chamber_discs_randomize() // OVERRIDE: maps\mp\zm_tomb_quest_crypt::chamb
     }
     //MODIFIED END
 
-    // Skip First Disc: after the initial scramble the first dial is never touched
-    // again, so it keeps the position it had before this scramble. Not on a start
-    // whose dials were never turned (segment.discs_untouched, STG).
+    // Skip First Disc: after the first scramble the first dial keeps its position.
+    // Not on a start whose dials were never turned (segment.discs_untouched, STG).
     if(get_cfg_int("skip_first_disc") && !level.segment.discs_untouched && level.n_disc_scrambles > 1 && isdefined(first_dial_position))
         dials[DISC_FIRST_DIAL].position = first_dial_position;
-    // Dial order and script_int (1 is the bottom disc), to confirm which dial is first.
+    // script_int 1 is the bottom disc.
     for(i = 0; i < dials.size; i++)
         shared_setup_trace("scramble " + level.n_disc_scrambles + " dial " + i + " script_int " + dials[i].script_int + " position " + dials[i].position);
-    // The first scramble, and every one while a held start's setup runs, turns
-    // the dials at once: each setup orb would otherwise wait for the 4 second
-    // animation of the scramble before it.
+    // The first scramble and every scramble during a held start's setup turn the
+    // dials at once: each setup orb would otherwise wait out the 4 s animation.
     if(isdefined(level.shared_mound_discs_pending) && level.shared_mound_discs_pending)
     {
         level.shared_mound_discs_pending = false;
@@ -528,8 +518,8 @@ shared_chamber_discs_randomize() // OVERRIDE: maps\mp\zm_tomb_quest_crypt::chamb
         maps\mp\zm_tomb_quest_crypt::chamber_discs_move_all_to_position(discs);
 }
 
-// Which crypt gem the opening shortcut lines the dials up with at this scramble,
-// or undefined to scramble normally. A mode sets segment.disc_shortcut_gem for
+// The crypt gem the opening shortcut lines the dials up with at this scramble,
+// or undefined for a normal scramble. A mode sets segment.disc_shortcut_gem for
 // its first scramble (segment.first_scramble):
 //   Ice:  the mound opening (scramble 1) -> blue (Pre-Ice and Post-Ice).
 //   Wind: the setup Ice orb (scramble 2) -> yellow, only for the Craft start.
@@ -542,16 +532,16 @@ shared_disc_shortcut_gem()
     return level.segment.disc_shortcut_gem;
 }
 
+// Turns the discs to their positions in one frame, without the animation or sound.
 shared_set_discs_silent(discs)
 {
     flag_set("disc_rotation_active");
     foreach(disc in discs)
         disc rotateto((disc.angles[0], disc.position * 90, disc.angles[2]), 0.05, 0, 0);
     wait 0.05;
-    // The client redraws the lights on a bryce_cake change, and two toggles in
-    // one frame leave the value (and the lights) unchanged. Like vanilla
-    // chamber_disc_move_to_position, toggle again once the dials have settled,
-    // so the lights cannot keep the colours from before the move.
+    // The client redraws the lights only on a bryce_cake change, and two toggles
+    // in one frame change nothing. As vanilla chamber_disc_move_to_position does,
+    // toggle again once the dials have settled.
     foreach(disc in discs)
         disc maps\mp\zm_tomb_quest_crypt::bryce_cake_light_update(0);
     wait 0.25;
@@ -568,8 +558,8 @@ shared_set_round(target_round, remaining_zombies)
 {
     if(target_round < 1) target_round = 1;
 
-    // Panzers and Templars planned before this round already happened; a fresh
-    // round's own ones still come.
+    // Panzers and Templars planned before the first live round count as done.
+    // A fresh target round keeps its own.
     first_live_round = target_round;
     if(isdefined(remaining_zombies)) first_live_round++;
     shared_schedule_catch_up(level.panzer_schedule, first_live_round);
@@ -581,6 +571,7 @@ shared_set_round(target_round, remaining_zombies)
 /*##############################################################################
                               Crazy Place gem functions
 ##############################################################################*/
+// Unlocks the Crazy Place gem and chamber exit of each staff index in gem_array.
 shared_unlock_gem(gem_array)
 {
     foreach(staff_index in gem_array)
@@ -593,7 +584,7 @@ shared_unlock_gem_staff(staff_index)
 {
     shared_enable_chamber_exit(staff_index);
 
-    // Wait crystal watcher to store plinth
+    // Waits for the crystal watcher to store the plinth's staff.
     plinth = getent("crystal_plinth" + staff_index, "targetname");
     while(!isdefined(plinth) || !isdefined(plinth.v_staff))
     {
@@ -603,7 +594,6 @@ shared_unlock_gem_staff(staff_index)
     wait 0.05;
     level notify("player_teleported", get_players()[0], staff_index);
 }
-
 
 /*##############################################################################
                               Player perks and challenge rewards
@@ -619,6 +609,7 @@ shared_perks(perks)
     }
 }
 
+// Completes a challenge box reward on the player. consumed: its reward is taken.
 shared_box_rewards(reward_name, consumed)
 {
     self endon("disconnect");
@@ -628,7 +619,7 @@ shared_box_rewards(reward_name, consumed)
 
     if(reward_name == "zc_boxes_filled")
     {
-        // Preserve the checkpoint's soul-box cleanup and gong delay.
+        // Removes the soul boxes, then waits out the gong delay before the reward.
         wait 10;
         foreach(box in getentarray("foot_box", "script_noteworthy"))
         {
@@ -642,6 +633,7 @@ shared_box_rewards(reward_name, consumed)
     if(reward_name == "zc_headshots") self.headshots = 115;
 }
 
+// Sets the challenge to its goal and its reward claimed or not, keeping the medal count right.
 shared_box_reward_state(name, consumed)
 {
     stat = maps\mp\zombies\_zm_challenges::get_stat(name, self);
@@ -663,9 +655,9 @@ shared_box_reward_state(name, consumed)
         self setclientfieldtoplayer(stat.s_parent.cf_complete, !consume);
 }
 
-// The Double Tap challenge (zc_points_spent, 30000) at what a solo run has spent by a start around Panzer 1 (user,
-// 2026-12-08): doors, captured generators, the first wall gun (AK74u on the R2L Route, else MP40), MP40 ammo, the
-// machine perks the start gives, a Wunderfizz spin for Fizz DT, claymores, plus SPENT_WIGGLE. Call on the player in the mode's setup.
+// Sets the Double Tap challenge (zc_points_spent, goal 30000) to what a solo run has spent by a start around Panzer 1:
+// doors, captured generators, the first wall gun (AK74u on the R2L route, else MP40), MP40 ammo, the machine perks
+// the start gives, a Wunderfizz spin for Fizz DT, claymores, plus SPENT_WIGGLE. Call on the player in the mode's setup.
 shared_points_spent(generators)
 {
     self endon("disconnect");
@@ -690,13 +682,13 @@ shared_points_spent(generators)
 /*##############################################################################
                               Hud timer
 ##############################################################################*/
-// Splits run from start_split to Freedom; each case falls through to the next.
+// Splits run from start_split to Freedom, each case falls through to the next.
 // Without clock_start the run clock (level.game_start_time) is already running.
 // With it, the clock starts at the first split or when the start condition is
 // met (shared_segment_clock_go): clock_start sets level.game_start_time, then the
 // running row appears.
 // The segment timer (top) starts only at a staff craft or at the fire link button
-// in a robot's head during Rain Fire (user, 2026-11-02), never at load or release.
+// in a robot's head during Rain Fire, never at load or release.
 shared_segment_timer(start_split, clock_start)
 {
     level endon("end_game");
@@ -783,7 +775,7 @@ shared_segment_split(split)
 {
     shared_segment_clock_go();
 
-    // A hidden split (Timer menu) gets no row; see split_shown.
+    // A split hidden in the Timer menu (split_shown) gets no row.
     if(split_shown(split))
     {
         hud = createServerFontString("default", 1.4);
@@ -807,14 +799,14 @@ shared_segment_split(split)
 /*##############################################################################
                               Plane sync
 ##############################################################################*/
-// Starts from F4B Church to Pre-Fire with the plane still flying (user, 2026-12-10): the plane is where a run has it,
-// as if it spawned at the Plane Spawn time on the run clock (a run: when round 7 ends, 8:45). Its path is the same at
-// every lap (PLANE_LEAD_MS, PLANE_LOOP_MS), so only the time it has flown counts. A held start spawns it during setup
-// and releases once it has flown that long (shared_plane_presync), Pre-Ice spawns it at its release. When the run
-// clock starts, a short speed change takes out what is left (shared_plane_correct): the clock of a craft, portal or
-// exit start starts a little after release. A Plane Spawn later than the clock start spawns it then, on the clock.
+// Starts from F4B Church to Pre-Fire with the plane still flying: the plane is where a run has it, as if it spawned
+// at the Plane Spawn time on the run clock (in a run, when round 7 ends, 8:45). Every lap of its path is the same
+// (PLANE_LEAD_MS, PLANE_LOOP_MS), so only the time it has flown counts. A held start spawns it during setup and
+// releases once it has flown that long (shared_plane_presync), Pre-Ice spawns it at its release. When the run clock
+// starts, a short speed change takes out what is left (shared_plane_correct): the clock of a craft, portal or exit
+// start starts a little after release. A Plane Spawn later than the clock start spawns it then, on the clock.
 
-// The Plane Shot, Plane Part and Plane Spawn rows (shared_add_item_rows) and their effect. Call in the mode's segment.
+// Offers the Plane Shot, Plane Part and Plane Spawn rows (shared_add_item_rows) and applies Plane Shot. Call in the mode's segment.
 shared_plane_option(segment)
 {
     segment.plane_rows = true;
@@ -839,6 +831,7 @@ shared_add_plane_spawn_row(menu)
     create_option(menu, "Plane Spawn: " + shared_plane_spawn_text(), ::cfg_increment_int, "plane_spawn", array(PLANE_SPAWN_RANDOM, PLANE_SPAWN_MAX));
 }
 
+// Plane Spawn row value: the random range, or the set time and its offset from the base.
 shared_plane_spawn_text()
 {
     base = shared_time_text_to_seconds(level.segment.plane_spawn_base);
@@ -855,8 +848,8 @@ shared_plane_spawn_text()
     return "^3" + shared_seconds_to_time_text(base + value - PLANE_SPAWN_ZERO) + " ^7(" + sign + offset + "s)";
 }
 
-// Load time: the plane waits for shared_plane_presync instead of a round change (shared_staff_biplane_drop_pieces,
-// installed for every mode by the map's initialize hook).
+// At load: picks the Plane Spawn time. The plane waits for shared_plane_presync instead of a round change
+// (shared_staff_biplane_drop_pieces, installed for every mode by the map's initialize hook).
 shared_plane_sync_install()
 {
     flag_init("shared_plane_go");
@@ -909,7 +902,7 @@ shared_plane_spawn_on_clock()
 // Once the run clock runs and both the plane and the run's plane are past the lead-in, the gap is how far the plane
 // is from where it should be on the loop. It catches up (PLANE_FAST_MPH) or falls back (PLANE_SLOW_MPH), whichever is
 // quicker, then flies on at its path's speed. Every lap after, at biplane_loop, it is checked again and nudged when
-// more than PLANE_TOLERANCE_MS off (live 2026-12-10: a slow-down mid-loop left some laps 0.17 s short).
+// more than PLANE_TOLERANCE_MS off (a speed change mid-loop can leave a lap short).
 shared_plane_correct()
 {
     level endon("end_game");
@@ -926,7 +919,7 @@ shared_plane_correct()
     }
     shared_setup_trace("plane " + shared_plane_wrap(target - flown) + " ms behind the run's plane");
     plane shared_plane_shift(shared_plane_wrap(target - flown), 50);
-    level.shared_plane_synced = true; // lined up: the Plane Cycle Display shows from here (user, 2026-12-11)
+    level.shared_plane_synced = true; // lined up: the Plane Cycle Display shows from here
 
     // biplane_loop is the loop's start: the run's plane is wrap(target - lead) past it.
     while(true)
@@ -970,8 +963,7 @@ shared_plane_shift(gap_ms, tolerance_ms)
 /*##############################################################################
                               Plane Cycle Display
 ##############################################################################*/
-// HUD row Plane Cycle Display (user, 2026-12-11, plane_display, live): right of the cycle display, where the fire staff
-// plane is on its path. "Plane Intro" counts its lead-in down from the spawn (PLANE_LEAD_MS), then "Plane Cycle 1", 2,
+// HUD row Plane Cycle Display (plane_display): right of the cycle display, where the fire staff plane is on its path. "Plane Intro" counts its lead-in down from the spawn (PLANE_LEAD_MS), then "Plane Cycle 1", 2,
 // ... each count a loop down (PLANE_LOOP_MS). A cycle starts when the plane reaches biplane_loop, so the display keeps
 // to the real plane. With Plane Spawn sync it shows only once the plane is lined up with the run's plane
 // (shared_plane_correct, or spawned on the run's time), numbered as the run's plane. Gone when the plane is shot.
@@ -1085,19 +1077,17 @@ shared_plane_display_x()
 /*##############################################################################
                               Plane after release
 ##############################################################################*/
-// A start held in round 7 (Panzer Start's Gen 4, Gen 5 and Mound): in a run the church opens in round 7 and the plane
-// spawns when round 7 ends (user, 2026-11-29). Every door opens at connect here, so activate_zone_village_0 is set
-// in round 1 and vanilla spawned the plane on the setup's round skip, flying before release with its clue a round
-// early. Install at load time.
+// For a start held in round 7: in a run the church opens in round 7 and the plane spawns when round 7 ends. Doors open
+// at connect, so activate_zone_village_0 is set in round 1 and vanilla would spawn the plane on the setup's round skip,
+// a round early. This waits for the first round end after the release instead. Install at load time.
 shared_plane_after_release_install()
 {
     level.shared_plane_after_release = true;
 }
 
-// OVERRIDE: maps\mp\zm_tomb_main_quest::staff_biplane_drop_pieces, every mode (the map's initialize hook). Vanilla
-// unless the mode times the spawn: Plane Spawn sync (shared_plane_sync_install) or the round waited out read only
-// after the release (shared_plane_after_release_install). Notes the plane and its path's start for the sync and the
-// Plane Cycle Display.
+// OVERRIDE: maps\mp\zm_tomb_main_quest::staff_biplane_drop_pieces, every mode. Vanilla unless the mode times the
+// spawn: Plane Spawn sync (shared_plane_sync_install) or the round end after the release
+// (shared_plane_after_release_install). Notes the plane and its path's start for the sync and the Plane Cycle Display.
 shared_staff_biplane_drop_pieces( a_staff_pieces )
 {
     foreach ( staff_piece in a_staff_pieces )
@@ -1110,8 +1100,8 @@ shared_staff_biplane_drop_pieces( a_staff_pieces )
     }
 
     flag_wait( "activate_zone_village_0" );
-    //MODIFIED: Plane Spawn picks the moment (shared_plane_presync). After release: the start round is the one released
-    // into, not the one the doors opened in. Otherwise vanilla.
+    //MODIFIED: Plane Spawn sync picks the moment (shared_plane_presync). After release: waits out the round released
+    // into, not the one the doors opened in.
     if(isdefined(level.segment) && level.segment.plane_sync)
         flag_wait("shared_plane_go");
     else if(is_true(level.shared_plane_after_release))
@@ -1177,10 +1167,11 @@ shared_staff_biplane_drop_pieces( a_staff_pieces )
     }
 }
 
-// A split row for the run clock's start (segment.start_split_label, like
-// "^4CODE ENTER ^7"), showing the start time. It takes the row of the split just
-// before the mode's first one (that split is behind), so later rows stay where
-// they are in every mode.
+/*##############################################################################
+                              Segment split rows
+##############################################################################*/
+// A split row labelled label (segment.start_split_label) showing the run clock's start time. It takes the row of the
+// split before the mode's first one, so later rows stay where they are in every mode.
 shared_segment_start_row(label)
 {
     row = level.segment_row - 1;
@@ -1213,11 +1204,11 @@ shared_segment_running()
     }
 }
 
-// Freezes the timers at game end; Freedom only counts if Samantha was released.
+// Freezes the timers at game end. Freedom only counts if Samantha was released.
 shared_segment_end()
 {
     level waittill("end_game");
-    // For the console log: what the final time was built from.
+    // Console log of what the final time is built from.
     offset = 0;
     if(isdefined(level.segment_start_seconds)) offset = level.segment_start_seconds;
     print("O-Prac end of game: run clock " + game_time_string() + ", start offset " + offset + " s, Samantha released " + flag("ee_samantha_released"));
@@ -1232,23 +1223,24 @@ shared_segment_end()
 }
 
 /*##############################################################################
-                              Segment baseline (Ice and Wind Start)
+                              Cycle display
 ##############################################################################*/
+// HUD text of level.cycle_string beside the game's Musical Parts title.
 shared_cycle_tracker()
 {
-    // The menu toggle and a mode's start can both create it; keep one.
+    // The menu toggle and a mode's start can both create it, keep one.
     if(isdefined(level.cycle_display)) level.cycle_display destroy();
     level.cycle_display = createServerFontString("default", 1.2);
-	// Level with the game's Musical Parts title, a pipe after it (user, 2026-11-29).
+	// Level with the Musical Parts title, a pipe after it.
 	level.cycle_display setpoint("LEFT", "LEFT", shared_cycle_display_x(), -233);
 	level.cycle_display.alpha = .85;
 	level.cycle_display setTextUnlimited(CYCLE_DISPLAY_PIPE + level.cycle_string);
 }
 
-// Where the pipe goes: the localized Musical Parts title's end plus one space of the language's font, so the gap before
-// the pipe matches the one after it (measured live 2026-11-29 at 2560x1440, 16:9: title end in hud units, English -7.3,
-// French and Spanish 8.0, German -22.0, Italian -5.3, Polish 5.0, Japanese 21.3, Russian 37.7. A space is 3.7 units in
-// the Latin font, about 6.5 in the one Polish, Japanese and Russian use). Other aspect ratios not measured.
+// X of the pipe: the localized Musical Parts title's end plus one space of the language's font, so the gaps before and
+// after the pipe match. Title ends in hud units at 16:9: English -7.3, French and Spanish 8.0, German -22.0, Italian
+// -5.3, Polish 5.0, Japanese 21.3, Russian 37.7. A space is 3.7 units in the Latin font, about 6.5 in the one Polish,
+// Japanese and Russian use. Other aspect ratios are unmeasured.
 shared_cycle_display_x()
 {
 	switch(getdvar("language"))
@@ -1261,7 +1253,7 @@ shared_cycle_display_x()
 		case "japanese": return 28;
 		case "russian":  return 44;
 	}
-	return -3; // english (live at -4: 8 px before the pipe, 11 after, at 1440p)
+	return -3; // english (-4 gives 8 px before the pipe and 11 after at 1440p)
 }
 
 shared_toggle_cycle_display()
@@ -1275,6 +1267,10 @@ shared_toggle_cycle_display()
     self refresh_menu();
 }
 
+/*##############################################################################
+                              Setup helpers
+##############################################################################*/
+// Shoots down the plane once it has spawned.
 shared_kill_plane()
 {
     plane = getentarray( "air_crystal_biplane", "targetname" );
@@ -1284,13 +1280,13 @@ shared_kill_plane()
         plane = getentarray( "air_crystal_biplane", "targetname" );
     }
 
-    plane[0] dodamage( 66666, plane[0].origin, self); // was plane[plane.size], one past the end (script error, live 2026-11-26)
+    plane[0] dodamage( 66666, plane[0].origin, self);
     plane[0] ent_flag_set( "biplane_down" );
     level notify( "biplane_down" );
 }
 
-// Only the named generators (keys as genprac: start_bunker, tank_trench, mid_trench, nml_right, nml_left, church),
-// powered as shared_generators does, with no round 10 hold.
+// Powers only the named generators (start_bunker, tank_trench, mid_trench, nml_right, nml_left, church) as
+// shared_generators does, with no round 10 hold.
 shared_power_generators(keys)
 {
     foreach(key in keys)
@@ -1303,8 +1299,8 @@ shared_power_generators(keys)
     }
 }
 
-// Robot head starts (Panzer Start's F4B Gen 5, F4B Church): vanilla's eject from one of the robot head's exit
-// tubes (their script_int is the robot, giant_robot_head_teleport_timeout), landing on foot. False if it has no tube.
+// Robot head starts: vanilla's eject from an exit tube of robot's head (tube script_int is the robot), landing on
+// foot. False if the robot has no tube.
 shared_robot_head_eject(robot, foot)
 {
     tube = undefined;
@@ -1326,21 +1322,19 @@ shared_robot_head_eject(robot, foot)
 /*##############################################################################
                               Story VO (every segment start)
 ##############################################################################*/
-// Story lines are Samantha's and the narration that take story_vo_playing, mute the players or hold sam_talking
-// (vanilla zm_tomb_vo). A real run has heard some of them by the start: a segment must not play those again, since
-// they decide when a later line (a clue, the Maxis drone intro) can take the flag. Two rules cover every start:
+// Story lines are Samantha's and the narration that take story_vo_playing, mute the players or hold sam_talking.
+// A run has heard some of them by the start, and they decide when a later line (a clue, the Maxis drone intro) can
+// take the flag, so a segment must not play them again. Two rules cover every start:
 //   - Lines from before round 7 never play: game start and round 1 and 2 end narration, Samantha's round 7 intro
-//     (5 and 6 are never reached, the round skip jumps from round 1), the first box sighting. The round 7 intro
-//     thread is replaced too, so samantha_intro_done waits for the release.
+//     (the round skip jumps from round 1), the first box sighting. samantha_intro_done waits for the release.
 //   - Until the release, a line whose trigger fires is one the route has heard: the setup replays the route (finds,
 //     puzzles, crafts, soul boxes, generators, EE steps), so the line is marked played and stays silent. Counters
 //     still advance (Samantha's next puzzle line per element is the one the run would hear).
-// At the release (segment.story_release) samantha_intro_done is set, as round 7 did in the run, and the one-shot
+// At the release (segment.story_release) samantha_intro_done is set, as round 7 does in a run, and the one-shot
 // lines a run hears without a setup trigger are marked played (first staff piece, soul box Richtofen, chamber when
 // the mound is open with the gramophone in hand). No clue is assumed played: the 5 minute clue cooldown starts at 0.
-// Clues whose step the route has done by the start are in level.shared_story_heard (shared_get_parts: Panzer
-// and Gen 6 fire parts). Everything after the release is vanilla: random lines (promises, encouragement,
-// chastise).
+// Clues whose step the route has done are in level.shared_story_heard (set by shared_get_parts). After the release
+// everything is vanilla.
 shared_story_install()
 {
     level.shared_story_heard = [];
@@ -1351,8 +1345,8 @@ shared_story_install()
     level thread shared_story_release();
 }
 
-// Every mode (shared_map_initialize): vanilla's lines, silent while shared_story_live is false, with a note of who speaks
-// for the Story VO HUD (storyvo.gsc). With no segment start they are always live.
+// Every mode: vanilla's lines, silent while shared_story_live is false, noting who speaks for the Story VO HUD.
+// With no segment start they are always live.
 shared_story_lines_install()
 {
     replacefunc( maps\mp\zm_tomb_vo::watch_one_shot_samantha_line, ::shared_story_find_line );
@@ -1364,6 +1358,7 @@ shared_story_lines_install()
     replacefunc( maps\mp\zm_tomb_ee_main::ee_samantha_say, ::shared_story_ee_say );
 }
 
+// At the release: applies the quote skip lock, marks the one-shot lines played and makes story VO live.
 shared_story_release()
 {
     release = level.segment.story_release;
@@ -1380,8 +1375,8 @@ shared_story_release()
         maps\mp\zm_tomb_vo::set_players_dontspeak(1);
     }
     level.sam_staff_line_played = 1;
-    // Chamber line: heard once the mound is fully open with the gramophone back in hand (user, 2026-11-22: Gram row
-    // "in hand"). Gramophone left at the mound, or a closed mound: still ahead, native.
+    // Chamber line: heard once the mound is fully open with the gramophone back in hand. Gramophone left at the
+    // mound, or a closed mound: still ahead, native.
     if(level.segment.open_mound && !level.segment.leave_gramophone) level.sam_chamber_line_played = 1;
     flag_set("vo_soul_box_intro_played");
     flag_set("vo_soul_box_continue_played");
@@ -1390,19 +1385,18 @@ shared_story_release()
     print("O-Prac story VO live: puzzle lines " + shared_story_puzzle_counts() + ", quote lock " + lock + "\n");
 }
 
-// Starts after round 8 (user, 2026-11-23): the run's quote skip lock (rounds 7 and 8) may be behind them, so they
-// choose none, partial or full. A lock leaves the Maxis drone intro waiting forever, so maxis_crafted_intro_done
-// stays clear and every maxissay line (step 4 hole, Freedom) is skipped. Earlier starts perform the lock themselves.
-// The starts after round 8 are the ones built from shared_segment_item_defaults, which holds the key (Pre-Ice has no
-// segment.round: it skips to round 10 after its release). A start on round 8 or earlier never has it, whatever an
-// older cfg file holds (the quote skip modes and Panzer perform the lock).
+// True when the mode offers the quote skip lock as a setting: starts after round 8, where the run's lock (rounds 7
+// and 8) may be behind them, choose none, partial or full. A lock leaves the Maxis drone intro waiting forever, so
+// maxis_crafted_intro_done stays clear and every maxissay line (step 4 hole, Freedom) is skipped. These starts are
+// built from shared_segment_item_defaults, which holds the key (no segment.round: the start skips to round 10 after
+// its release). A start on round 8 or earlier performs the lock itself and never has it, whatever its cfg holds.
 shared_quote_lock_option()
 {
     if(!isdefined(level.segment) || !isdefined(level.mode_cfg) || !isdefined(level.mode_cfg["quote_lock"])) return false;
     return !isdefined(level.segment.round) || level.segment.round > 8;
 }
 
-// Read once, at its first use (the drone craft or the release), so a row changed later waits for the restart
+// Read once, at its first use (the drone craft or the release), so a row changed later applies on restart
 shared_quote_lock()
 {
     if(!isdefined(level.shared_quote_lock))
@@ -1413,9 +1407,8 @@ shared_quote_lock()
     return level.shared_quote_lock;
 }
 
-// no_full: from Ending on only none or partial (user, 2026-11-28), the mode clamps a saved full (shared_quote_lock_no_full).
-// The row itself is in Voice Lines (shared_build_voice_menu, user 2026-11-29): this only marks that the mode has it.
-// menu is kept for the callers.
+// Marks that the mode has the quote lock row (built in Voice Lines by shared_build_voice_menu). no_full: only none or
+// partial, the mode clamps a saved full (shared_quote_lock_no_full). menu is unused.
 shared_add_quote_lock_row(menu, no_full)
 {
     level.shared_quote_lock_row = undefined;
@@ -1650,7 +1643,7 @@ shared_story_ee_say(str_vox)
 }
 
 /*##############################################################################
-                              Maxis Quote Skip (quoteskipwind, quoteskip, quoteskipplane)
+                              Maxis Quote Skip
 ##############################################################################*/
 // Gens 1, 2, 3 and 5. Gen 4 (Juggernog) stays off: the plane / Panzer route powers it in round 8.
 shared_quoteskip_generators()
@@ -1658,7 +1651,7 @@ shared_quoteskip_generators()
     shared_power_generators(array("start_bunker", "tank_trench", "mid_trench", "nml_left"));
 }
 
-// What both quote skip starts carry: the mound discs, the ice disc, one ice part, and robots already seen and shot
+// What every quote skip start carries: the mound discs, the ice disc, one ice part, and robots already seen and shot
 // (no first-time robot quotes).
 shared_quoteskip_items()
 {
@@ -1670,8 +1663,8 @@ shared_quoteskip_items()
     level.shoot_robot_vo = 1;
 }
 
-// Zombie blood where the kill-th player kill from now dies (quote skip clue rigs, user 2026-11-26), given up if the
-// round ends first (zombies that die some other way). Needs shared_kill_watch running.
+// Drops zombie blood where the kill-th player kill from now dies, given up if the round ends first. Needs
+// shared_kill_watch running.
 shared_blood_on_kill(kill)
 {
     level endon("end_game");
@@ -1705,7 +1698,7 @@ shared_kill_watch_death()
     if(isdefined(attacker) && isplayer(attacker) && isdefined(self)) level notify("shared_player_kill", self.origin);
 }
 
-// Unlimited sprint for the footage (Infinite Sprint row, user 2026-11-22). Cheat dvar, set from the server script.
+// Infinite Sprint row. A cheat dvar, set from the server script.
 shared_quoteskip_sprint()
 {
     setdvar("player_sprintUnlimited", get_cfg_int("qs_sprint"));
@@ -1724,8 +1717,8 @@ shared_tablet_dirty()
     level.n_tablets_remaining--;
 }
 
-// The soul box nearest origin, opened (its first soul starts the box and its animation, vanilla box_footprint_think)
-// and set to souls
+// Opens the soul box nearest origin (its first soul starts the box and its animation, as box_footprint_think does)
+// and sets it to souls
 shared_prefill_soul_box(origin, souls)
 {
     box = undefined;
@@ -1754,7 +1747,7 @@ shared_quoteskip_defaults()
     return settings_ar;
 }
 
-// A spot 90 units from the generator toward its craft table, facing the generator (the B2EE lock rig's placement)
+// A spot 90 units from generator name toward its nearest craft table, facing the generator
 shared_gen_spot(name)
 {
     gen = level.zone_capture.zones[name];
@@ -1773,6 +1766,10 @@ shared_gen_spot(name)
     return spot;
 }
 
+/*##############################################################################
+                              Segment start state and items
+##############################################################################*/
+// Powers every generator and holds off the round 10 generator attack.
 shared_generators()
 {
     generators = getstructarray("s_generator", "targetname");
@@ -1784,13 +1781,14 @@ shared_generators()
         level setclientfield( gen.script_noteworthy, gen.n_current_progress / 100 );
     }
 
-    //Prevent r10 gen start - gen6 skip not done
+    // A capture in progress over the round 10 change skips that round's attack
     while(level.round_number < 10) wait 0.05;
     flag_set("zone_capture_in_progress");
     while(level.round_number < 11) wait 0.05;
     flag_clear("zone_capture_in_progress");
 }
 
+// At the next round start, sets the point-based drop target and self's score total to random values near a run's.
 shared_pointbased_drops()
 {
 	level waittill("start_of_round");
@@ -1802,6 +1800,7 @@ shared_pointbased_drops()
 	level.zombie_vars["zombie_drop_item"] = 0;
 }
 
+// Shows the wallbuy chalk a run has bought from: MP40 and claymore, plus 5% B23R, else AK74u when show_ak.
 shared_wallbuy_outlines(show_ak)
 {
     p1 = getPlayers()[0];
@@ -1821,6 +1820,7 @@ shared_wallbuy_outlines(show_ak)
 
 }
 
+// Gives self a shovel.
 shared_shovel()
 {
     n_player = self getentitynumber() + 1;
@@ -1837,12 +1837,11 @@ shared_shovel()
     }
 }
 
-// The items every segment start has, plus the conditional ones its Items menu
-// declares (Segment item declarations). Uncollected items are placed by
-// shared_part_location. Crystals are handled by each mode's setup.
+// Gives the items every segment start has, plus the conditional ones its Items menu declares. Uncollected items are
+// placed by shared_part_location. Each mode's setup handles the crystals.
 shared_get_parts()
 {
-    // Taking a crystal deletes its model; let the native plinth watcher store it first.
+    // Taking a crystal deletes its model, so the native plinth watcher stores it first.
     plinth = getent("crystal_plinth4", "targetname");
     while(!isDefined(plinth.v_staff)) wait 0.05;
 
@@ -1854,8 +1853,8 @@ shared_get_parts()
 	self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "lower_staff");
 
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "gem");
-    // segment.ice_parts: only these ice parts (Quote Skip: Ice keeps two in the snow digs), each taken out of
-    // vanilla's dig list (staff_ice_dig_pieces) so a dig cannot turn it up again
+    // segment.ice_parts: only these ice parts, the rest stay in the snow digs. Each given part leaves vanilla's dig
+    // list so a dig cannot turn it up again
     ice_parts = array("upper_staff", "middle_staff", "lower_staff");
     if(isdefined(level.segment.ice_parts)) ice_parts = level.segment.ice_parts;
     foreach(name in ice_parts)
@@ -1866,7 +1865,7 @@ shared_get_parts()
             if(isdefined(piece.piecename) && piece.piecename == name) arrayremovevalue(level.ice_staff_pieces, piece);
     }
 
-    // Panzer and Gen 6 parts; the middle one comes from the plane. Their clues are behind the route.
+    // Panzer, plane and Gen 6 fire parts. Their clues are behind the route.
     level.shared_story_heard["sam_clue_mechz"] = true;
     level.shared_story_heard["sam_clue_zonecap"] = true;
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "upper_staff");
@@ -1883,8 +1882,8 @@ shared_get_parts()
     if(shared_drone_crafted()) self shared_craft_maxis_drone();
 }
 
-// Every disc, Maxis part and shield part whose location setting is "collected".
-// Full Game gives them at the black screen; segment starts in shared_get_parts.
+// Gives every disc, Maxis part and shield part whose location setting is "collected".
+// Full Game gives them at the black screen, segment starts in shared_get_parts.
 shared_give_collected_items()
 {
     foreach(key in shared_item_keys())
@@ -1920,7 +1919,7 @@ shared_craft_maxis_drone()
     // places the stand, then the purchase gives the drone.
     level.quadrotor_status.pickup_trig = table;
     table [[table.craftablestub.onfullycrafted]]();
-    // segment.drone_on_table: crafted and ready on the table, off cooldown (Iron Fist, user 2026-11-28)
+    // segment.drone_on_table: left crafted and ready on the table, off cooldown
     if(is_true(level.segment.drone_on_table)) return;
     pickup = spawn("trigger_radius_use", table.origin, 0, 32, 64);
     pickup.stub = table;
@@ -1932,7 +1931,7 @@ shared_craft_maxis_drone()
 /*##############################################################################
                               Panzer and Templar schedule
 ##############################################################################*/
-// Panzers come on round 8, then every 4-5 rounds; Templars on round 10, then
+// Panzers come on round 8, then every 4-5 rounds. Templars on round 10, then
 // every 3-5 rounds. The gaps to the 2nd and 3rd come from the Panzer 2/3 and
 // Templar II/III settings, else random, and count from when the previous one
 // actually came. Segment starts assume the route's skip (a generator capture in
@@ -1942,13 +1941,13 @@ shared_craft_maxis_drone()
 // trackers below with replacefunc. shared_set_round marks everything planned
 // before a later start round as already happened.
 
-// Default for Full Game and every segment start: Panzer 2/3 and Templar II/III
+// Defaults for Full Game and every segment start: Panzer 2/3 and Templar II/III
 // rounds random (0), Templars I at gens 1-3, II and III at gens 2-5.
 shared_schedule_defaults(settings_ar)
 {
     settings_ar["panzer_2"] = 0;
     settings_ar["panzer_3"] = 0;
-    settings_ar["mechz_delay"] = "0"; // Panzer AFD delay (shared_mechz_delay_text): random.
+    settings_ar["mechz_delay"] = "0"; // Panzer AFD delay (shared_mechz_delay_text), random
     settings_ar["temps_2_round"] = 0;
     settings_ar["temps_3_round"] = 0;
     for(i = 1; i < 7; i++)
@@ -1966,11 +1965,12 @@ shared_schedules_init(first_templar_round)
     level.templar_schedule = shared_schedule(first_templar_round, array("temps_2_round", "temps_3_round"), 3, 5);
 }
 
+// A schedule from first_round. Each gap_settings key sets one gap in rounds, out of range means random.
 shared_schedule(first_round, gap_settings, min_gap, max_gap)
 {
     schedule = spawnstruct();
     schedule.next_round = first_round;
-    schedule.count = 0; // Events so far.
+    schedule.count = 0; // events so far
     schedule.min_gap = min_gap;
     schedule.max_gap = max_gap;
     // Rolled now, so a late start's history and its future agree.
@@ -1984,7 +1984,7 @@ shared_schedule(first_round, gap_settings, min_gap, max_gap)
     return schedule;
 }
 
-// Records an event on round; the next one follows after its gap.
+// Records an event on round, the next one follows after its gap.
 shared_schedule_advance(schedule, round)
 {
     gap = randomintrange(schedule.min_gap, schedule.max_gap + 1);
@@ -2024,26 +2024,21 @@ shared_mechz_round_tracker_loop_start()
 /*##############################################################################
                               Panzer waiting at a spot (segment starts)
 ##############################################################################*/
-// In a run, a Panzer due on the start round (Pre-Wind: Panzer 2 a 4 rounder,
-// round 12) came while the player was still above ground and waits outside when
-// they come out of the Crazy Place: vanilla Panzers do not target a player in the
-// Crazy Place (get_favorite_enemy skips is_player_in_chamber). The native tracker
-// cannot reproduce that in a segment start: while the player is in the Crazy
-// Place no above-ground zone is active, so level.zombie_mechz_locations is empty
-// (zonemgr create_spawner_list) and mechz_spawning_logic waits, and mechz_spawn
-// deletes a Panzer with no location. So the held setup spawns it itself at the
-// mode's panzer_spot and books it as that round's wave, so the native tracker
-// does not spawn another (user, 2026-10-20).
+// In a run, a Panzer due on the start round spawns while the player is above
+// ground and waits outside the Crazy Place: get_favorite_enemy skips a player in
+// the chamber. A segment start cannot get that from the native tracker: with the
+// player in the Crazy Place no above-ground zone is active, so
+// level.zombie_mechz_locations is empty, mechz_spawning_logic waits and
+// mechz_spawn deletes a Panzer with no location. The held setup spawns it at the
+// mode's panzer_spot and books it as that round's wave instead.
 
-// Whether the mode's panzer_spot applies: its Panzer wave (panzer_spot_wave, e.g.
-// 2 for Panzer 2) is due exactly on the start round. The gaps are rolled once at
-// load from the Panzer 2/3 settings, or at random, and shared_set_round catches
-// the schedule up, so this is decided once: a 4 rounder (set or rolled) puts
-// Panzer 2 on round 12; a 5 rounder (round 13) leaves everything vanilla.
+// Whether the mode's panzer_spot applies: its wave (panzer_spot_wave, 2 = Panzer 2)
+// is due exactly on the start round. The schedule is rolled once at load, so a
+// 4 rounder puts Panzer 2 on round 12 and a 5 rounder leaves everything vanilla.
 shared_panzer_due_at_spot()
 {
     if(!isdefined(level.segment) || !isdefined(level.segment.panzer_spot)) return false;
-    // panzer_spot_force: the mode always wants one there, whatever wave is due (Quote Skip: Lightning's Panzer row)
+    // panzer_spot_force: the mode wants one there whatever wave is due
     if(is_true(level.segment.panzer_spot_force)) return true;
     schedule = level.panzer_schedule;
     if(isdefined(level.segment.panzer_spot_wave) && schedule.count + 1 != level.segment.panzer_spot_wave) return false;
@@ -2066,9 +2061,9 @@ shared_prespawn_panzer()
     spot = spawnstruct();
     spot.origin = level.segment.panzer_spot;
     spot.angles = (0, 0, 0);
-    level.mechz_force_spawn_pos = spot; // vanilla mechz_spawn uses it over its own pick.
-    // mechz_spawn deletes the Panzer when this is empty (the player is in the
-    // Crazy Place); zonemgr rebuilds the list on its next update.
+    level.mechz_force_spawn_pos = spot; // mechz_spawn uses it over its own pick
+    // mechz_spawn deletes the Panzer when this is empty (player in the Crazy
+    // Place). zonemgr rebuilds the list on its next update.
     if(level.zombie_mechz_locations.size < 1) level.zombie_mechz_locations = array(spot);
     ai = spawn_zombie(level.mechz_spawners[0]);
     if(!isdefined(ai))
@@ -2099,8 +2094,8 @@ shared_panzer_landed()
     return false;
 }
 
-// Native wave sizes: always 1 Panzer solo; otherwise 1 for each of the first
-// two waves, then 2, then 3.
+// Panzers spawned in the first <waves> waves: 1 per wave solo, otherwise 1, 1,
+// then 2 for waves 3-5 and 3 after.
 shared_panzers_in_waves(waves)
 {
     total = 0;
@@ -2113,9 +2108,12 @@ shared_panzers_in_waves(waves)
     return total;
 }
 
+/*##############################################################################
+                              Templar recapture
+##############################################################################*/
 shared_recapture_round_tracker() // OVERRIDE: maps\mp\zm_tomb_capture_zones::recapture_round_tracker
 {
-    // A segment start's own round has no round change after release; check it then.
+    // A segment start's own round has no round change after release, so check it then.
     if(isdefined(level.shared_schedule_hold))
     {
         flag_wait(level.shared_schedule_hold);
@@ -2140,6 +2138,8 @@ shared_try_recapture()
     level thread maps\mp\zm_tomb_capture_zones::recapture_round_start();
 }
 
+// Zone the Templars attack: nearest to the last one, else for attacks 1-3 a random
+// player zone among the generators the temps_<attack>_gen_<n> settings allow.
 shared_get_recapture_zone(s_last_recapture_zone)
 {
 	a_s_player_zones = [];
@@ -2214,26 +2214,25 @@ shared_get_recapture_zone(s_last_recapture_zone)
 	return s_recapture_zone;
 }
 
-// Shared by Full Game and the segment modes. Layout follows vanilla; every
-// change is fenced by //MODIFIED ... //MODIFIED END or tagged inline.
-// Vanilla devgui (/# #/) blocks are omitted.
+/*##############################################################################
+                              Giant robot cycle
+##############################################################################*/
+// Full Game and the segment modes. Vanilla layout, without the devgui blocks.
 shared_robot_cycling() // OVERRIDE: maps\mp\zm_tomb_giant_robot::robot_cycling
 {
     three_robot_round = 0;
     last_robot = -1;
 
     //MODIFIED: segment modes (level.delay_robot) skip the intro walk, hold the
-    // robots until their start event, then resume at the reconstructed cycle.
-    // three_robot_round carries a round 12 trio that happened before the craft.
-    // Full Game keeps the vanilla intro walk.
+    // robots until start_robots, then resume at the reconstructed cycle.
+    // three_robot_round carries a round 12 trio that happened before the start.
     if ( is_true( level.delay_robot ) )
     {
         flag_wait( "start_robots" );
         level.robot_cycle = level.segment_next_robot_cycle - 1;
         three_robot_round = level.segment_three_robot_round;
 
-        // The robot of the last walked cycle, when the start knows it (segment.robot_last): a single cycle never
-        // repeats it once No Man's Land is open
+        // Robot of the last walked cycle: after NML opens a single cycle never repeats it
         if ( isdefined( level.segment.robot_last ) )
             last_robot = level.segment.robot_last;
 
@@ -2250,7 +2249,7 @@ shared_robot_cycling() // OVERRIDE: maps\mp\zm_tomb_giant_robot::robot_cycling
 
     while ( true )
     {
-        //MODIFIED: cycle index for cfg settings and the cycle tracker;
+        //MODIFIED: cycle index for cfg settings and the cycle tracker,
         // -1 means no setting chose the robot.
         level.robot_cycle++;
         random_number = -1;
@@ -2322,11 +2321,10 @@ shared_robot_cycling() // OVERRIDE: maps\mp\zm_tomb_giant_robot::robot_cycling
         }
         else
         {
-            //MODIFIED: replaces the vanilla roll. Before No Man's Land only Odin
-            // or Thor walks (a configured Freya is rerolled), as in vanilla. After
-            // it, the robot cannot repeat the last one, but the reroll is Odin or
-            // Thor only; vanilla rolls randomint( 3 ). The NML difference predates
-            // this shared version (upstream O-Prac).
+            //MODIFIED: replaces the vanilla roll. Before NML only Odin or Thor
+            // walks (a configured Freya is rerolled), as in vanilla. After it the
+            // robot cannot repeat the last one and the reroll is Odin or Thor only,
+            // where vanilla rolls randomint( 3 ).
             if ( flag( "activate_zone_nml" ) )
             {
                 while ( random_number == last_robot || random_number < 0 )
@@ -2435,6 +2433,7 @@ shared_giant_robot_start_walk( n_robot_id, b_has_hatch ) // COPY: maps\mp\zm_tom
     ai thread maps\mp\zm_tomb_giant_robot::giant_robot_think( ai.trig_stomp_kill_right, ai.trig_stomp_kill_left, ai.clip_foot_right, ai.clip_foot_left, m_sole, n_robot_id );
 }
 
+// Cycle tracker line: time, cycle start or end and robot (3 = trio), on the cycle display and console.
 shared_robot_cycle_string(starting, robot, decimals = 0)
 {
     robots = array("Odin", "Thor", "Freya", "Trios");
@@ -2445,6 +2444,10 @@ shared_robot_cycle_string(starting, robot, decimals = 0)
     print(level.cycle_string);
 }
 
+/*##############################################################################
+                              Dig spots
+##############################################################################*/
+// Vanilla dig spot respawn, except dig spots 16, 18, 19 and 20 respawn first.
 shared_dig_spots_respawn( a_dig_spots )
 {
 	while(!isDefined(level.a_dig_spots)) wait 0.05;
@@ -2529,6 +2532,7 @@ shared_dig_spots_respawn( a_dig_spots )
     }
 }
 
+// Vanilla dig reward, plus the mode's staff part and zombie blood options.
 shared_waittill_dug(s_dig_spot)
 {
 	while(true)
@@ -2545,9 +2549,8 @@ shared_waittill_dug(s_dig_spot)
 			player maps\mp\zombies\_zm_stats::increment_player_stat("tomb_dig");
 			if(!isdefined(level.shared_dig_count)) level.shared_dig_count = 0;
 			level.shared_dig_count++;
-			// level.shared_dig_staff_pieces: vanilla's ice part dig (and its sam_clue_dig notify) for a mode that keeps ice
-			// parts in the snow digs (Quote Skip: Ice). A found part replaces the reward, as in vanilla, but the zombie
-			// blood dig below still drops its blood.
+			// level.shared_dig_staff_pieces: vanilla's ice part dig for a mode that keeps ice parts in the snow
+			// digs. A found part replaces the reward, as in vanilla, but a zombie blood dig still drops its blood.
 			if(is_true(level.shared_dig_staff_pieces))
 			{
 				s_staff_piece = s_dig_spot maps\mp\zm_tomb_main_quest::dig_spot_get_staff_piece(player);
@@ -2588,10 +2591,9 @@ shared_waittill_dug(s_dig_spot)
 				}
 				n_good_chance = 70;
 			}
-			// level.shared_dig_zombie_blood: a mode that wants the first dig's zombie blood early (Maxis Quote Skip)
 			if(shared_dig_blood_due())
 			{
-				// Threaded like vanilla rewards, so the pile goes at once (the inline version held it 0.6 s)
+				// Threaded like vanilla rewards, so the pile goes at once
 				level.dig_n_zombie_bloods_spawned++;
 				level.dig_n_powerups_spawned++;
 				level.dig_last_prize_rare = 0;
@@ -2644,8 +2646,8 @@ shared_waittill_dug(s_dig_spot)
 	}
 }
 
-// Whether this dig gives the zombie blood: vanilla's first one after the EE hole, or a mode's level.shared_dig_zombie_blood
-// on its first dig (level.shared_dig_blood_on: on that dig number instead, Quote Skip: Ice's Blood Dig row)
+// Whether this dig gives the zombie blood: vanilla's first one after the EE hole, or with
+// level.shared_dig_zombie_blood the first dig (or dig number level.shared_dig_blood_on)
 shared_dig_blood_due()
 {
     if(level.dig_n_zombie_bloods_spawned) return false;
@@ -2655,7 +2657,7 @@ shared_dig_blood_due()
     return level.shared_dig_count == level.shared_dig_blood_on;
 }
 
-// The dig's zombie blood (shared_waittill_dug), on its own thread
+// Zombie blood powerup rising from the dig spot (self)
 shared_dig_up_zombie_blood(player)
 {
     player maps\mp\zm_tomb_dig::dig_reward_dialog( "dig_powerup" );
@@ -2670,16 +2672,16 @@ shared_dig_up_zombie_blood(player)
     powerup thread maps\mp\zombies\_zm_powerups::powerup_grab();
 }
 
+/*##############################################################################
+                              Zombie despawn tracking
+##############################################################################*/
 // OVERRIDE: maps\mp\zm_tomb_distance_tracking::zombie_tracking_init, segment
-// starts only (Full Game and the other modes run vanilla). Vanilla Origins
-// despawning (zombie_tracking_dist 1520, zombie_tracking_high 1000, the tunnel
-// stairs) on a real run's timing; the changes are marked //MODIFIED.
+// starts only. Vanilla Origins despawning on a real run's timing.
 shared_segment_zombie_tracking_init()
 {
     level.zombie_respawned_health = [];
 
-    //MODIFIED: vanilla Origins values (zm_tomb_distance_tracking); this copy had the
-    // generic 1500 / 600 and no tunnel marking
+    //MODIFIED: Origins values, not the generic 1500 / 600
     if ( !isdefined( level.zombie_tracking_dist ) )
         level.zombie_tracking_dist = 1520;
 
@@ -2737,7 +2739,7 @@ shared_segment_zombie_tracking_init()
 /*##############################################################################
                               Craftable rigging
 ##############################################################################*/
-// Full Game and every segment start install this.
+// Installed by Full Game and every segment start.
 shared_randomize_craftable_spawns() //OVERRIDE: maps\mp\zm_tomb_craftables::randomize_craftable_spawns
 {
 	//MODIFIED: the vinyls come from the shared table
@@ -2747,7 +2749,7 @@ shared_randomize_craftable_spawns() //OVERRIDE: maps\mp\zm_tomb_craftables::rand
 	//MODIFIED END
 		s_original_pos = getstruct(str_craftable, "targetname");
 		a_alt_locations = getstructarray(str_craftable + "_alt", "targetname");
-		//MODIFIED: a location setting picks the index; alt.size keeps the original spot
+		//MODIFIED: a location setting picks the index, alt.size keeps the original spot
 		n_loc_index = shared_part_location(key);
 		if(n_loc_index == PART_WHITELIST)
 			n_loc_index = shared_whitelist_pick(key);
@@ -2766,7 +2768,7 @@ shared_randomize_craftable_spawns() //OVERRIDE: maps\mp\zm_tomb_craftables::rand
 	}
 }
 
-// Full Game and every segment start install this.
+// Installed by Full Game and every segment start.
 shared_generate_zombie_craftable_piece(craftablename, piecename, modelname, radius, height, drop_offset, hud_icon, onpickup, ondrop, oncrafted, use_spawn_num, tag_name, can_reuse, client_field_value, is_shared, vox_id, b_one_time_vo) //OVERRIDE: maps\mp\zombies\_zm_craftables::generate_zombie_craftable_piece
 {
 	if(!isDefined(is_shared))
@@ -2818,10 +2820,8 @@ shared_generate_zombie_craftable_piece(craftablename, piecename, modelname, radi
 	{
 		piecestub.b_one_time_vo = b_one_time_vo;
 	}
-	// Vanilla nesting of the common _zm_craftables script (every map runs it; the
-	// Origins dump is decompiled incompletely, so this follows the complete dump in
-	// the Mob of the Dead folder). The upstream copy hung the else on the outer if,
-	// so crystals (unshared pieces) lost their top-left HUD state.
+	// Vanilla nesting: the else belongs to the inner if, or unshared pieces
+	// (crystals) lose their top-left HUD state.
 	if(isDefined(client_field_value))
 	{
 		if(isDefined(is_shared) && is_shared)
@@ -2840,25 +2840,22 @@ shared_generate_zombie_craftable_piece(craftablename, piecename, modelname, radi
                               Part locations
 ##############################################################################*/
 // The Maxis drone parts, shield parts and gramophone vinyls each have a location
-// setting, shared by Full Game and the segment starts: PART_RANDOM (oprac.gsh), a
-// spot, or collected. A spot is the vanilla index, so it is used as is:
+// setting, shared by Full Game and the segment starts: PART_RANDOM, a spot, or
+// collected. A spot is the vanilla index:
 //   parts   shared_part_spawns keeps only spawn struct [setting]
 //   vinyls  shared_randomize_craftable_spawns moves the record to _alt struct
-//           [setting]; the last location (setting == alt count) is the original
+//           [setting], the last location (setting == alt count) is the original
 // Collected is the value after the last spot (part.locations.size): the item
-// spawns at random and shared_give_collected_items hands it over. Each mode's
-// defaults hold its route (segment starts: discs and Maxis parts collected), and
-// the player may change any of them, even where the route never would.
+// spawns at random and shared_give_collected_items hands it over.
 //
 // Holding frag on an item's row opens its whitelist page (one yes/no row per spot)
 // and sets the item to PART_WHITELIST: it spawns at random among the spots set to
 // yes, saved as a bit mask in <key>_wl (bit i = spot i, default all yes). Enter
-// never steps onto the whitelist: from it, the next value is random. The mask is
-// kept while the item is on another value, so opening the page again brings it
-// back. A full whitelist is random, an empty one collected.
+// never steps onto the whitelist, from it the next value is random. The mask is
+// kept while the item is on another value. A full whitelist is random, an empty
+// one collected.
 //
-// Dev: the dvar oprac_force_spawn (set by tools\part_spawns.gsc) puts every part
-// and vinyl at that index, for walking the map to check the location names.
+// Dev dvar oprac_force_spawn puts every part and vinyl at that index.
 
 shared_part_keys()
 {
@@ -2876,6 +2873,7 @@ shared_item_keys()
 	return combinearrays(shared_part_keys(), shared_vinyl_keys());
 }
 
+// Spawn index to use: a spot, PART_WHITELIST or PART_RANDOM (also for collected).
 shared_part_location(key)
 {
 	forced = getDvar("oprac_force_spawn");
@@ -2897,7 +2895,7 @@ shared_whitelist_key(key)
 	return key + "_wl";
 }
 
-// Bit index of a whitelist mask.
+// Whitelist mask bit of spot <index> (2 to the power index).
 shared_location_bit(index)
 {
 	bit = 1;
@@ -2985,8 +2983,7 @@ shared_portal_vinyl(element)
 	}
 }
 
-// Setup needs this item, so it is collected whatever its setting says, old cfgs
-// and save slots included.
+// Setup needs this item, so it is collected whatever its setting says.
 shared_item_required(key)
 {
 	if(!isdefined(level.segment)) return false;
@@ -3007,9 +3004,8 @@ shared_item_collected(key)
 /*##############################################################################
                               Segment item declarations
 ##############################################################################*/
-// What each segment start can still be missing at its craft (the user's route
-// facts). Location defaults (shared_segment_item_defaults) collect every disc and
-// Maxis part; the player sets one to a spot to leave it out.
+// What each segment start can still be missing at its craft. Location defaults (shared_segment_item_defaults) collect every disc and
+// Maxis part, the player sets one to a spot to leave it out.
 //   Pre-Ice, Post-Ice              Purple Disc, plane, R2L part, Maxis Body, Maxis Engine
 //   Pre-Wind, Post-Wind, Pre-Fire, Post-Fire  Maxis Body, Maxis Engine, Maxis Drone crafted
 //   Pre-Lightning, Post-Lightning  Maxis Engine, Maxis Drone crafted
@@ -3028,10 +3024,9 @@ shared_drone_crafted()
     return shared_drone_option() && get_cfg_int("maxis_drone_crafted");
 }
 
-// .locations names the locations in index order. .short is the row label in its
-// list, .label the title of its whitelist page (and console lines).
-// All checked in game with oprac_force_spawn on 2026-10-11 (each item seen at two
-// indexes, the third by elimination).
+// Item description: .locations names the spots in index order, .short is the row
+// label, .label the whitelist page title and console name, .craftable and .piece
+// the vanilla craftable and piece names.
 shared_part(key)
 {
 	part = spawnstruct();
@@ -3111,6 +3106,7 @@ shared_part(key)
 	return part;
 }
 
+// Every item random, every whitelist full.
 shared_part_defaults(settings_ar)
 {
 	foreach(key in shared_item_keys())
@@ -3121,21 +3117,19 @@ shared_part_defaults(settings_ar)
 	return settings_ar;
 }
 
-// Segment starts, after shared_part_defaults: the route has every disc and Maxis
-// part collected; shield parts stay on the map. The Ice modes add their own items
-// (plane, R2L).
+// Segment starts, after shared_part_defaults: every disc and Maxis part collected,
+// shield parts on the map.
 shared_segment_item_defaults(settings_ar)
 {
 	foreach(key in combinearrays(shared_vinyl_keys(), array("maxis_body", "maxis_engine")))
 		settings_ar[key] = shared_part_collected_value(key);
-	settings_ar["maxis_drone_crafted"] = 1;      // Pre-Wind on: 1 crafts and gives the drone (route default), 0 leaves it uncrafted
-	settings_ar["quote_lock"] = QUOTE_LOCK_FULL; // starts after round 8: the lock is in (shared_quote_lock)
+	settings_ar["maxis_drone_crafted"] = 1;      // 1 crafts and gives the drone, 0 leaves it uncrafted
+	settings_ar["quote_lock"] = QUOTE_LOCK_FULL; // starts after round 8 have the lock in
 	return settings_ar;
 }
 
-// Not a switch: gsc-tool stores case -1 as 16777215 (24 bits), which may never
-// match.
-// A whitelist lists its spots in brackets.
+// Row value text. A whitelist lists its spots in brackets.
+// Not a switch: gsc-tool stores case -1 as 16777215 (24 bits), which may never match.
 shared_part_location_text(key)
 {
 	part = shared_part(key);
@@ -3160,8 +3154,8 @@ shared_part_location_text(key)
 	return part.locations[value];
 }
 
-// The spawn structs a piece may use: all of them (random), or only the one its
-// setting indexes. An index past the last struct falls back to random.
+// The spawn structs a piece may use: all (random), the whitelisted ones, or the
+// one its setting indexes. An index past the last struct falls back to random.
 shared_part_spawns(craftablename, piecename, spawns)
 {
 	foreach(key in shared_part_keys())
@@ -3182,6 +3176,7 @@ shared_part_spawns(craftablename, piecename, spawns)
 	return spawns;
 }
 
+// Zone capture reward hook: no powerup.
 shared_zone_capture_powerup()
 {
 	return 0;
@@ -3193,16 +3188,15 @@ shared_zone_capture_powerup()
 // Pieces of the segment starts' menus. Each start builds its own Settings menu
 // and then calls the ones that apply.
 
-// Settings rows several starts share. "Last Disc Turn" in every start (user,
-// 2026-11-02, asked for Wind): the one dial the shortcut leaves turned.
+// "Last Disc Turns": the one dial the disc shortcut leaves turned.
 shared_add_disc_turn_choice(menu)
 {
     add_cfg_choice(menu, "Last Disc Turns", "last_disc", array("random", "0", "1", "2", "3"));
 }
 
-// "Start Location" row that steps through values in their listed order, so a
-// location added later (STG) can sit next to the one it is like. info is the mode's
-// mode_location_info (<mode>_locations), which also tags the mode in Practice Modes.
+// "Start Location" row that steps through values in their listed order, not by
+// number. info is the mode's mode_location_info (<mode>_locations), which also tags
+// the mode in Practice Modes.
 shared_add_location_choice(menu, info)
 {
     index = 0;
@@ -3213,6 +3207,7 @@ shared_add_location_choice(menu, info)
     create_option(menu, "Start Location: ^3" + info.labels[index], ::shared_location_step, info.key, info.values);
 }
 
+// Menu action: the value after the saved one, wrapping to the first.
 shared_location_step(key, values)
 {
     next = values[0];
@@ -3231,7 +3226,7 @@ shared_segment_stg(segment, craft_angles)
     segment.discs_untouched = true;
 }
 
-// always_acquired: the mode has no start without it (Raise Hell).
+// STG row. always_acquired: the mode has no start without the STG, so "none" is skipped.
 shared_add_stg_choice(menu, always_acquired = false)
 {
     names = array("none", "plain", "PaP");
@@ -3281,6 +3276,7 @@ shared_build_ai_menus(show_rain_robot = true)
     self shared_build_templar_menu("special_ai");
 }
 
+// Menu action for Plane Part: collecting the part also turns Plane Shot on.
 shared_plane_part_toggle()
 {
 	setting = "plane_part";
@@ -3291,7 +3287,7 @@ shared_plane_part_toggle()
 	self refresh_menu();
 }
 
-// Unlike fullgame_all_random_cycles, leaves the Rain fire robot unchanged.
+// Sets every robot cycle random and leaves the Rain fire robot unchanged.
 shared_segment_all_random_cycles()
 {
     for(cycle = 1; cycle <= ROBOT_CYCLE_COUNT; cycle++)
@@ -3310,7 +3306,7 @@ shared_segment_all_random_cycles()
 // A mode adds one entry per way its clock can start, in its initialize
 // function, BEFORE its cfg is loaded:
 //
-//     shared_start_time_add("craft", "craft", "craft", "12:30", "14:30", 5, "13:30");
+//     shared_start_time_add("craft", "craft", "craft", "12:30", "14:30", 5, "13:30")
 //
 // Read it as: "entry craft, starts on the staff craft, shown as Craft, presets
 // from 12:30 to 14:30 every 5 seconds, 13:30 by default". Custom runs from the
@@ -3334,13 +3330,11 @@ shared_segment_all_random_cycles()
 //
 // Saved settings: <cfg>_time is a preset number, not a time (0 is the first
 // preset, 1 the next, ...), plus custom_<cfg>, custom_<cfg>_minutes and
-// custom_<cfg>_seconds. The first entry's cfg is "craft" whatever its key, so
-// cfgs and save slots from before Start Time still load. The earliest time any
-// entry allows decides the first robot cycle the menus offer.
+// custom_<cfg>_seconds. The first entry's cfg is "craft" whatever its key, the
+// craft_time keys saved cfgs and save slots use. The earliest time any entry
+// allows decides the first robot cycle the menus offer.
 
-// Custom start time ends this many seconds after an entry's first preset, in every
-// mode (user, 2026-11-05: always, until the user changes it).
-#define START_TIME_CUSTOM_SPAN  600
+#define START_TIME_CUSTOM_SPAN  600 // Custom start time range after an entry's first preset, seconds
 
 shared_start_time_add(key, condition, label, first_time, last_time, step_seconds, default_time)
 {
@@ -3353,7 +3347,7 @@ shared_start_time_add(key, condition, label, first_time, last_time, step_seconds
     entry.condition = condition;
     entry.label = label;
     entry.cfg = key;
-    if(!level.start_times.size) entry.cfg = "craft"; // The craft_time keys of older cfgs.
+    if(!level.start_times.size) entry.cfg = "craft"; // The craft_time keys of saved cfgs.
     entry.first_seconds = first_seconds;
     entry.step_seconds = step_seconds;
     entry.preset_count = int((last_seconds - first_seconds) / step_seconds) + 1;
@@ -3464,8 +3458,7 @@ shared_start_time_seconds()
 
 // Adds "Start Time" and the Custom submenu of the entry that applies, then
 // "Clock starts" (two or more entries, none forced), to a mode's settings menu.
-// Every mode calls it first, after its Start Location: Start Time and Custom
-// start time are right under it (user, 2026-11-02).
+// Every mode calls it right after its Start Location row.
 shared_start_time_menu(menu, hold_default)
 {
     entry = shared_start_time();
@@ -3596,9 +3589,9 @@ shared_start_condition_wait(condition)
     shared_segment_start_row(label);
 }
 
-// The first split row of every start the clock does not start at a craft (user, 2026-11-29): named by what starts
-// it, ENTER or EXIT at a portal, ROUND END, in grey (^8: ^9 drew brown), the time white (user 2026-11-29). A craft start needs none, its staff's split is the first row. A mode
-// with its own name sets segment.start_split_label (the robot head starts: EJECT).
+// First split row of a start whose clock does not start at a craft (a craft start's
+// first row is its staff's split): named by what starts it, in grey (^8, ^9 draws
+// brown), the time white. segment.start_split_label overrides it.
 shared_start_split_text(condition)
 {
     switch(condition)
@@ -3616,19 +3609,18 @@ shared_start_split_text(condition)
 
 // Sets the run clock to the picked start time and lines the robots (unless the
 // mode already sent them) and the OOPA and despawn checks up with it.
-// Robot timing follows the "Trio round 12" column of Robot Intervals.xlsx (the
-// standard). The "Trio skip" setting switches to the non-standard "No trios"
-// column; modes without that setting always use the standard.
+// Robots follow the standard schedule (round 12 trio). The "Trio skip" setting
+// switches to the schedule without trios, modes without it use the standard.
 shared_start_clock()
 {
     // Read the settings once, so every timing thread uses the same values.
     start_seconds = shared_start_time_seconds();
-    // segment.start_seconds_func: the mode computes the clock instead (Panzer Start F4B: from Odin's walk)
+    // segment.start_seconds_func: the mode computes the clock instead (Panzer Start F4B, from Odin's walk)
     if(isdefined(level.segment.start_seconds_func)) start_seconds = [[ level.segment.start_seconds_func ]]();
     level.segment_start_seconds = start_seconds;
     robots_waiting = !flag("start_robots");
     if(robots_waiting) shared_robot_schedule(start_seconds, !get_cfg_int("trioskip"));
-    // Whole ms: start_seconds_func gives fractions (F4B), and % (practice_check_delay) takes ints only.
+    // Whole ms: start_seconds_func can give fractions, and % (practice_check_delay) takes ints only.
     level.game_start_time = int(getTime() - start_seconds * 1000);
     print("O-Prac run clock started at " + start_seconds + " s (game_start_time " + level.game_start_time + ", getTime " + getTime() + ")");
     if(robots_waiting) flag_set("start_robots");
@@ -3653,17 +3645,16 @@ shared_seconds_to_time_text(total_seconds)
 /*##############################################################################
                               Robot schedule
 ##############################################################################*/
-// Robot Intervals.xlsx: cycle n starts at 0:37.00 + (n - 1) * 2:01.85 run time
-// (a robot walks 1:56.85, then the loop waits 5 s). Standard ("Trio round 12"
-// column): round 12 has a three robot cycle at cycle ROUND12_TRIO_CYCLE; it ends
-// 9.90 s later and delays every later cycle. Non-standard ("No trios" column,
-// trioskip on): round12_trio is false and no cycle is delayed.
-// Milliseconds keep the 0.05 s steps exact.
+// Run time at which robot cycle n starts, in ms (exact for 0.05 s steps):
+// 0:37.00 + (n - 1) * 2:01.85 (a robot walks 1:56.85, then the loop waits 5 s).
+// round12_trio (standard): cycle ROUND12_TRIO_CYCLE is round 12's three robot
+// cycle, it ends 9.90 s later and delays every later cycle. Without it (trioskip
+// on) no cycle is delayed.
 shared_robot_cycle_start_ms(cycle, round12_trio)
 {
     start_ms = 37000 + (cycle - 1) * 121850;
     if(round12_trio && cycle > ROUND12_TRIO_CYCLE) start_ms += 9900;
-    // segment.robot_trio_cycle: an earlier trio (Panzer Start F4B: round 8's, cycle 5) delays the cycles after it too
+    // segment.robot_trio_cycle: an earlier trio (Panzer Start F4B, round 8's at cycle 5) delays the cycles after it too
     if(isdefined(level.segment) && isdefined(level.segment.robot_trio_cycle) && cycle > level.segment.robot_trio_cycle) start_ms += 9900;
     return start_ms;
 }
@@ -3677,9 +3668,10 @@ shared_robot_first_cycle(craft_seconds, round12_trio)
     return cycle;
 }
 
-// The first cycle any craft time setting can reach. The round 12 trio only
-// delays later cycles, so the standard schedule gives the earliest. segment.robot_menu_first_cycle overrides it,
-// segment.robot_snap_ms reaches a cycle that started that much before the earliest time.
+// The first cycle any start time setting can reach. The round 12 trio only
+// delays later cycles, so the standard schedule gives the earliest.
+// segment.robot_menu_first_cycle overrides it, segment.robot_snap_ms reaches a
+// cycle that started that much before the earliest time.
 shared_robot_earliest_cycle()
 {
     if(isdefined(level.segment) && isdefined(level.segment.robot_menu_first_cycle)) return level.segment.robot_menu_first_cycle;
@@ -3696,7 +3688,7 @@ shared_robot_schedule(craft_seconds, round12_trio)
     level.segment_next_robot_cycle = cycle;
     level.segment_robot_wait = (shared_robot_cycle_start_ms(cycle, round12_trio) - craft_ms) / 1000.0;
     // segment.robot_snap_ms: a cycle that starts within that much of the clock start, before or after, walks from it
-    // (Panzer Start: 8:45 is cycle 5, really 8:44.40, 10:45 cycle 6, really 10:46.25)
+    // (Panzer Start: 8:45 takes cycle 5 at 8:44.40, 10:45 cycle 6 at 10:46.25)
     if(isdefined(level.segment.robot_snap_ms))
     {
         if(cycle > 1 && craft_ms - shared_robot_cycle_start_ms(cycle - 1, round12_trio) <= level.segment.robot_snap_ms)
@@ -3740,12 +3732,17 @@ shared_robot_projected_cycle(cycle, round12_trio, craft_ms)
     shared_robot_projected_cycle_string(cycle, "End", end_ms, robot);
 }
 
+// Writes a projected cycle line to the cycle display.
 shared_robot_projected_cycle_string(cycle, state, time_ms, robot)
 {
     level.cycle_string = game_time_string(get_cfg_int("cycle_tracker_ms"), time_ms) + " | Cycle " + cycle + " " + state + " | " + robot;
     if(isDefined(level.cycle_display)) level.cycle_display setTextUnlimited(CYCLE_DISPLAY_PIPE + level.cycle_string);
 }
 
+/*##############################################################################
+                              Starting weapons
+##############################################################################*/
+// The start's primary gun and claymores, and on a held start the upgraded Mauser.
 shared_starting_weapons()
 {
     // Called before the player spawns, and vanilla's spawn loadout would replace
@@ -3768,7 +3765,7 @@ shared_starting_weapons()
         case STG_PAPPED: weapon = "mp44_upgraded_zm"; break;
         default:         weapon = "mp40_zm"; break;
     }
-    // segment.primary_weapon: the mode's choice instead (Panzer Start F4B: MP40, SCAR or Mk II)
+    // segment.primary_weapon: the mode's choice instead
     if(isdefined(level.segment.primary_weapon)) weapon = level.segment.primary_weapon;
     if(weapon == "mp44_upgraded_zm")
         self giveWeapon(weapon, 0, self maps\mp\zombies\_zm_weapons::get_pack_a_punch_weapon_options(weapon));
@@ -3823,11 +3820,14 @@ shared_boomhilda_menu(settings)
 
 shared_boomhilda_defaults(settings_ar)
 {
-    settings_ar["boomhilda_ammo"] = BOOMHILDA_AMMO_RANDOM - 1; // 150, full ammo as before the setting existed.
+    settings_ar["boomhilda_ammo"] = BOOMHILDA_AMMO_RANDOM - 1; // 150, full ammo.
     settings_ar["boomhilda_clip"] = BOOMHILDA_CLIP_FULL;
     return settings_ar;
 }
 
+/*##############################################################################
+                              Portals and Crazy Place spots
+##############################################################################*/
 // Creates an element's Crazy Place exit, as entering through its portal does.
 shared_enable_chamber_exit(staff_index)
 {
@@ -3853,7 +3853,6 @@ shared_teleport_pad(element)
 // Crazy Place by that element's exit puts the player. Vanilla run_chamber_exit
 // sends them to the exit trigger's target. Call once the portal is open (the pad
 // is moved to the portal's middle then). Undefined when a struct is missing.
-// Not checked in game: the console shows where it is.
 shared_tunnel_portal_spots(element)
 {
     pad = shared_teleport_pad(element);
@@ -3871,11 +3870,12 @@ shared_tunnel_portal_spots(element)
     return shared_start_spots(landing.origin, (0, yaw, 0), landing.origin, (0, yaw, 0));
 }
 
-// The open portal takes anyone within 120 units of it (vanilla teleporter_radius_think).
+// Units from an exit portal, outside the 120 within which the open portal takes
+// the player (vanilla teleporter_radius_think).
 #define CHAMBER_EXIT_DISTANCE  180
 
 // In the Crazy Place, CHAMBER_EXIT_DISTANCE in front of the element's exit portal,
-// on the ground, facing it (moved here from the Ice code exit, 2026-11-04).
+// on the ground, facing it.
 // Call once the exit is enabled (its struct has its position then).
 shared_chamber_exit_spots(element)
 {
@@ -3905,9 +3905,9 @@ shared_chamber_center_spots(element)
 /*##############################################################################
                               Mode pieces shared by segment starts
 ##############################################################################*/
-// Picks up an upgraded staff (element) through its native pickup trigger (Ending, Iron Fist: the Fire staff). The trigger
-// exists once the staff is charged, but it only listens after the staff has moved
-// into place, so the notify is repeated until the player has the staff.
+// Picks up an upgraded staff (element) through its native pickup trigger. The
+// trigger exists once the staff is charged, but it only listens after the staff
+// has moved into place, so the notify is repeated until the player has the staff.
 shared_take_upgraded_staff(element)
 {
     flag_wait("ee_all_staffs_upgraded");
@@ -3940,15 +3940,15 @@ shared_take_upgraded_staff(element)
         upgraded setClientField("staff_charger", 0);
         upgraded.charger.full = 1;
         maps\mp\zm_tomb_craftables::set_player_staff(upgraded.weapname, self);
-        // Vanilla's pickup thread still waits for its press, so the pedestal would hand the staff back on the
-        // player's first press (user, 2026-11-28: two presses to place it): press it once after release.
+        // Vanilla's pickup thread still waits for its press, so the player's first press would hand
+        // the staff back instead of placing it: press it once after release.
         self thread shared_sync_upgraded_staff(upgraded);
     }
     shared_setup_trace("staff " + element + " in hand: " + self hasWeapon(upgraded.weapname));
 }
 
-// After release vanilla listens (live 2026-11-28): one press with the staff in hand runs its pickup (the held staff
-// swapped for itself), and vanilla moves on to the charger's place trigger.
+// After release vanilla listens: one press with the staff in hand runs its pickup
+// (the held staff swapped for itself), and vanilla moves on to the charger's place trigger.
 shared_sync_upgraded_staff(upgraded)
 {
     self endon("disconnect");
@@ -4014,7 +4014,7 @@ shared_ice_route(segment)
     segment.disc_shortcut_gem = "crypt_gem_ice";
 }
 
-// The Ice route's doors, by the R2L Route (r2l) and Cycle 1 Foot (trench_path) settings. Panzer Start uses them too.
+// The Ice route's doors, by the R2L Route (r2l) and Cycle 1 Foot (trench_path) settings.
 shared_ice_route_doors(segment)
 {
     if(get_cfg_int("r2l"))
@@ -4048,9 +4048,9 @@ shared_tablet_carried()
     self thread maps\mp\zm_tomb_ee_side::tablet_cleanliness_thread();
 }
 
-// tablet: charged and lying clean in the church birdbath, waiting to be picked up (vanilla stage 3, after the 20 church
-// kills: church_volume_death_check). The birdbath trigger takes it (stage 3 -> 4), as in a run (Quote Skip: Ice, user
-// 2026-11-26).
+// tablet: charged and lying clean in the church birdbath, waiting to be picked up
+// (vanilla stage 3, after the 20 church kills of church_volume_death_check). The
+// birdbath trigger takes it (stage 3 -> 4), as in a run.
 shared_tablet_in_birdbath()
 {
     while(!isDefined(level.n_tablets_remaining) || !isDefined(self.sq_one_inch_punch_stage)) wait 0.05;
@@ -4110,13 +4110,14 @@ shared_open_ee_hole()
     if(isDefined(hole)) hole delete();
 }
 
-// "Zombies" setting of a start with a Round setting: the zombies left, kept
-// within 1 and the most the chosen round can have.
+// "Zombies Left" setting of a start with a Round setting.
+// The most zombies the chosen round can have.
 shared_round_zombies_max(round_key)
 {
     return practice_round_zombie_count(get_cfg_int(round_key));
 }
 
+// The saved zombies left, kept within 1 and the round's maximum.
 shared_round_zombies(round_key, zombies_key)
 {
     zombies = get_cfg_int(zombies_key);
@@ -4126,6 +4127,7 @@ shared_round_zombies(round_key, zombies_key)
     return zombies;
 }
 
+// Menu action: one more zombie left, wrapping to 1 after the maximum.
 shared_next_round_zombies(round_key, zombies_key)
 {
     zombies = shared_round_zombies(round_key, zombies_key) + 1;
@@ -4248,7 +4250,7 @@ shared_give_upgraded_punch(element)
 }
 
 // Vanilla one_inch_punch_melee_attack without the flourish (no weapon switch, no
-// animation, user 2026-11-04): the punch replaces the melee weapon at once.
+// animation): the punch replaces the melee weapon at once.
 shared_set_punch(weapon)
 {
     if(!is_true(self.one_inch_punch_flag_has_been_init)) self ent_flag_init("melee_punch_cooldown");
@@ -4283,8 +4285,8 @@ shared_segment_install(segment)
     flag_clear("start_robots");
     level.delay_robot = true;
     level.zombie_round_start_delay = 0;
-    level.n_disc_scrambles = 0; // Mound opening -> 1; each setup orb -> the next.
-    level.cycle_string = "Awaiting Run Start"; // Until the run clock starts (user, 2026-11-02).
+    level.n_disc_scrambles = 0; // Mound opening -> 1, each setup orb -> the next.
+    level.cycle_string = "Awaiting Run Start"; // Until the run clock starts.
     level.start_timing["time_sting"] = "";
     level.start_timing["ms"] = 0;
     level.start_timing["cycle"] = 0;
@@ -4346,7 +4348,7 @@ shared_run_segment()
 // The mode's description sets spots (shared_start_spots), use_exit, round and
 // round_zombies (shared_set_round).
 
-// Load-time part of the held start; call after shared_segment_install.
+// Load-time part of the held start. Call after shared_segment_install.
 shared_held_start_install()
 {
     level.shared_schedule_hold = "segment_ready"; // Panzers and Templars wait for release.
@@ -4368,6 +4370,7 @@ shared_held_start_install()
     level thread shared_held_start_round();
 }
 
+// Sets the start round and its zombies left, and stops spawning until release.
 shared_held_start_round()
 {
     zombies = level.segment.round_zombies;
@@ -4385,7 +4388,7 @@ shared_held_start_round()
         zombies = shared_round_zombies(keys[0], keys[1]);
     }
     shared_set_round(level.segment.round, zombies);
-    // Spawning resumes when the player is released; release waits for this so
+    // Spawning resumes when the player is released. Release waits for this so
     // the clear cannot land after spawning was turned back on.
     flag_clear("spawn_zombies");
     shared_setup_trace("round ready");
@@ -4476,6 +4479,7 @@ shared_panzer_flow(setup_start)
     flag_set("segment_panzer_ready");
 }
 
+// Redraws the disc lights after release, twice.
 shared_refresh_disc_lights()
 {
     discs = getentarray("crypt_puzzle_disc", "script_noteworthy");
@@ -4494,7 +4498,7 @@ shared_run_setup(setup)
     flag_set("segment_setup_done");
 }
 
-// tablet: cleaned at the church and returned; G-Strikes reward claimed.
+// tablet: cleaned at the church and returned, G-Strikes reward claimed.
 shared_tablet_cleaned()
 {
     while(!isDefined(level.n_tablets_remaining) || !isDefined(self.sq_one_inch_punch_stage)) wait 0.05;
@@ -4512,7 +4516,7 @@ shared_tablet_cleaned()
         table notify("trigger", self);
         wait 0.1;
     }
-    // Second punch stage completed; native reward spawn and claim.
+    // Second punch stage completed: native reward spawn and claim.
     self.sq_one_inch_punch_kills = 20;
     self.sq_one_inch_punch_stage = 6;
     self maps\mp\zm_tomb_ee_side::bunker_spawn_reward();

@@ -1,3 +1,7 @@
+// Buried Fullgame: a normal game from round 1 with the run's RNG set (route box
+// hits, 3% drops, first ghost round perk, Infinity round, maze switches, signs,
+// Richtofen's wisp path and Maxis's bell order).
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,19 +15,12 @@
 #inline scripts\zm\buried_menu\buried;
 
 /*##############################################################################
-                              Buried Fullgame
+                              Mode setup and menu
 ##############################################################################*/
-// A normal game from round 1 with the run's RNG set: the hit of each route gun,
-// 3% drops, whether the first ghost round's perk is Vulture Aid, the Infinity round
-// (Richtofen time bomb round of zm_buried_sq_tpo: body spots, which search finds
-// the switch, the 1% bodies, the Max Ammo after it) and the switches of
-// zm_buried_sq_ip (maze layout, side and order by colour), which tunnel signs each
-// side punches and Richtofen's wisp path, and Maxis's bell order. The fridge and the
-// solo time bomb fix are map settings (Victis Settings, buried.gsc).
 
-#define BOX_LAST_HIT      8     // Vanilla's first box always moves on hit 9.
-#define CORPSES           4     // Vanilla get_randomized_corpse_list has four bodies.
-#define VULTURE_AID       "specialty_nomotionsensor"
+#define BOX_LAST_HIT      8     // Last hit of the first box, vanilla always moves it on hit 9.
+#define CORPSES           4     // Bodies in vanilla get_randomized_corpse_list.
+#define VULTURE_AID       "specialty_nomotionsensor"     // Vulture Aid perk name.
 
 #define BELLS             9     // sq_bp_button structs, script_string light_01 to light_09.
 
@@ -41,8 +38,8 @@ buriedfullgame_initialize()
     level.buriedfullgame_ghost_perks = 0;
     mode_cfg_load("buriedfullgame", buriedfullgame_default_cfg());
 
-    // Read when they happen, so they need no restart. The Max is placed from the
-    // start of the game, the layout locked once and the signs set at map load.
+    // Keys read as they are used apply without a restart. The Max is placed at game
+    // start, the maze layout locks once and the signs are set at map load.
     level.practice_map.live_cfg_keys = [];
     foreach(key in getarraykeys(level.mode_cfg_defaults))
         if(key != "infinity_max" && key != "maze_layout" && !issubstr(key, "sign_"))
@@ -51,7 +48,7 @@ buriedfullgame_initialize()
 
 buriedfullgame_run()
 {
-    // zm_buried main sets its own (pass-through) weights, so this goes after it.
+    // zm_buried main sets its own pass-through weights, so this runs after it.
     level.customrandomweaponweights = ::buriedfullgame_box_hit_weights;
     level._zombiemode_chest_joker_chance_override_func = ::buriedfullgame_box_joker_chance;
     victis_max_hold();
@@ -67,7 +64,7 @@ buriedfullgame_default_cfg()
 {
     settings_ar = [];
     settings_ar["percent_drops"] = 1;
-    settings_ar["box_paralyzer"] = 1;      // The route's first three hits (user, 2026-11-03).
+    settings_ar["box_paralyzer"] = 1;      // The route's first three hits.
     settings_ar["box_time_bomb"] = 2;
     settings_ar["box_knife"] = 3;
     settings_ar["ghost_vulture"] = 1;
@@ -189,10 +186,9 @@ buriedfullgame_box_gun_due()
     return schedule[victis_box_hit()];
 }
 
-// As O-Prac's Hit 1/Hit 2: vanilla treasure_chest_chooseweightedrandomweapon gives
-// the first weapon in this list the player can receive, so the gun due goes to the
-// front. If the player cannot receive it (owned, limit reached), the box picks
-// randomly as usual.
+// Vanilla treasure_chest_chooseweightedrandomweapon gives the first weapon in this
+// list the player can receive, so the gun due goes to the front. If the player
+// cannot receive it (owned, limit reached), the box picks randomly as usual.
 buriedfullgame_box_hit_weights(keys)
 {
     gun = buriedfullgame_box_gun_due();
@@ -413,7 +409,7 @@ buriedfullgame_item_is_on_corpse()
     return b_found_item;
 }
 
-// Max After Round Infinity: the Max Ammo waits at the end of the drop cycle (victis.gsc)
+// Max After Round Infinity: the Max Ammo waits at the end of the drop cycle
 // and is the next drop once the time bomb has brought the player back, after each
 // Infinity round until one finds the switch.
 buriedfullgame_infinity_max()
@@ -430,9 +426,8 @@ buriedfullgame_infinity_max()
 ##############################################################################*/
 // Bell n is the n-th button the board asks for. The saved value is the light number
 // (the struct's light_0n), 0 random. A light set on an earlier row counts as random.
-// Each bell shows one word (user, 2026-11-10): its name in buriedfullgame_bell_names,
-// or until the user names it, its zone's word ("2" added while two share a zone).
-// Every bell is printed to the console so they can be named.
+// A bell shows its name from buriedfullgame_bell_names, or if that is empty its
+// zone's word ("2" added while two share a zone). Every bell is printed to the console.
 buriedfullgame_bell_labels()
 {
     if(isdefined(level.buriedfullgame_bell_labels)) return level.buriedfullgame_bell_labels;
@@ -462,8 +457,7 @@ buriedfullgame_bell_labels()
     return labels;
 }
 
-// The user's names by light number (index 1-9, light_01 to light_09), named live with
-// t6r_buried_bells.gsc (user, 2026-11-10).
+// Bell names by light number (index 1-9 is light_01 to light_09).
 buriedfullgame_bell_names()
 {
     return array("", "Candy Chair", "Candy Pot", "Candy Table", "Stables Pitchfork", "Stables Plank", "Stables Wheel", "Court Table", "Court Witness", "Court Bench");

@@ -1,3 +1,6 @@
+// Warden's Nade mode: Plane I's state with the player outside the closed
+// Warden's Office gate, to repeat the grenade trick there.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,8 +14,7 @@
 /*##############################################################################
                               Warden's Nade
 ##############################################################################*/
-// The player starts outside the closed Warden's Office gate with the route done
-// up to the first plane (user, 2026-11-06). Plane I's setup opens every afterlife
+// The route is done up to the first plane. Plane I's setup opens every afterlife
 // door, so the gate is closed again at the end of it. The gate opens from its
 // shock box in afterlife, as vanilla. Reset Gate (menu, chat "gate") closes it and
 // resets the box, refills afterlives and grenades and puts the player back, so
@@ -81,9 +83,9 @@ wardensnade_setup()
     self setplayerangles(WARDENSNADE_ANGLES);
 }
 
-// What vanilla door_opened and alcatraz_afterlife_doors did, undone: the gate and
-// its clip move back, the trigger returns and door_think runs again, which waits
-// for the box as at map start.
+// Undoes vanilla door_opened and alcatraz_afterlife_doors: the gate and its clip
+// move back, the trigger returns and door_think runs again, which waits for the
+// box as at map start.
 wardensnade_close_gate()
 {
     door = level.wardensnade_door;
@@ -101,6 +103,7 @@ wardensnade_close_gate()
     door thread maps\mp\zombies\_zm_blockers::door_think();
 }
 
+// Refills afterlives and lethal grenades.
 wardensnade_restock()
 {
     self mob_refill_afterlives();

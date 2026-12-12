@@ -1,3 +1,6 @@
+// Pre-Lightning practice mode: Ice, Wind and Fire placed, the player on round 14
+// carrying the Lightning crystal, Lightning uncrafted.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,16 +14,13 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Pre-Lightning
+                              Segment setup
 ##############################################################################*/
-// Ice and Wind completed and filled with souls, Fire completed with zero souls,
-// every Lightning piece collected and the gramophone at the Lightning portal. The
-// player starts on round 14 carrying the Lightning crystal, with Lightning
-// uncrafted, every Lightning relay solved, and the chosen number of zombies left
-// in the round. The tank finishes its setup trips at the church.
-// Start spots: Craft faces the Lightning staff, Exit is the Lightning Crazy Place exit,
-// STG is STG_START_ORIGIN with the dials as scrambled. Lightningstart was split in
-// two on 2026-11-04 (user): the piano start after the craft is Post-Lightning.
+// Ice and Wind filled with souls, Fire with none, every Lightning piece collected,
+// every Lightning relay solved, the gramophone at the Lightning portal and the
+// chosen number of zombies left. The tank finishes its setup trips at the church.
+// Start spots: Craft faces the Lightning staff, Exit is the Lightning Crazy Place
+// exit, STG is STG_START_ORIGIN with the dials as scrambled.
 
 // Start Location (lightning_spawn).
 #define PRELIGHTNING_LOC_CRAFT  0
@@ -29,15 +29,14 @@
 
 prelightning_initialize()
 {
-    // Start Time on the Lightning craft, every 5 seconds. STG has its own, the same
-    // for now.
+    // Start Times on the Lightning craft in 5 s steps, STG with its own entry.
     shared_start_time_add("craft", "craft", "craft", LIGHTNING_CRAFT_MIN, LIGHTNING_CRAFT_MAX, 5, LIGHTNING_CRAFT_DEFAULT);
     shared_start_time_add("stg", "craft", "craft", LIGHTNING_CRAFT_MIN, LIGHTNING_CRAFT_MAX, 5, LIGHTNING_CRAFT_DEFAULT);
     level.start_time_choices = ::prelightning_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_CHAMBER);
     level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("prelightning", prelightning_default_cfg());
-    // Crazy Place Walls: visits 1 to 7 are behind (Fire place), Piano is next.
+    // Crazy Place Walls: visits 1 to 7 (up to the Fire place) are behind, Piano is next.
     puzzle_rng_set_first_visit(8, false);
     shared_segment_install(prelightning_segment());
     shared_held_start_install();
@@ -83,6 +82,9 @@ prelightning_setup()
     self shared_portals_wait();
 }
 
+/*##############################################################################
+                              Menu
+##############################################################################*/
 prelightning_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
@@ -105,7 +107,7 @@ prelightning_default_cfg()
     settings_ar = [];
 
     settings_ar["dt_start"] = 1;
-    settings_ar["lightning_spawn"] = prelightning_locations().default_value; // Start Location (PRELIGHTNING_LOC_*): Exit by default (user 2026-10-20).
+    settings_ar["lightning_spawn"] = prelightning_locations().default_value; // Start Location (PRELIGHTNING_LOC_*).
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["lightning_zombies"] = 0; // Zombies left in round 14, 0 the full round.
@@ -125,7 +127,7 @@ prelightning_default_cfg()
     return settings_ar;
 }
 
-// Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
+// Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.
 prelightning_locations()
 {
     return mode_location_info("lightning_spawn", array(PRELIGHTNING_LOC_CRAFT, PRELIGHTNING_LOC_STG, PRELIGHTNING_LOC_EXIT), array("craft", "STG", "exit"), PRELIGHTNING_LOC_EXIT);

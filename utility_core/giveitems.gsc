@@ -1,3 +1,5 @@
+// Cheats menus Give Weapon and Give Perk, for every map and mode.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -5,24 +7,20 @@
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\victis;
 
-// Cheats: Give Weapon and Give Perk, every map and mode (user, 2026-12-09).
-//
-// Give Weapon is one long list of the map's weapons. A gun has a row for itself, one for its first Pack-a-Punch and
-// one for every attachment another Pack-a-Punch can put on it. All of it is read from what vanilla registered, so a
-// row gives what the machine would.
-// A map can set in its descriptor (practice_map):
-//   extra_weapons        more rows in the format of giveitems_weapon_types, not checked against the map
-//   give_weapon(weapon)  true when the map gave the weapon itself
+// Give Weapon is one list of the map's weapons, read from what vanilla registered. A gun has a row for itself, one for
+// its first Pack-a-Punch and one for each attachment a further Pack-a-Punch can put on it.
+// Optional fields of the map descriptor (practice_map):
+//   extra_weapons        more melee rows in the format of giveitems_weapon_types, not checked against the map
+//   give_weapon(weapon)  returns true when the map gave the weapon itself
 
-// Guns come first. Only these types have Pack-a-Punch rows.
-#define GIVE_LAST_GUN_TYPE  7
-#define GIVE_MELEE_TYPE     9
+#define GIVE_LAST_GUN_TYPE  7   // Types 0 to this are guns, the only ones with Pack-a-Punch rows.
+#define GIVE_MELEE_TYPE     9   // Type that extra_weapons rows join.
 
 /*##############################################################################
                               Weapon list
 ##############################################################################*/
-// Each type as "weapon=Name" or "weapon=Name=tag", in list order. Names at most 15 characters: the tag column starts
-// there (MENU_TAG_X).
+// Each type as "weapon=Name" or "weapon=Name=tag", in list order. Names are at most 15 characters, where the tag
+// column starts (MENU_TAG_X).
 giveitems_weapon_types()
 {
     types = [];
@@ -51,7 +49,7 @@ giveitems_weapon_types()
     return types;
 }
 
-// The map's rows: weapons, names, tags and types by row. Built once, the map's weapons never change.
+// The map's rows as parallel arrays (weapons, names, tags, types), built once per map.
 giveitems_weapon_list()
 {
     if(isdefined(level.giveitems_list)) return level.giveitems_list;
@@ -85,14 +83,14 @@ giveitems_on_map(weapon)
     // Loaded but not in zombie_weapons: Mob's spoon and spork, and Die Rise's upgraded Sliquifier, which no machine gives.
     if((is_melee_weapon(weapon) || weapon == "slipgun_upgraded_zm") && isdefined(level.zombie_include_weapons[weapon])) return true;
 
-    // The Bowie Knife has only its wall buy. Its registered melee name is not enough, Mob has that without the knife.
+    // The Bowie Knife exists only as a wall buy. Its registered melee name is not enough: Mob has it without the knife.
     if(!isdefined(level._melee_weapons)) return false;
     foreach(melee in level._melee_weapons)
         if(melee.weapon_name == weapon) return true;
     return false;
 }
 
-// parts: weapon, name and maybe a tag. A gun also gets its Pack-a-Punch rows.
+// parts: weapon, name and an optional tag. A gun also gets its Pack-a-Punch rows.
 giveitems_add_weapon(list, parts, type)
 {
     weapon = parts[0];
@@ -110,14 +108,14 @@ giveitems_add_weapon(list, parts, type)
         tag = giveitems_pap_tag(gun.default_attachment);
     giveitems_add_row(list, maps\mp\zombies\_zm_weapons::get_upgrade_weapon(weapon, 0), parts[1], tag, type);
 
-    // Another Pack-a-Punch swaps the attachment on a gun with more than one (vanilla weapon_supports_attachments).
+    // A further Pack-a-Punch swaps the attachment on a gun with more than one (vanilla weapon_supports_attachments).
     if(!isdefined(gun.addon_attachments) || gun.addon_attachments.size < 2) return;
     foreach(attachment in gun.addon_attachments)
         if(!isdefined(gun.default_attachment) || attachment != gun.default_attachment)
             giveitems_add_row(list, gun.upgrade_name + "+" + attachment, parts[1], giveitems_pap_tag(attachment), type);
 }
 
-// As the Fridge page names them.
+// "PaP (<attachment>)" with the Fridge menu's attachment label.
 giveitems_pap_tag(attachment)
 {
     return "PaP (" + victis_attachment_label(attachment) + ")";
@@ -135,8 +133,8 @@ giveitems_add_row(list, weapon, name, tag, type)
 /*##############################################################################
                               Menus
 ##############################################################################*/
-// Up and Down cannot repeat while held, so frag jumps to the next type in this long list. The rows never change:
-// they are built once per player, not on every menu rebuild.
+// Up and Down cannot repeat while held, so frag jumps to the next type. The rows are built once per player and kept
+// across menu rebuilds.
 build_give_weapon_menu(parent)
 {
     if(isdefined(self.menu.title["give_weapon"]))
@@ -155,7 +153,7 @@ build_give_weapon_menu(parent)
     }
 }
 
-// The list wraps to its first type.
+// Frag action: moves the cursor to the first row of the next type, wrapping to the top.
 giveitems_next_type(row)
 {
     list = giveitems_weapon_list();
@@ -166,7 +164,7 @@ giveitems_next_type(row)
     self update_scrollbar();
 }
 
-// Only perks the map runs: the icon of another map's perk is not registered, and setting it is a script error.
+// Only perks the map runs: another map's perk icon is not registered, and setting it is a script error.
 build_give_perk_menu(parent)
 {
     menu = add_submenu(parent, "give_perk", "Give Perk");
@@ -194,7 +192,7 @@ giveitems_add_perk(menu, label, perk, on_map)
 /*##############################################################################
                               Giving
 ##############################################################################*/
-// Not while down, in afterlife or with a bottle in hand: the game gives the old weapons back afterwards.
+// False (with a message) while down, in afterlife or drinking: the game restores the old weapons afterwards.
 giveitems_ready()
 {
     drinking = isdefined(self.is_drinking) && self.is_drinking > 0;
@@ -208,7 +206,7 @@ giveitems_perk_row(perk)
     if(self hasperk(perk) || self maps\mp\zombies\_zm_perks::has_perk_paused(perk)) return;
     if(!self giveitems_ready()) return;
 
-    // Vanilla's free Quick Revive (Who's Who gives it back so): none of the solo machine's three is used up.
+    // Given as vanilla's free solo Quick Revive (as Who's Who does), so none of the solo machine's three uses is spent.
     if(perk == "specialty_quickrevive" && maps\mp\zombies\_zm_perks::use_solo_revive())
         level.solo_game_free_player_quickrevive = 1;
     self maps\mp\zombies\_zm_perks::give_perk(perk, 0);
@@ -234,14 +232,14 @@ giveitems_weapon_row(row)
         self giveitems_melee(weapon);
         return;
     }
-    // A placed time bomb: the detonator is in its slot.
+    // A time bomb is placed: its detonator holds the slot.
     if(weapon == "time_bomb_zm" && self hasweapon("time_bomb_detonator_zm")) return;
 
     if(!is_offhand_weapon(weapon)) self giveitems_make_room(weapon);
     self maps\mp\zombies\_zm_weapons::weapon_give(weapon, undefined, undefined, 0);
 }
 
-// As the wall buy, without the flourish (buried_start_loadout).
+// Swaps the melee weapon as the wall buy does, without the flourish (as vanilla buried_start_loadout).
 giveitems_melee(weapon)
 {
     if(self hasweapon(weapon)) return;
@@ -251,9 +249,9 @@ giveitems_melee(weapon)
     if(isdefined(gun) && self hasweapon(gun)) self switchtoweapon(gun);
 }
 
-// Another version of the same gun gives way to the new one, so stepping through the Pack-a-Punch rows swaps it and
-// keeps the other guns. Past the weapon limit vanilla weapon_give takes the gun in hand, but takes none with a shield
-// or nothing in hand, and the player would carry one too many: then the last gun goes.
+// Takes any other version of the gun, so stepping through Pack-a-Punch rows swaps it and keeps the other guns.
+// At the weapon limit vanilla weapon_give replaces the gun in hand, but replaces none with a shield or nothing in
+// hand: then the last primary goes.
 giveitems_make_room(weapon)
 {
     current = self maps\mp\zombies\_zm_weapons::switch_from_alt_weapon(self getcurrentweapon());
@@ -269,6 +267,7 @@ giveitems_make_room(weapon)
     self giveitems_take_gun(others[others.size - 1]);
 }
 
+// Same base weapon, any Pack-a-Punch or attachment. Ballistic Knives of every melee count as one.
 giveitems_same_gun(gun, other)
 {
     if(issubstr(gun, "knife_ballistic_") && issubstr(other, "knife_ballistic_")) return true;

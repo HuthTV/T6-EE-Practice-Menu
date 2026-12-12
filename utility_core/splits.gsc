@@ -1,3 +1,5 @@
+// Split timer HUD and the practice start time setting (presets, custom time, chat "time").
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -9,18 +11,15 @@
 /*##############################################################################
                               Split timer
 ##############################################################################*/
-// O-Prac's segment timer for any map (origins_menu\segmentutil.gsc still has its
-// own copy, shared_segment_timer). The map waits for each split and calls
-// practice_split; this file only draws:
+// The map waits for each split and calls practice_split. This file only draws:
 //   - one row per split reached, with the run time (game_time_string) it was
-//     reached at;
-//   - a live row below it for the next split;
-//   - optionally a segment timer at the top, shown from the first split that
-//     starts a segment and restarted by each one (a map that never passes
-//     starts_segment, like Mob, has none).
+//     reached at
+//   - a live row below them for the next split
+//   - a segment timer at the top, shown from the first split that starts a
+//     segment and restarted by each one (none if no split passes starts_segment)
 // With clock_start, the run clock starts at the first split: clock_start sets
-// level.game_start_time (a practice start time), then the live row appears.
-// Without it, the run clock is already running and the live row starts at once.
+// level.game_start_time, then the live row appears. Without it, the run clock
+// is already running and the live row starts at once.
 practice_splits_start(labels, first, clock_start)
 {
     level.split_labels = labels;
@@ -38,7 +37,7 @@ practice_split(index, starts_segment)
     first = !isdefined(level.split_running);
     if(first && isdefined(level.split_clock_start)) [[ level.split_clock_start ]]();
 
-    // A hidden split (Timer menu) gets no row; see split_shown.
+    // A split hidden in the Timer menu gets no row (split_shown).
     if(split_shown(index))
     {
         hud = createServerFontString("default", 1.4);
@@ -96,8 +95,7 @@ practice_splits_end()
 /*##############################################################################
                               Start time setting
 ##############################################################################*/
-// The run time a segment start begins at (O-Prac's "Craft Time", which still
-// has its own copy as shared_start_time_*): presets every few seconds, or a
+// The run time a segment start begins at: presets every few seconds, or a
 // custom minutes:seconds time. A mode describes its presets once, in its
 // initialize function, BEFORE its cfg is loaded:
 //
@@ -212,7 +210,7 @@ practice_start_time_next_preset()
 }
 
 // A start time with no presets: Start Minutes and Seconds rows between two limits.
-// Same cfg keys, so chat "time" works. Call the setup before the mode's cfg loads.
+// Same cfg keys as the presets, so chat "time" works. Call before the mode's cfg loads.
 practice_custom_time_setup(first_time, last_time, default_time)
 {
     practice_start_time_setup("Start Time", first_time, last_time, 1, default_time);
@@ -243,6 +241,7 @@ practice_custom_time_seconds()
     return seconds;
 }
 
+// Starts the run clock at the custom start time.
 practice_custom_time_start_clock()
 {
     level.game_start_time = getTime() - practice_custom_time_seconds() * 1000;
@@ -256,6 +255,9 @@ practice_start_time_start_clock()
     if(isdefined(level.practice_phasing)) flag_set(level.practice_phasing.clock);
 }
 
+/*##############################################################################
+                              Time text
+##############################################################################*/
 // "13:20" -> 800
 practice_time_text_to_seconds(time_text)
 {
@@ -263,7 +265,7 @@ practice_time_text_to_seconds(time_text)
     return int(parts[0]) * 60 + int(parts[1]);
 }
 
-// 800 -> "13:20"; 785 -> "13:05".
+// 800 -> "13:20", 785 -> "13:05"
 practice_seconds_to_time_text(total_seconds)
 {
     minutes = int(total_seconds / 60);

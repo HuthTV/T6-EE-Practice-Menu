@@ -1,3 +1,6 @@
+// Bell Start mode: Maxis's bells, round 2 with a few zombies left, outside the
+// mansion.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -9,13 +12,7 @@
 #include scripts\zm\buried_menu\buriedstart;
 #inline scripts\zm\buried_menu\buried;
 
-/*##############################################################################
-                              Bell Start
-##############################################################################*/
-// Maxis's bells, in place of Richtofen's maze: round 2 with a few zombies left, outside
-// the mansion (user, 2026-11-06). The times are placeholders, after Maxis Wisp's.
-
-#define BELLSTART_TIME_FIRST   "7:00"   // Placeholders.
+#define BELLSTART_TIME_FIRST   "7:00"   // Start Time range, m:ss.
 #define BELLSTART_TIME_LAST    "9:00"
 #define BELLSTART_TIME_DEFAULT "8:00"
 #define BELLSTART_SPOT         (2307, 588, 104)  // A zone_mansion respawn struct, on the lawn.

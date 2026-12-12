@@ -1,3 +1,6 @@
+// Mob Fullgame mode: a normal game from round 1 with key, door spawn, drop and
+// box settings.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -8,18 +11,17 @@
 #inline scripts\zm\mob_menu\mob;
 
 /*##############################################################################
-                              Mob Fullgame
+                              Setup and settings
 ##############################################################################*/
-// A normal game from round 1 with the RNG and Box settings of the old
-// M-Practice: key location, door spawn, second drop nuke, 3% drops and the box.
-
+// key_location values.
 #define KEY_RANDOM   0
-#define KEY_EAST     1      // Old M-Practice "cafe_key" on (vanilla "east" pulley).
+#define KEY_EAST     1      // Vanilla "east" pulley, by the cafe.
 #define KEY_WEST     2
 
+// box_start values.
 #define BOX_RANDOM   0
 #define BOX_CAFE     1      // Chest "cafe_chest"
-#define BOX_WARDEN   2      // Chest "start_chest" (the old tool's "warden")
+#define BOX_WARDEN   2      // Chest "start_chest", by the Warden's Office
 
 mobfullgame_initialize()
 {
@@ -53,8 +55,6 @@ mobfullgame_build_menu(root)
         add_cfg_toggle(box, "MK2 Only", "box_mk2_only");
 }
 
-// Defaults are the old M-Practice dvar defaults, but for the box (user, 2026-11-05:
-// new keys, so these reach saved cfgs).
 mobfullgame_default_cfg()
 {
     settings_ar = [];
@@ -68,7 +68,7 @@ mobfullgame_default_cfg()
     return settings_ar;
 }
 
-// The second drop of the cycle is a nuke; the rest stay random.
+// The second drop of the cycle is a nuke, the rest stay random.
 mobfullgame_second_drop_nuke()
 {
     level waittill("start_of_round");
@@ -223,8 +223,8 @@ mobfullgame_getfreespawnpoint( spawnpoints, player )
         return undefined;
     }
 
-    //MODIFIED: Door spawn: solo always starts at a spawn point by the cell doors
-    // (indexes from the old M-Practice), the chosen one or a random one.
+    //MODIFIED: Door spawn: solo always starts at a spawn point by the cell doors,
+    // the chosen one or a random one.
     if ( is_true( level.is_forever_solo_game ) )
     {
         door_spawns = array( 3, 4, 6, 7 );

@@ -1,3 +1,5 @@
+// Freeroam mode: a sandbox for trying things anywhere on the map.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -7,13 +9,9 @@
 #include scripts\zm\mob_menu\mob;
 #inline scripts\zm\mob_menu\mob;
 
-/*##############################################################################
-                              Freeroam
-##############################################################################*/
-// A sandbox for trying things anywhere on the map (user, 2026-11-05): revived out of
-// the opening afterlife, every door open, MP5 and tomahawk in hand, every wolf full,
-// respawning skulls on and no zombies. No timer, no presets, no settings. Teleport,
-// Afterlife, Tomahawk and Cheats do the rest.
+// Revived out of the opening afterlife, every door open, MP5 and tomahawk in
+// hand, every wolf full, respawning skulls on and no zombies. No timer, no
+// presets, no settings. Teleport, Afterlife, Tomahawk and Cheats do the rest.
 
 freeroam_initialize()
 {

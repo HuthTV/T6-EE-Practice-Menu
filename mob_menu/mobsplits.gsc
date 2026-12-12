@@ -1,3 +1,5 @@
+// Mob split timer: the EE timer's solo Mob splits and the run clock start.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -5,13 +7,9 @@
 #include scripts\zm\utility_core\splits;
 #inline scripts\zm\mob_menu\mob;
 
-/*##############################################################################
-                              Mob split timer
-##############################################################################*/
-// The T6 EE Timer's solo Mob splits (T6-EE-Timer\timer.gsc: split list and
-// wait conditions), drawn by the core split timer. Splits run from first to
-// Headphones; each case falls through to the next. No top segment timer
-// (user, 2026-10-14: it does not make sense for Mob).
+// The EE timer's solo Mob split list and wait conditions, drawn by the core
+// split timer. Splits run from first to Headphones, each case falls through to
+// the next. No top segment timer.
 mob_split_timer(first, clock_start)
 {
     level endon("end_game");
@@ -51,23 +49,23 @@ mob_split_timer(first, clock_start)
     }
 }
 
-// EE timer "gondola_1/2/3": the gondola starts moving.
+// Gondola splits: the gondola starts moving.
 mob_split_wait_gondola()
 {
     flag_wait("gondola_initialized");
     flag_wait("gondola_in_motion");
 }
 
-// EE timer "plane_1/2/3": a player boards the plane.
+// Plane splits: a player boards the plane.
 mob_split_wait_plane()
 {
     flag_waitopen("plane_boarded");
     flag_wait("plane_boarded");
 }
 
-// EE timer mob_start_check: the run clock starts 0.45 s after a player's
-// afterlife vision first shows, unless the black screen ended first (the core
-// starts the clock there).
+// As the EE timer: the run clock starts 0.45 s after a player's afterlife
+// vision first shows, unless the core started it first at the end of the
+// black screen.
 mob_split_clock_watch()
 {
     flag_wait("initial_players_connected");

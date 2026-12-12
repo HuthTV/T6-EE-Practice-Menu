@@ -22,11 +22,11 @@ Renamed:
 Kept: vanilla and builtin functions, dvars, cfg keys, displayed text, engine notifies, and
 every string a script builds at run time.
 
-"Outside" is the vanilla scripts (..\\t6-scripts-main), the engine's notify list and field
-tables (..\\Game-Decomp\\export), the Plutonium docs (..\\plutonium-reference) and our other
-tools (CONSUMERS: the B2EE timer reads level.practice_version, for example). A workspace build
-writes its verdicts to shorten_owned.txt, which builds without the workspace (CI) read, so
-both ship the same bytes. With neither, only functions and locals are renamed.
+"Outside" is every name read from the workspace beside this repo: the vanilla scripts, the
+engine's notify list and field tables, the Plutonium docs and the tools in CONSUMERS that read
+our fields by name. A workspace build writes its verdicts to shorten_owned.txt, which builds
+without the workspace (CI) read, so both ship the same bytes. With neither, only functions
+and locals are renamed.
 """
 import csv
 import itertools
@@ -40,8 +40,8 @@ WORKSPACE = ROOT.parent
 # Names the game calls by name.
 KEEP_FUNCTIONS = {"main", "init"}
 
-# Short names never handed out: GSC keywords, and the 1-3 character names in the T6 ZM
-# builtin tables (Game-Decomp export/t6zm_gsc_builtins.csv) and the Plutonium docs.
+# Short names never handed out: GSC keywords and the 1-3 character T6 ZM and Plutonium
+# builtin names.
 RESERVED = {
     "if", "do", "in", "for", "case", "else", "wait", "self", "game", "anim", "true", "false", "level",
     "c", "cp", "go", "io", "os", "ph", "uk", "us", "ui", "vm",
@@ -59,6 +59,7 @@ WAIT_CALLS = {
     "waittill_any_ents", "waittill_any_ents_two", "waittill_multiple_ents", "waittill_string",
 }
 
+# ---------------------------------------------------------------- tokens and name pool
 _TOKEN_RE = re.compile(
     r'(?P<comment>//[^\n]*|/\*[\s\S]*?\*/)'
     r'|(?P<string>&?"(?:\\.|[^"\\\n])*")'
@@ -113,6 +114,7 @@ def _significant(tokens):
     return [i for i, (kind, _) in enumerate(tokens) if kind not in ("comment", "space")]
 
 
+# ---------------------------------------------------------------- functions
 def find_functions(tokens, sig):
     """Project function names: an identifier at the start of a line followed by "(" ... ")" "{"."""
     defs = set()
@@ -164,6 +166,7 @@ def rename_functions(tokens, sig, mapping, macros=()):
     return count
 
 
+# ---------------------------------------------------------------- flag and notify strings
 def _call_context(tokens, sig):
     """For every string token: the call it is an argument of (or None) and its neighbours."""
     stack, info = [], {}
@@ -249,6 +252,7 @@ def find_owned_strings(tokens, sig, string_ok):
     return sorted(owned)
 
 
+# ---------------------------------------------------------------- fields and locals
 # Words that are never local variables.
 KEYWORDS = {
     "self", "level", "game", "anim", "world", "undefined", "true", "false", "if", "else", "while", "for",
@@ -308,6 +312,7 @@ def find_owned_fields(tokens, sig, field_ok, kept_names):
 
 
 def rename_fields(tokens, sig, mapping):
+    """Renames every .field in mapping, reads and writes alike."""
     for n, i in enumerate(sig):
         kind, text = tokens[i]
         if kind == "ident" and n > 0 and tokens[sig[n - 1]][1] == "." and text.lower() in mapping:
@@ -315,6 +320,7 @@ def rename_fields(tokens, sig, mapping):
 
 
 def _is_local(tokens, sig, n, keep):
+    """True when significant token n is a variable: not a keyword, field, call, pointer or animation."""
     kind, text = tokens[sig[n]]
     if kind != "ident" or text.lower() in keep:
         return False
@@ -381,8 +387,8 @@ SHORT_MAX = 3  # new names are 1-3 characters, so only outside names this short 
 
 class Outside:
     """Answers "may this field or string be renamed" and "which short names are in use
-    outside". From the workspace (vanilla dump and the rest, see load_external_*), or from
-    shorten_owned.txt, which a workspace build writes so CI renames the same names."""
+    outside". From the workspace (load_external_*), or from shorten_owned.txt, which a
+    workspace build writes so CI renames the same names."""
 
     def __init__(self, field_ok, string_ok, taken, source):
         self.field_ok, self.string_ok, self.taken, self.source = field_ok, string_ok, taken, source
@@ -406,6 +412,7 @@ class Outside:
 
 
 def read_owned_file(path=OWNED_FILE):
+    """The [fields], [strings] and [taken] lists of shorten_owned.txt."""
     sections, current = {"fields": [], "strings": [], "taken": []}, None
     for line in Path(path).read_text(encoding="ascii").splitlines():
         line = line.strip()
@@ -447,6 +454,7 @@ def update_owned_file(reports, project_files, path=OWNED_FILE):
     return True
 
 
+# ---------------------------------------------------------------- the pass
 def shorten(text, outside=None):
     """Returns (new text, report dict). outside=None renames functions and locals only."""
     tokens = tokenize(text)

@@ -1,3 +1,6 @@
+// Iron Fist mode: Easter egg step 6 (Wield a Fist of Iron) with every earlier step done, from the STG or from Gen 5
+// at the end of the mech fight.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -13,17 +16,15 @@
 /*##############################################################################
                               Iron Fist (EE step 6)
 ##############################################################################*/
-// Easter egg step 6, Wield a Fist of Iron (user, 2026-11-28). Every step before it is done, as in Raise Hell
-// (hundredkills.gsc): all four staffs upgraded and in their Crazy Place chargers, the hole opened and the mech fight
-// won, the Maxis drone retrieved and back on its craft table off cooldown (user, 2026-11-28), the gramophone at the
-// Wind portal or in hand (Gram Moved row). Not done: the upgraded Iron Fist,
-// vanilla zm_tomb_ee_main_step_6 runs and waits for it. The player starts at the start of round 17 at the STG with the
-// upgraded Fire staff in hand: the punch takes the element of the staff held when its tablet is picked up
-// (spawn_punch_upgrade_tablet), the route's is Fire.
-// Start Location (fist_spawn): STG, as above, and Gen 5 (user, 2026-11-29): step 4 not quite over, round 16 ending at
-// Gen 5. The last of the mech fight's eight Panzers is alive near the player and dies 2 s after the release (the
-// eighth kill: its nuke and the fight done), the player has half a zombie blood left, so step 5's zombie blood plane
-// is seen spawning in. The Maxis drone is down the hole (ee_quadrotor_disabled), not on its table.
+// Done at the start: all four staffs upgraded and in their Crazy Place chargers, the hole opened and the mech fight
+// won, the Maxis drone retrieved and back on its craft table off cooldown, the gramophone at the Wind portal or in hand
+// (Gram Moved row). Not done: the upgraded Iron Fist, vanilla zm_tomb_ee_main_step_6 runs and waits for it.
+// Start Location (fist_spawn):
+//   STG: round 17 starts with the upgraded Fire staff in hand. The punch takes the element of the staff held when its
+//   tablet is picked up (spawn_punch_upgrade_tablet), the route's is Fire.
+//   Gen 5: round 16 ends at Gen 5 with step 4 down to the last of its eight Panzers, alive near the player. It dies
+//   2 s after the release (the eighth kill: its nuke and the fight done). Half a zombie blood is left, so step 5's
+//   zombie blood plane is seen spawning in. The Maxis drone is down the hole (ee_quadrotor_disabled), not on its table.
 
 // Start Location (fist_spawn).
 #define FIST_LOC_STG   0
@@ -35,16 +36,14 @@
 
 #define FIST_SCORE         100000
 #define FIST_ROUND         17
-// Templars I..III are behind by round 17 (as Raise Hell).
-#define FIST_TEMPLARS_BEHIND  3
-// Crazy Place Walls: Raise Hell's visit is still ahead.
-#define FIST_WALLS_VISIT   10
+#define FIST_TEMPLARS_BEHIND  3      // Templars I to III are behind by round 17
+#define FIST_WALLS_VISIT   10        // first Crazy Place Walls visit ahead (Raise Hell's)
 
 ironfist_initialize()
 {
-    // Start time presets 29:00 to 33:00 every 5 seconds, 31:00 by default: a guess, before Raise Hell's 33:00.
+    // Start Time presets 29:00 to 33:00 every 5 seconds, 31:00 by default.
     shared_start_time_add("release", "release", "release", "29:00", "33:00", 5, "31:00");
-    // Gen 5: a guess too, round 16's end before round 17's start.
+    // Gen 5: round 16's end, a minute before round 17's start.
     shared_start_time_add("gen5", "release", "release", "28:00", "32:00", 5, "30:00");
     level.start_time_choices = ::ironfist_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_CHAMBER);
@@ -128,7 +127,10 @@ ironfist_setup()
     self ironfist_complete_ee_steps();
 }
 
-// Gen 5: steps 1 to 3 done, step 4 down to its last Panzer, which lands in front of the player during the held setup.
+/*##############################################################################
+                              Gen 5 start
+##############################################################################*/
+// Steps 1 to 3 done, step 4 down to its last Panzer, which lands in front of the player during the held setup.
 ironfist_gen5_ee_steps(spot)
 {
     shared_setup_trace("EE: waiting all staffs upgraded");
@@ -184,8 +186,8 @@ ironfist_gen5_panzer_death()
     shared_setup_trace("EE: last Panzer dead, step 4 done");
 }
 
-// At the release (user, 2026-11-29): round 16 ends, so the whole round change plays, half a zombie blood, and the
-// Panzer dies FIST_GEN5_PANZER_DIES later to scripted damage, no attacker (the player does not kill it).
+// At the release round 16 ends, so the whole round change plays, half a zombie blood is given, and the Panzer dies
+// FIST_GEN5_PANZER_DIES later to scripted damage with no attacker (the player does not kill it).
 ironfist_gen5_release()
 {
     self endon("disconnect");
@@ -209,8 +211,10 @@ ironfist_gen5_release()
     if(!isdefined(ai) || !isalive(ai)) flag_set("ee_mech_zombie_fight_completed");
 }
 
-// Steps 1 to 5, each finished while its vanilla stage is running (as Raise Hell's hundredkills_complete_ee_steps),
-// then step 6 is left running.
+/*##############################################################################
+                              STG start
+##############################################################################*/
+// Steps 1 to 5, each finished while its vanilla stage is running, then step 6 is left running.
 ironfist_complete_ee_steps()
 {
     shared_setup_trace("EE: waiting all staffs upgraded");
@@ -236,7 +240,7 @@ ironfist_wait_stage(stage)
     while(!isdefined(level._cur_stage_name) || level._cur_stage_name != stage) wait 0.05;
 }
 
-// Step 5 sends out its zombie blood biplane even with the drone already retrieved: gone by this point of a run.
+// Step 5 sends out its zombie blood biplane even with the drone already retrieved. A run has none by this point.
 ironfist_remove_biplane()
 {
     for(i = 0; i < 100; i++)

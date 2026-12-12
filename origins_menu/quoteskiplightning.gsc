@@ -1,3 +1,5 @@
+// Quote Skip: Lightning. Maxis quote skip practice on the tank (lightning) clue.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -12,21 +14,19 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Quote Skip: Lightning
+                              Setup
 ##############################################################################*/
-// Maxis quote skip on the tank (lightning) clue (user, 2026-11-26, footage for ..\T6-Origins-Video first): a copy of
-// Post-Fire's torches start (here round 12 with 1 zombie left, Fire crafted, in the Crazy Place at the open Ice exit, the
-// R2L lightning part collected, the mound and church parts still out). Vanilla zm_tomb_tank tank_drop_powerups: every
-// 2 s while the tank moves within 500 units (2D) of one of its three powerup drop nodes with a rider zombies may target
-// (get_players_on_tank(1): zombie blood sets ignoreme, so a rider in zombie blood never counts), it sends
-// sam_clue_tank. The clue checks 10 s later for zombie blood, and the last lightning part pickup ends it. Panzer row:
-// native, or spawned at Gen 5 while the setup runs (as Pre-Wind's exit start does on its Panzer round), so it comes to
-// meet you near the tank. The first zombie killed after release drops zombie blood. The pinned clue panel shows the tank's trigger state.
-// Post-Fire's own setup is copied, not called (a mode never calls another's setup).
+// Post-Fire's torches start: round 12 with 1 zombie left, Fire crafted, in the Crazy Place at the open Ice exit, the
+// R2L lightning part collected, the mound and church parts still out. Vanilla tank_drop_powerups sends sam_clue_tank
+// every 2 s while the tank moves within 500 units (2D) of one of its three powerup drop nodes with a rider zombies
+// may target (get_players_on_tank(1): zombie blood sets ignoreme, so a rider in zombie blood never counts). The clue
+// checks 10 s later for zombie blood, and the last lightning part pickup ends it. Panzer row: native, or spawned at
+// Gen 5 during setup so it meets the player near the tank. The pinned clue panel shows the tank's trigger state.
+// Post-Fire's setup is copied, not called: a mode never calls another mode's setup.
 
-#define QSLIGHTNING_PANZER_NATIVE   0
-#define QSLIGHTNING_PANZER_GEN5     1
-#define QSLIGHTNING_PANZER_SPOT     (-2501, -368, 195) // Panzer start's Gen 5 spot
+#define QSLIGHTNING_PANZER_NATIVE   0 // qs_panzer: native Panzer
+#define QSLIGHTNING_PANZER_GEN5     1 // qs_panzer: spawned at Gen 5 during setup
+#define QSLIGHTNING_PANZER_SPOT     (-2501, -368, 195) // Gen 5 Panzer spawn spot
 
 quoteskiplightning_initialize()
 {
@@ -87,9 +87,9 @@ quoteskiplightning_setup()
 /*##############################################################################
                               Blood
 ##############################################################################*/
-// The first zombie a player kills after release drops zombie blood where it dies (user, 2026-11-26). The tank only
-// triggers with a rider out of zombie blood and the check 10 s later needs it, so: leave the blood lying, ride to
-// trigger, then pick it up before the check.
+// The first zombie a player kills after release drops zombie blood where it dies. The tank triggers only with a
+// rider out of zombie blood and the check 10 s later needs it: leave the blood lying, ride to trigger, then pick it
+// up before the check.
 quoteskiplightning_first_kill_blood()
 {
     level endon("end_game");
@@ -131,7 +131,7 @@ quoteskiplightning_default_cfg()
     settings_ar = shared_start_time_defaults(settings_ar);
     settings_ar = shared_part_defaults(settings_ar);
     settings_ar = shared_segment_item_defaults(settings_ar);
-    settings_ar["quote_lock"] = undefined; // the lock is what this mode practises (shared_quote_lock_option)
+    settings_ar["quote_lock"] = undefined; // The lock is what this mode practises (shared_quote_lock_option)
     settings_ar["headshot_reward"] = 0;
 
     settings_ar = shared_schedule_defaults(settings_ar);

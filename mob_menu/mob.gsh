@@ -1,17 +1,18 @@
 /*##############################################################################
                               Mob of the Dead shared #defines
 ##############################################################################*/
-// Inlined by every mob_menu file: #inline scripts\zm\mob_menu\mob;
+// Mob constants, inlined by every mob_menu file:
+// #inline scripts\zm\mob_menu\mob;
 
 /*##############################################################################
                               Plane parts
 ##############################################################################*/
-#define PLANE_PART_COUNT  5
+#define PLANE_PART_COUNT  5     // Parts the plane is built from.
 
 /*##############################################################################
                               Soul catchers (level.soul_catchers order)
 ##############################################################################*/
-// Wolf HUD labels follow this order (docks, roof, mid) as in the old M-Practice.
+// Wolf HUD labels follow this order: docks, roof, mid.
 #define WOLF_DOCKS   0
 #define WOLF_ROOF    1
 #define WOLF_MID     2
@@ -29,7 +30,7 @@
 #define SETUP_TIMESCALE  10
 
 /*##############################################################################
-                              Splits (the T6 EE Timer's solo Mob list)
+                              Splits (the EE timer's solo Mob list)
 ##############################################################################*/
 #define MOB_SPLIT_DRYER       0
 #define MOB_SPLIT_GONDOLA_1   1

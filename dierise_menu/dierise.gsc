@@ -1,3 +1,6 @@
+// Die Rise map code shared by every dprac mode: the map descriptor for the core
+// menus and the madeup EE script overrides.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,22 +14,20 @@
 /*##############################################################################
                               Die Rise map hooks
 ##############################################################################*/
-// Everything Die Rise adds to the core menus and HUD (see practice_map in
-// utility_core\basegame.gsc): the Victis Settings (utility_core\victis.gsc) with
-// Die Rise's madeup scripts. Add hooks (build_hud, build_cheats, say_command,
-// open_doors, run...) as the map gets features. Settings are saved in D_PRAC/.
+// The map descriptor handed to the core: titles, cfg folder D_PRAC/, colours,
+// splits and the Victis Settings with Die Rise's madeup scripts.
 dierise_practice_map()
 {
     map = practice_map("Huth's D-Prac", "Huth's Die Rise Practice Tool", "D_PRAC/", "d_menu_gamemode");
-    map.accent_color = (0.62, 0.18, 0.24); // Dark velvet red (user, 2026-11-04)
+    map.accent_color = (0.62, 0.18, 0.24); // Dark velvet red.
     // The B2EE timer's Die Rise splits, on or off as a whole.
     map.split_names = array("symbols", "high_maintenance");
     map.split_labels = array("Symbols", "High Maintenance");
     map.fixed_splits = true;
     map.cursor_color = (1, 0.47, 0.52);
     map.menu_icon = "faction_highrise";
-    map.no_slots = true; // No Presets menu (user, 2026-11-05).
-    // SVU: the B2EE timer's Die Rise fridge.
+    map.no_slots = true; // No Presets menu.
+    // Fridge default SVU: the B2EE timer's Die Rise fridge.
     victis_practice_map(map, "svu_zm", ::dierise_madeup_install);
     return map;
 }
@@ -40,12 +41,11 @@ dierise_map_active()
 /*##############################################################################
                               Madeup scripts
 ##############################################################################*/
-// The B2EE timer's madeup set for Die Rise (it emulates Hadi77KSA's
-// Plutonium-T6-Any-Player-EE-Scripts): the elevator and floor symbol steps want
-// one symbol per player, Richtofen's springpads one per player, and Maxis's
-// ball step works with fewer than four springpads. Counts come from
-// level.starting_player_count (victis_madeup_players). Installed by
-// victis_initialize while the Madeup setting is on.
+// The B2EE timer's madeup set for Die Rise, so the EE runs with fewer than four
+// players: the elevator and floor symbol steps want one symbol per player,
+// Richtofen's springpads one per player, and Maxis's ball step works with fewer
+// than four springpads. Counts come from level.starting_player_count. Installed
+// by victis_initialize while the Madeup setting is on.
 dierise_madeup_install()
 {
     replacefunc(maps\mp\zm_highrise_sq_atd::sq_atd_elevators, ::dierise_sq_atd_elevators);

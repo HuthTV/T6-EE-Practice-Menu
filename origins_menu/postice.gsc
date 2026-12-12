@@ -1,3 +1,6 @@
+// Post-Ice mode: round 11 after the Ice craft, at the Ice code in the Crazy Place (enter or exit through the Fire
+// portal).
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -14,38 +17,35 @@
 /*##############################################################################
                               Post-Ice
 ##############################################################################*/
-// The Ice staff is crafted and in hand, round 11 is under way with "Zombies killed"
+// The Ice staff is crafted and in hand, round 11 is under way with "Zombies Killed"
 // zombies already down, and the round's generator zombies are gone (every generator
 // is captured, none under attack). The gramophone stands at the Fire tunnel with its
 // portal open. By Start Location (start_loc): the player starts in the tunnel
 // looking into the portal (Ice code enter), or in the Crazy Place with the Ice code
 // solved, about to leave through the open Fire exit (Ice code exit, always Fire: the
-// route leaves that way, user 2026-11-02). A held start with a Start Time for each,
-// the clock starting in the Fire portal's teleport (enter: into the Crazy Place,
-// exit: out through the Fire exit). Pre-Ice has the locations before the craft
-// (split from Icestart, user 2026-11-04).
+// route leaves that way). A held start with a Start Time for each, the clock
+// starting in the Fire portal's teleport (enter: into the Crazy Place, exit: out
+// through the Fire exit).
 
 // Start Location (start_loc).
 #define POSTICE_LOC_ENTER  0
 #define POSTICE_LOC_EXIT   1
 
-// Ice code enter: in the Fire tunnel, in front of its portal (the old Ice code
-// mode's spot). The view is turned to the portal at release.
+// Ice code enter: in the Fire tunnel, in front of its portal. The view is turned to
+// the portal at release.
 #define POSTICE_TUNNEL_ORIGIN  (3048, 4408, -605)
-// Ice code exit: in front of the Fire exit portal (shared_chamber_exit_spots).
-#define POSTICE_KILLS_MAX    15
+#define POSTICE_KILLS_MAX    15  // Zombies Killed row maximum
 
 postice_initialize()
 {
-    // Start Times, in the portal, every 5 seconds: the Ice craft's until the real
-    // ones are known (user, 2026-11-05).
+    // Start Times in the portal, every 5 seconds, on the Ice craft's presets.
     shared_start_time_add("code_enter", "portal", "portal", ICE_CRAFT_MIN, ICE_CRAFT_MAX, 5, ICE_CRAFT_DEFAULT);
     shared_start_time_add("code_exit", "portal", "portal", ICE_CRAFT_MIN, ICE_CRAFT_MAX, 5, ICE_CRAFT_DEFAULT);
     level.start_time_choices = ::postice_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_ICE);
     level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("postice", postice_default_cfg());
-    // Crazy Place Walls (user, 2026-11-02): the Ice gem visit is behind, so
+    // Crazy Place Walls: the Ice gem visit is behind, so
     // visits start at 2 (Ice code). Ice code exit is released inside visit 2 and
     // starts at 3 (Wind gem).
     if(get_cfg_int("start_loc") == POSTICE_LOC_EXIT) puzzle_rng_set_first_visit(3, true);
@@ -57,8 +57,7 @@ postice_initialize()
     no_staffs = [];
     shared_staff_install(no_staffs);
     shared_held_start_install();
-    // Round 11's Templars are dealt with (user, 2026-11-02, round 11 since 2026-11-23):
-    // Templar II comes Templar II's gap after round 11 (14, 15 or 16).
+    // Round 11's Templars are dealt with: Templar II comes Templar II's gap after round 11 (14, 15 or 16).
     shared_schedule_advance(level.templar_schedule, 11);
 }
 
@@ -76,10 +75,10 @@ postice_segment()
     // The Ice split is behind: the run clock starts in the portal on the Start
     // Time, and the next split is the Wind craft.
     segment.split = SPLIT_WIND;
-    segment.round = 11; // user, 2026-11-23 (was 10)
+    segment.round = 11;
     segment.round_kills = postice_kills();
     segment.use_exit = get_cfg_int("start_loc") == POSTICE_LOC_EXIT;
-    // Every dial turned to Ice (user, 2026-11-02), the first left as scrambled with Skip First Disc.
+    // Every dial turned to Ice, the first left as scrambled with Skip First Disc.
     segment.last_disc_aligned = true;
     // The first split, ENTER or EXIT at the portal, comes from the start condition (shared_start_split_text).
     // Ice code exit has been through the Fire portal: its crystal is up.
@@ -102,6 +101,9 @@ postice_kills()
     return kills;
 }
 
+/*##############################################################################
+                              Setup
+##############################################################################*/
 postice_setup()
 {
     self shared_get_parts();
@@ -123,7 +125,7 @@ postice_setup()
 
     if(level.segment.use_exit)
     {
-        // Ice code exit: the staff's mag (6 shots) is emptied on the code, the reserve full (user, 2026-11-29)
+        // Ice code exit: the staff's mag (6 shots) is emptied on the code, the reserve full
         self setweaponammoclip(staff.weapname, 0);
         self setweaponammostock(staff.weapname, weaponmaxammo(staff.weapname));
         postice_solve_tiles();
@@ -132,7 +134,7 @@ postice_setup()
         self thread shared_mp40_tile_clue();
 
     self shared_portals_wait();
-    // Ice code exit: Boomhilda in hand, not the staff (user, 2026-11-29: a run walks out with it)
+    // Ice code exit: Boomhilda in hand, not the staff, as a run walks out with it
     if(level.segment.use_exit && self hasweapon("c96_upgraded_zm")) self switchtoweaponimmediate("c96_upgraded_zm");
     level.segment.spots = postice_spots();
     self.kills = 205 + randomint(26) + 1 + postice_kills(); // Pre-Ice's base (round 10 bar 1), its last zombie, round 11's kills
@@ -150,8 +152,8 @@ postice_solve_tiles()
 }
 
 // The held start's two spots, found once the portals are open (the portal
-// structs only have their positions by then). Craft: the Fire tunnel, facing the
-// portal. Exit: in front of the open exit, on the ground, facing it. Neither has been checked in game: the console shows where they are.
+// structs only have their positions by then). Enter: the Fire tunnel, facing the
+// portal. Exit: in front of the open exit, on the ground, facing it.
 postice_spots()
 {
     pad = shared_teleport_pad(FIRE);
@@ -204,7 +206,7 @@ postice_default_cfg()
     settings_ar["trench_path"] = 0; // 0 random, 1 gen2, 2 gen3
     settings_ar = shared_plane_defaults(settings_ar, 1);
     settings_ar["r2l"] = 1;
-    settings_ar["mp40_tile_clue"] = 1; // On by default (user, 2026-10-20).
+    settings_ar["mp40_tile_clue"] = 1;
     settings_ar = shared_start_time_defaults(settings_ar);
     settings_ar["skip_first_disc"] = 0;
     settings_ar = shared_part_defaults(settings_ar);

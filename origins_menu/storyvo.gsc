@@ -1,3 +1,6 @@
+// Origins story VO in every mode: vanilla's Samantha clue and story line threads as exact copies that record
+// their state, and the Story VO HUD (panel plus up to two clue boxes) that reads it.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -6,19 +9,15 @@
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
-                              Story VO and clue HUD (every Origins mode)
+                              Install and clue state
 ##############################################################################*/
-// The six Samantha zombie blood clues run through shared_story_clue in every Origins mode (shared_story_map_install,
-// from the map's initialize hook, so Fullgame and Gens get it too). It is vanilla zm_tomb_vo
-// watch_one_shot_samantha_clue line for line, plus a state struct per clue (level.shared_story_clues, by trigger
-// notify) that the HUD reads, so the panel shows what the clue thread really does, not a guess from the notifies.
-//
-// HUD (Story VO row, hud_story_vo in basegame.cfg, user 2026-11-26): the Story VO panel (INTERRUPTIBLE yes or no, user
-// 2026-11-28, then who speaks the story line, whose ordinary quote runs and who waits, user 2026-12-08) and above it up
-// to two clue boxes (user 2026-12-08), each with that clue's own information. A Quote Skip mode pins its clue
-// (shared_story_pin), so its box stays up from the release. Clue boxes need samantha_intro_done, or round 7 in a full
-// game: no clue can play before it, a setup trigger only fails.
+// The six zombie blood clues run through shared_story_clue, a line-for-line copy of watch_one_shot_samantha_clue
+// plus a state struct per clue (level.shared_story_clues, keyed by trigger notify) that the HUD reads.
+// HUD (hud_story_vo cfg key): the Story VO panel (INTERRUPTIBLE yes or no, who speaks the story line, who waits,
+// whose quote runs) and above it up to two clue boxes. A Quote Skip mode pins its clue (shared_story_pin), so its box
+// shows from the release. Clue boxes need samantha_intro_done, or round 7 in a full game: no clue plays before it.
 
+// Called from the map's initialize hook.
 shared_story_map_install()
 {
     level.shared_story_clues = [];
@@ -27,7 +26,7 @@ shared_story_map_install()
     replacefunc( maps\mp\zm_tomb_vo::sam_promises_watch, ::shared_story_promises_watch );
     replacefunc( maps\mp\zm_tomb_main_quest::biplane_clue, ::shared_story_biplane_clue );
     replacefunc( maps\mp\zm_tomb_main_quest::zone_capture_clue, ::shared_story_zone_capture_clue );
-    // Vanilla's lines with a note of who speaks or waits (below). Their waits and flags are vanilla's.
+    // Story lines that also note who speaks or waits. Waits and flags are vanilla's.
     replacefunc( maps\mp\zm_tomb_vo::samanthasay, ::shared_vo_samanthasay );
     replacefunc( maps\mp\zm_tomb_vo::set_players_dontspeak, ::shared_vo_set_players_dontspeak );
     replacefunc( maps\mp\zm_tomb_vo::start_samantha_intro_vo, ::shared_vo_samantha_intro );
@@ -40,16 +39,15 @@ shared_story_map_install()
     replacefunc( maps\mp\zm_tomb_teleporter::play_teleporter_samantha_chamber_line, ::shared_vo_chamber_line );
 }
 
-// False only in a segment start before its release: a line the setup triggers was heard (segmentutil.gsc).
+// False only in a segment start before its release, while setup triggers would be heard.
 shared_story_live()
 {
     return !isdefined(level.segment) || is_true(level.shared_story_live);
 }
 
-// OVERRIDE: maps\mp\zm_tomb_vo::sam_promises_watch. Vanilla rolls 20% on every zombie blood pickup for a promise
-// conversation (Samantha and the player), which takes story_vo_playing and makes a clue check in that blood skip.
-// Voice Lines row Samantha Promises (20%s) (sam_promises in basegame.cfg, applies at once): off, the default in every mode
-// (user, 2026-12-08), they never play.
+// OVERRIDE: maps\mp\zm_tomb_vo::sam_promises_watch. Vanilla rolls 20% per zombie blood pickup for a promise
+// conversation, which takes story_vo_playing and makes that blood's clue check fail. The roll only runs with the
+// sam_promises cfg key on (default off), read on every pickup.
 shared_story_promises_watch()
 {
     flag_wait( "samantha_intro_done" );
@@ -64,7 +62,7 @@ shared_story_promises_watch()
     }
 }
 
-// The clue's state struct, made at its first use.
+// The clue's state struct, created on first use.
 shared_story_clue_get(str_notify)
 {
     if(!isdefined(level.shared_story_clues)) level.shared_story_clues = [];
@@ -94,13 +92,12 @@ shared_story_pin(str_notify)
 }
 
 /*##############################################################################
-                              Clue senders that the HUD reads
+                              Clue threads
 ##############################################################################*/
-// OVERRIDE: maps\mp\zm_tomb_main_quest::biplane_clue, vanilla's loop, keeping its rolled delay for the HUD. It notices a
-// round change within 1 s (polls every second), waits 5 to 15 s, then triggers the plane clue. The plane spawns at a
-// round change and only counts the ones after it, so its first trigger comes a round after it appeared. A segment start
-// counts from its release: the setup's round skip is not a round end (live 2026-11-26, it rolled a delay, triggered
-// after release and hid the real round end).
+// OVERRIDE: maps\mp\zm_tomb_main_quest::biplane_clue, vanilla's loop, recording its rolled delay for the HUD. It sees a
+// round change within 1 s, waits 5 to 15 s, then triggers the plane clue. Only round changes after the plane spawns
+// count, so its first trigger comes a round after it appears. A segment start waits for its release, so the setup's
+// round skip does not count as a round end.
 shared_story_biplane_clue()
 {
     self endon("death");
@@ -127,8 +124,8 @@ shared_story_biplane_clue()
     }
 }
 
-// OVERRIDE: maps\mp\zm_tomb_main_quest::zone_capture_clue, vanilla's loop, keeping its 1 s poll for the HUD (the 5 s
-// wait after a trigger is not shown, user)
+// OVERRIDE: maps\mp\zm_tomb_main_quest::zone_capture_clue, vanilla's loop, recording its 1 s poll for the HUD (the 5 s
+// wait after a trigger is not shown).
 shared_story_zone_capture_clue( str_zone )
 {
     level endon( "staff_piece_capture_complete" );
@@ -152,8 +149,8 @@ shared_story_zone_capture_clue( str_zone )
     }
 }
 
-// watch_one_shot_samantha_clue, plus level.shared_story_heard (a clue whose step the route has done stays silent, segment
-// starts only) and the state for the HUD. The order of every wait and flag is vanilla's.
+// OVERRIDE: maps\mp\zm_tomb_vo::watch_one_shot_samantha_clue, plus the HUD state and level.shared_story_heard (segment
+// starts: a clue whose step the route has done stays silent). Every wait and flag is in vanilla's order.
 shared_story_clue(str_line, str_notify, str_endon)
 {
     c = shared_story_clue_get(str_notify);
@@ -207,7 +204,7 @@ shared_story_clue(str_line, str_notify, str_endon)
             if(flag("story_vo_playing")) shared_story_clue_set(c, CLUE_VO_WAIT);
             flag_waitopen("story_vo_playing");
             flag_set("story_vo_playing");
-            shared_story_clue_set(c, CLUE_QUOTE); // its end event now leaves story_vo_playing set: the partial lock
+            shared_story_clue_set(c, CLUE_QUOTE); // from here its end event leaves story_vo_playing set: the partial lock
             while(is_true(e_player.isspeaking)) wait_network_frame();
             if(!is_player_valid(e_player))
             {
@@ -219,7 +216,7 @@ shared_story_clue(str_line, str_notify, str_endon)
             e_player playsoundtoplayer(str_line, e_player);
             n_duration = soundgetplaybacktime(str_line);
             c.line_end = gettime() + n_duration;
-            shared_story_clue_set(c, CLUE_LINE); // its end event now also leaves sam_talking and dontspeak set: the full lock
+            shared_story_clue_set(c, CLUE_LINE); // from here it also leaves sam_talking and dontspeak set: the full lock
             wait(n_duration / 1000);
             level.sam_talking = 0;
             level.next_samantha_clue_time = gettime() + 300000;
@@ -247,10 +244,9 @@ shared_story_clue_end(c, str_endon)
 /*##############################################################################
                               Who speaks and who waits
 ##############################################################################*/
-// The HUD names voices (user, 2026-12-08), which vanilla's flags do not: story_vo_playing only says that some story line
-// has its turn. So the lines that take it note who speaks: level.shared_vo_now is the voice of the story line that holds
-// the flag, level.shared_vo_waits is true until its sound starts, and level.shared_vo_queue holds one entry per line still
-// waiting for its turn.
+// story_vo_playing only says that some story line has its turn, not whose voice it is. The copied lines record it:
+// level.shared_vo_now is the voice of the line holding the flag, level.shared_vo_waits is true until its sound starts,
+// and level.shared_vo_queue holds one entry per line still waiting for its turn.
 // Vanilla has three kinds of voice:
 //   - Story lines take story_vo_playing, one at a time, then set every player's dontspeak and wait until every running
 //     quote is over (set_players_dontspeak).
@@ -259,8 +255,8 @@ shared_story_clue_end(c, str_endon)
 //     lines block nobody.
 //   - Ordinary quotes (create_and_play_dialog) set isspeaking on their player. Every line above waits for them.
 // A quote's isspeaking outlasts its sound by 0.25 s, or by 15 silent seconds when the sound ends within 5 s of the end of
-// that player's last quote (vanilla do_player_or_npc_playvox). New quotes and Samantha wait for those 15 s too: the
-// "stuck" quote the user saw is real, and the HUD counts it down as SILENT.
+// that player's last quote (do_player_or_npc_playvox). New quotes and Samantha wait out those 15 s too, and the HUD
+// counts them down as SILENT.
 
 shared_vo_queue(who)
 {
@@ -275,7 +271,7 @@ shared_vo_unqueue(q)
     arrayremovevalue(level.shared_vo_queue, q);
 }
 
-// flag_waitopen and flag_set of story_vo_playing, as every waiting story line does them
+// Waits for and takes story_vo_playing as vanilla's story lines do, queued meanwhile.
 shared_vo_take(who)
 {
     q = shared_vo_queue(who);
@@ -285,14 +281,14 @@ shared_vo_take(who)
     shared_vo_hold(who);
 }
 
-// This line has just taken story_vo_playing and who speaks first
+// The line has taken story_vo_playing, who speaks first, its sound not started yet.
 shared_vo_hold(who)
 {
     level.shared_vo_now = who;
     level.shared_vo_waits = true;
 }
 
-// Its sound starts now
+// who starts speaking now.
 shared_vo_says(who)
 {
     level.shared_vo_now = who;
@@ -305,7 +301,7 @@ shared_vo_release()
     flag_clear("story_vo_playing");
 }
 
-// level.shared_vo_quotes: the story line sets isspeaking itself. level.shared_vo_quoter: its speaker, if it is a real quote.
+// level.shared_vo_quotes: the story line sets isspeaking itself. level.shared_vo_quoter: its speaker, if a real quote.
 shared_vo_reset()
 {
     level.shared_vo_now = undefined;
@@ -314,7 +310,7 @@ shared_vo_reset()
     level.shared_vo_quoter = undefined;
 }
 
-// self = a player
+// self = a player. Character name by characterindex.
 shared_vo_name()
 {
     if(!isdefined(self.characterindex)) return "PLAYER";
@@ -328,7 +324,7 @@ shared_vo_name()
     return "PLAYER";
 }
 
-// A story line of the players themselves: the solo player, or the crew when it can be any of them
+// Speaker of the players' own story lines: the solo player's name, else CREW.
 shared_vo_crew()
 {
     players = getplayers();
@@ -336,14 +332,17 @@ shared_vo_crew()
     return "CREW";
 }
 
-// A story line's own samanthasay (samanthasay reads the mark before anything else can run)
+/*##############################################################################
+                              Story line overrides
+##############################################################################*/
+// samanthasay called from a story line that holds the flag. samanthasay reads and clears the mark before it can yield.
 shared_vo_story_sam(vox_line, e_source, b_wait_for_nearby_speakers, intro_line)
 {
     level.shared_vo_story_call = true;
     maps\mp\zm_tomb_vo::samanthasay(vox_line, e_source, b_wait_for_nearby_speakers, intro_line);
 }
 
-// OVERRIDE: maps\mp\zm_tomb_vo::samanthasay
+// OVERRIDE: maps\mp\zm_tomb_vo::samanthasay. A story call notes Samantha as the holder, any other call is queued.
 shared_vo_samanthasay(vox_line, e_source, b_wait_for_nearby_speakers, intro_line)
 {
     story = is_true(level.shared_vo_story_call);
@@ -388,7 +387,7 @@ shared_vo_samanthasay(vox_line, e_source, b_wait_for_nearby_speakers, intro_line
     return true;
 }
 
-// samanthasayvoplay. level.shared_vo_sam_free: she speaks a line that is not a story line
+// Copy of samanthasayvoplay. level.shared_vo_sam_free: she speaks a line that is not a story line.
 shared_vo_samanthasay_play(e_source, vox_line, free)
 {
     level.shared_vo_sam_free = free;
@@ -400,7 +399,7 @@ shared_vo_samanthasay_play(e_source, vox_line, free)
 }
 
 // OVERRIDE: maps\mp\zm_tomb_vo::set_players_dontspeak. A line that blocks the players without holding the story flag is
-// queued while it waits for their quotes: Samantha's, or level.shared_vo_mute_who's if the caller set it.
+// queued while it waits for their quotes, as Samantha or as level.shared_vo_mute_who if the caller set it.
 shared_vo_set_players_dontspeak(bool)
 {
     who = "SAMANTHA";
@@ -418,7 +417,7 @@ shared_vo_set_players_dontspeak(bool)
         }
 
         q = undefined;
-        // Before her intro is done Samantha's lines return unplayed, and a line that holds the flag shows as STORY VO
+        // Before her intro Samantha's lines return unplayed. A line that holds the flag shows as STORY VO instead.
         if((!flag("story_vo_playing") || is_true(level.shared_story_stuck)) && (who != "SAMANTHA" || flag("samantha_intro_done")))
             q = shared_vo_queue(who);
         foreach(player in players)
@@ -442,8 +441,8 @@ shared_vo_set_players_dontspeak(bool)
     }
 }
 
-// OVERRIDE: maps\mp\zm_tomb_vo::start_samantha_intro_vo. A segment start never plays the intro: its release sets
-// samantha_intro_done (shared_story_release).
+// OVERRIDE: maps\mp\zm_tomb_vo::start_samantha_intro_vo. Segment starts skip the intro: their release sets
+// samantha_intro_done.
 shared_vo_samantha_intro()
 {
     if(isdefined(level.segment)) return;
@@ -461,6 +460,7 @@ shared_vo_samantha_intro()
     }
 }
 
+// Copy of samantha_intro_1 (round 5).
 shared_vo_samantha_intro_1()
 {
     players = getplayers();
@@ -483,6 +483,7 @@ shared_vo_samantha_intro_1()
     shared_vo_release();
 }
 
+// Copy of samantha_intro_3 (round 7).
 shared_vo_samantha_intro_3()
 {
     players = getplayers();
@@ -543,7 +544,7 @@ shared_vo_all_staffs_crafted()
     shared_vo_release();
 }
 
-// OVERRIDE: maps\mp\zm_tomb_vo::samantha_encourage_think (no story flag, but it waits for it and for the player's quote)
+// OVERRIDE: maps\mp\zm_tomb_vo::samantha_encourage_think. Takes no story flag, but waits for it and the player's quote.
 shared_vo_encourage_think()
 {
     original_list = array("vox_sam_generic_encourage_0", "vox_sam_generic_encourage_1", "vox_sam_generic_encourage_2", "vox_sam_generic_encourage_3", "vox_sam_generic_encourage_4", "vox_sam_generic_encourage_5");
@@ -585,7 +586,7 @@ shared_vo_encourage_think()
 }
 
 // OVERRIDE: maps\mp\zm_tomb_vo::play_sam_promises_conversation (self = the player in zombie blood). It ends with the
-// blood, the caller then clears the flags.
+// blood, then the caller clears the flags.
 shared_vo_promises_conversation(a_promises)
 {
     for(i = 0; i < a_promises.size; i++)
@@ -595,7 +596,7 @@ shared_vo_promises_conversation(a_promises)
 
         if(issubstr(a_promises[i], "sam_sam") || issubstr(a_promises[i], "samantha"))
         {
-            // Vanilla's test also takes the player's hear_samantha and sam_ lines for hers: only the name is ours
+            // Vanilla's test also matches the player's hear_samantha and sam_ lines, the speaker name tells them apart
             if(issubstr(a_promises[i], "vox_sam_")) shared_vo_says("SAMANTHA");
             else shared_vo_says(self shared_vo_name());
             self thread maps\mp\zm_tomb_vo::sam_promises_conversation_ended_early(a_promises[i]);
@@ -614,8 +615,8 @@ shared_vo_promises_conversation(a_promises)
     }
 }
 
-// OVERRIDE: maps\mp\zm_tomb_vo::wunderfizz_used_vo: Richtofen's three lines at his first Wunderfizz block everyone
-// without the story flag and without isspeaking
+// OVERRIDE: maps\mp\zm_tomb_vo::wunderfizz_used_vo. Richtofen's three lines at his first Wunderfizz block everyone
+// without the story flag and without isspeaking.
 shared_vo_wunderfizz()
 {
     self endon("death");
@@ -640,7 +641,7 @@ shared_vo_wunderfizz()
     maps\mp\zm_tomb_vo::set_players_dontspeak(0);
 }
 
-// OVERRIDE: maps\mp\zm_tomb_vo::tank_left_behind_vo (co-op): both lines set isspeaking by hand, they are no quotes
+// OVERRIDE: maps\mp\zm_tomb_vo::tank_left_behind_vo (co-op). Both lines set isspeaking by hand, they are not quotes.
 shared_vo_tank_left_behind(e_victim, e_rider)
 {
     if(!isdefined(e_victim) || !isdefined(e_rider)) return;
@@ -665,7 +666,7 @@ shared_vo_tank_left_behind(e_victim, e_rider)
     shared_vo_release();
 }
 
-// OVERRIDE: maps\mp\zm_tomb_ee_side::tablet_cleanliness_chastise: Samantha, to that player only
+// OVERRIDE: maps\mp\zm_tomb_ee_side::tablet_cleanliness_chastise. Samantha, heard by that player only.
 shared_vo_tablet_chastise(e_player, b_cleaned)
 {
     if(!isdefined(b_cleaned)) b_cleaned = 0;
@@ -685,7 +686,10 @@ shared_vo_tablet_chastise(e_player, b_cleaned)
     if(isdefined(e_player)) e_player maps\mp\zm_tomb_vo::set_player_dontspeak(0);
 }
 
-// When the sound of this player's quote ends (vanilla notifies "speaking" as it starts one)
+/*##############################################################################
+                              Quote tracking
+##############################################################################*/
+// Records when this player's quote sound ends (vanilla notifies "speaking" as one starts).
 shared_vo_quote_watch()
 {
     self endon("disconnect");
@@ -699,8 +703,8 @@ shared_vo_quote_watch()
     }
 }
 
-// Milliseconds until this player's quote lets go (its sound and the hold after it). Undefined if it was not seen starting.
-// Below -1000 it is stuck for real: the thread that clears isspeaking is gone.
+// Milliseconds until this player's quote releases isspeaking (sound plus hold). Undefined if its start was not seen.
+// Below -1000 it is truly stuck: the thread that clears isspeaking is gone.
 shared_vo_quote_left()
 {
     if(!isdefined(self.shared_quote_sound_end)) return undefined;
@@ -711,7 +715,7 @@ shared_vo_quote_left()
     return sound_end + hold - gettime();
 }
 
-// "DEMPSEY", "DEMPSEY (SILENT 12.3)" once the sound is over and the 15 s hold runs, "DEMPSEY (STUCK)"
+// "DEMPSEY", "DEMPSEY (SILENT 12.3)" while the 15 s hold runs after the sound, or "DEMPSEY (STUCK)".
 shared_vo_quote_name()
 {
     name = self shared_vo_name();
@@ -722,7 +726,7 @@ shared_vo_quote_name()
     return name;
 }
 
-// The player whose ordinary quote runs: self first, else anyone (every story line waits for all of them)
+// The player whose ordinary quote runs: self first, else anyone (story lines wait for all of them).
 shared_vo_quote_player()
 {
     if(is_true(level.shared_vo_quotes)) return undefined; // the story line itself is a quote
@@ -734,9 +738,12 @@ shared_vo_quote_player()
     return undefined;
 }
 
-// STORY VO: who speaks the story line that holds the flag, (QUOTE WAIT) while it waits for a player's quote, (WAITING) while
-// it waits for another line of Samantha's, STUCK once a clue's end event left the flag set. Green only for a clue that can
-// be interrupted now, like INTERRUPTIBLE: YES (user, 2026-12-08: players must learn which wait is which)
+/*##############################################################################
+                              Story VO panel text
+##############################################################################*/
+// STORY VO: who speaks the story line that holds the flag, (QUOTE WAIT) while it waits for a player's quote, (WAITING)
+// while it waits for another line of Samantha's, STUCK once a clue's end event left the flag set. Green only for a clue
+// that can be interrupted now, matching INTERRUPTIBLE: YES.
 shared_vo_story_text()
 {
     if(!flag("story_vo_playing")) return "^7NO";
@@ -752,7 +759,7 @@ shared_vo_story_text()
     waits = is_true(level.shared_vo_waits);
     if(!isdefined(who))
     {
-        // Lines that don't say: the players' own narration in rounds 1 and 2 and the co-op conversations
+        // Lines not copied here: the players' own narration in rounds 1 and 2 and the co-op conversations
         who = shared_vo_crew();
         waits = isdefined(self shared_vo_quote_player());
     }
@@ -761,10 +768,10 @@ shared_vo_story_text()
     return "^5" + who + " (WAITING)";
 }
 
-// QUOTE: the voice outside the story line. Yellow: a player's quote, which story lines and the clues wait for. Red: a line
-// that blocks this player's character. White: Maxis's drone, which blocks nobody. BLOCKED: dontspeak with nothing else to
-// name (a story line plays, or a full lock), so a new quote is dropped (create_and_play_dialog returns) and the client
-// skips the effort sounds (user 2026-11-28, not "muted": nothing is cut off).
+// QUOTE: the voice outside the story line. Yellow: a player's quote, which story lines and clues wait for. Red: a line
+// that blocks this player's character. White: a voice that does not block this player. BLOCKED: dontspeak with nothing else
+// to name (a story line plays, or a full lock), so a new quote is dropped (create_and_play_dialog returns) and the
+// client skips effort sounds. Nothing already playing is cut off.
 shared_vo_quote_text()
 {
     speaker = self shared_vo_quote_player();
@@ -783,8 +790,8 @@ shared_vo_quote_text()
     return "^7NO";
 }
 
-// Samantha speaks a line that is not the story line holding the flag: one through samanthasay, or an EE blood hint, which
-// sets sam_talking itself
+// Samantha speaks a line that is not the story line holding the flag: one through samanthasay, or an EE blood hint,
+// which sets sam_talking itself.
 shared_vo_sam_other()
 {
     if(!is_true(level.sam_talking) || is_true(level.shared_story_full)) return false;
@@ -796,7 +803,7 @@ shared_vo_sam_other()
     return !isdefined(level.shared_vo_now) || level.shared_vo_now != "SAMANTHA" || is_true(level.shared_vo_waits);
 }
 
-// A promise conversation holds sam_talking while it waits for the player's quote, and takes the story flag after it
+// A promise conversation holds sam_talking while it waits for the player's quote, and takes the story flag after it.
 shared_vo_promise_waits()
 {
     return !flag("story_vo_playing") && is_true(level.sam_talking) && shared_vo_promise_on();
@@ -811,7 +818,7 @@ shared_vo_promise_on()
     return false;
 }
 
-// QUEUED: whose lines wait for their turn, at most two names
+// QUEUED: whose lines wait for their turn, at most two distinct names.
 shared_vo_queue_text()
 {
     names = [];
@@ -837,8 +844,8 @@ shared_vo_queue_text()
 /*##############################################################################
                               HUD monitor
 ##############################################################################*/
-// Threaded once from the map's run hook. Builds, updates or removes both panels for every player each frame, so the
-// HUD row applies at once and co-op players get their own.
+// Threaded once from the map's run hook. Builds, updates or removes the panels for every player each frame, so the
+// HUD setting applies at once and each co-op player gets their own.
 shared_story_hud_monitor()
 {
     level endon("end_game");
@@ -880,7 +887,7 @@ shared_story_hud_wanted()
     return mode == STORY_HUD_QUOTE_SKIP && isdefined(level.shared_story_pin);
 }
 
-// The clues to show, the lowest box first, two at most (user, 2026-12-08: stacked, more at once is too rare to matter).
+// The clues to show, lowest box first, at most STORY_HUD_BOXES.
 shared_story_boxes()
 {
     shown = [];
@@ -923,8 +930,8 @@ shared_story_clues_open()
     return !isdefined(level.segment) && level.round_number >= 7;
 }
 
-// 1 holds story VO (the one to interrupt), 2 busy or counting down to its trigger, 3 pinned by the mode, 4 went quiet a few
-// seconds ago, 0 not shown
+// Box priority: 1 holds story VO (the one to interrupt), 2 busy or counting down to its trigger, 3 pinned by the mode,
+// 4 went quiet a few seconds ago, 0 not shown.
 shared_story_rank(c)
 {
     if(c.state == CLUE_QUOTE || c.state == CLUE_LINE) return 1;
@@ -938,7 +945,7 @@ shared_story_rank(c)
     return 0;
 }
 
-// Order within a rank: the next check first, the latest result first
+// Order within a rank, lowest first: the next check first, the latest result first.
 shared_story_due(c)
 {
     if(shared_story_armed(c)) return c.roll_at + 10000;
@@ -946,7 +953,7 @@ shared_story_due(c)
     return 0 - c.state_time;
 }
 
-// The plane clue between its roll at the round end and its trigger, while its thread waits for one
+// The plane clue between its delay roll at a round end and its trigger.
 shared_story_armed(c)
 {
     if(!isdefined(c.roll_at) || gettime() >= c.roll_at + 100 || is_true(c.ended)) return false; // 100 ms: until its trigger is seen
@@ -973,6 +980,9 @@ shared_story_holder()
     return undefined;
 }
 
+/*##############################################################################
+                              HUD elements
+##############################################################################*/
 shared_story_hud_destroy()
 {
     if(!isdefined(self.story_hud)) return;
@@ -998,7 +1008,7 @@ shared_story_hud_build()
     self.story_boxes = [];
 }
 
-// Clue box i, 0 right above the Story VO panel: background, title with the clue's state, two lines of its information
+// Clue box i (0 right above the Story VO panel): background, title with the clue's state, two lines of information.
 shared_story_box_build(i)
 {
     y = STORY_HUD_CLUE_Y - i * STORY_HUD_BOX_STEP;
@@ -1024,7 +1034,7 @@ shared_story_hud_bg(y, height)
     bg.vertalign = "middle";
     bg.alignx = "left";
     bg.aligny = "middle";
-    bg.x = STORY_HUD_X; // clear of the split timer rows on the left (LIGHTNING plus a time is the widest, user 2026-11-26)
+    bg.x = STORY_HUD_X; // clear of the split timer rows on the left (LIGHTNING plus a time is the widest)
     bg.y = y;
     bg.foreground = 1;
     bg.sort = 90;
@@ -1097,6 +1107,7 @@ shared_story_hud_update(boxes)
 /*##############################################################################
                               Clue panel text
 ##############################################################################*/
+// Box title for a clue's trigger notify.
 shared_story_clue_name(str_notify)
 {
     switch(str_notify)
@@ -1336,13 +1347,14 @@ shared_story_info_robot(c)
     return array(a, (0.85, 0.85, 0.85), b, b_color);
 }
 
+// Staff pieces picked up for craftable, at most 3.
 shared_story_parts(craftable)
 {
     if(!isdefined(level.num_staffpieces_picked_up) || !isdefined(level.num_staffpieces_picked_up[craftable])) return 0;
     return int(min(level.num_staffpieces_picked_up[craftable], 3));
 }
 
-// The player's zombie blood: seconds left, or none
+// The player's zombie blood: seconds left, or none (text, color).
 shared_story_blood_text()
 {
     if(!is_true(self.zombie_vars["zombie_powerup_zombie_blood_on"])) return array("NO BLOOD", (1, 0.3, 0.3));
@@ -1350,13 +1362,14 @@ shared_story_blood_text()
     return array("BLOOD " + int(tenths / 10) + "." + (tenths % 10), (0.3, 1, 0.35));
 }
 
-// Always one decimal ("9.0", not "9"), as the rig HUD (user, 2026-11-22)
+// Seconds with one decimal ("9.0", not "9"), negative reads as 0.
 shared_story_tenths(ms)
 {
     tenths = int(max(0, ms) / 100);
     return int(tenths / 10) + "." + (tenths % 10);
 }
 
+// "m:ss", negative reads as 0.
 shared_story_minutes(ms)
 {
     s = int(max(0, ms) / 1000);
