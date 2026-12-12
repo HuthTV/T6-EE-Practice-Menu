@@ -932,14 +932,47 @@ shared_plane_sync_install()
     level thread shared_plane_correct();
 }
 
-// Spawns the plane. hold (a held start, setup at timescale 10): returns once it has flown as long as it will have
-// when the clock starts at release (a lap less each time it is more than one, the path repeats).
+// Ms the run's plane has flown when the run clock starts (0 or less: it spawns after the clock start).
+shared_plane_flown_at_clock()
+{
+    clock_s = shared_start_time_seconds();
+    if(isdefined(level.segment.start_seconds_func)) clock_s = [[ level.segment.start_seconds_func ]]();
+    return int(clock_s * 1000) - level.shared_plane_spawn_ms;
+}
+
+// Ms the plane must have flown when a held start's hold ends: its flight at the clock start, less the release's
+// normal-speed wait, a lap less each time it is more than one (the path repeats).
+shared_plane_hold_ms()
+{
+    hold_ms = shared_plane_flown_at_clock() - PLANE_RELEASE_MS;
+    if(hold_ms > PLANE_LEAD_MS) hold_ms = PLANE_LEAD_MS + (hold_ms - PLANE_LEAD_MS) % PLANE_LOOP_MS;
+    return hold_ms;
+}
+
+// Held starts (shared_held_start_install): the plane spawns as soon as the church zone opens, before the black screen,
+// instead of after the setup. A run's plane is always on its loop at the clock start, so shared_plane_presync only
+// flies it on to the run's spot. Not when the run's plane is still in its lead-in at release (that spot is not on the
+// loop): it then spawns after the setup, as before.
+shared_plane_spawn_early()
+{
+    if(!level.segment.plane_sync) return;
+    // Installed from the mode's initialize, which can run before vanilla inits the flag.
+    while(!isdefined(level.flag) || !isdefined(level.flag["initial_players_connected"])) wait 0.05;
+    flag_wait("initial_players_connected");
+    if(shared_plane_flown_at_clock() <= 0) return;
+    if(shared_plane_hold_ms() < PLANE_LEAD_MS) return;
+    shared_setup_trace("plane spawn before the setup");
+    flag_set("shared_plane_go");
+}
+
+// Spawns the plane. hold (a held start, setup at timescale 10): returns once it is where the run's plane will be when
+// the clock starts at release. When that spot is on the loop, the plane (spawned early by shared_plane_spawn_early, or
+// now) flies on to it at PLANE_FAST_MPH once it is on its loop: at most half a loop of waiting after the lead-in,
+// instead of up to a lead-in and a whole loop.
 shared_plane_presync(hold)
 {
     if(!level.segment.plane_sync) return;
-    clock_s = shared_start_time_seconds();
-    if(isdefined(level.segment.start_seconds_func)) clock_s = [[ level.segment.start_seconds_func ]]();
-    flown_ms = int(clock_s * 1000) - level.shared_plane_spawn_ms;
+    flown_ms = shared_plane_flown_at_clock();
     if(flown_ms <= 0)
     {
         shared_setup_trace("plane spawns on the clock, " + (0 - flown_ms) + " ms after its start");
@@ -950,12 +983,42 @@ shared_plane_presync(hold)
     flag_set("shared_plane_go");
     if(!hold) return;
 
-    hold_ms = flown_ms - PLANE_RELEASE_MS;
-    if(hold_ms > PLANE_LEAD_MS) hold_ms = PLANE_LEAD_MS + (hold_ms - PLANE_LEAD_MS) % PLANE_LOOP_MS;
+    hold_ms = shared_plane_hold_ms();
     deadline = gettime() + 5000;
     while(!isdefined(level.shared_plane_start) && gettime() < deadline) wait 0.05;
     if(!isdefined(level.shared_plane_start)) return;
-    while(gettime() - level.shared_plane_start < hold_ms) wait 0.05;
+    if(hold_ms < PLANE_LEAD_MS || !isdefined(level.shared_plane))
+    {
+        // The run's plane is still in its lead-in at release: wait for it at its own speed.
+        while(gettime() - level.shared_plane_start < hold_ms) wait 0.05;
+        return;
+    }
+    // The run's spot is on the loop. A plane still in its lead-in reaches the loop at its own speed first.
+    while(gettime() - level.shared_plane_start < PLANE_LEAD_MS) wait 0.05;
+    flown = gettime() - level.shared_plane_start;
+    // On the loop: the path still to fly to the run's spot, at most one lap, flown at PLANE_FAST_MPH.
+    ahead = (hold_ms - flown) % PLANE_LOOP_MS;
+    if(ahead < 0) ahead += PLANE_LOOP_MS;
+    shared_setup_trace("plane " + ahead + " ms of loop short of the run's plane, flying it fast");
+    waited = int(ahead * PLANE_MPH / PLANE_FAST_MPH);
+    level.shared_plane setspeedimmediate(PLANE_FAST_MPH);
+    wait waited / 1000.0;
+    level.shared_plane resumespeed(1000); // back to the path's own speed, as vanilla flies it
+    // shared_plane_correct and the Plane Cycle Display read the path flown as the time since the spawn: moved back by
+    // the path gained, or the correction makes it up a second time.
+    level.shared_plane_start -= ahead - waited;
+    level thread shared_plane_check_loop(hold_ms);
+}
+
+// Traces how far from the run's plane the plane reaches its next loop start, after the hold (a check for the logs).
+shared_plane_check_loop(hold_ms)
+{
+    plane = level.shared_plane;
+    plane endon("death");
+    start = gettime();
+    due = PLANE_LOOP_MS - (hold_ms - PLANE_LEAD_MS) % PLANE_LOOP_MS;
+    plane shared_plane_wait_loop_node();
+    shared_setup_trace("plane at its loop start " + (gettime() - start - due) + " ms after the run's plane");
 }
 
 // A Plane Spawn after the clock start: the plane spawns when the run clock reaches it.
@@ -4061,9 +4124,12 @@ shared_chamber_exit_spots(element)
 /*##############################################################################
                               Mode pieces shared by segment starts
 ##############################################################################*/
+// Presses of the native pickup trigger, 0.25 s apart, before the staff is given directly.
+#define UPGRADED_STAFF_PICKUP_TRIES  4
+
 // Picks up an upgraded staff (element) through its native pickup trigger. The
 // trigger exists once the staff is charged, but it only listens after the staff
-// has moved into place, so the notify is repeated until the player has the staff.
+// has moved into place, so the notify is repeated a few times, then the staff is given directly.
 shared_take_upgraded_staff(element)
 {
     flag_wait("ee_all_staffs_upgraded");
@@ -4077,7 +4143,9 @@ shared_take_upgraded_staff(element)
         shared_setup_trace("carrying " + weapon);
         if(issubstr(weapon, "staff") && weapon != upgraded.weapname) self takeWeapon(weapon);
     }
-    for(attempt = 0; attempt < 40 && !self hasWeapon(upgraded.weapname); attempt++)
+    // A short try only: in every unattended pass (2026-12-10, 2026-12-12) the trigger stayed silent during setup and
+    // the 40 tries cost 10 s of setup, while the press after release (shared_sync_upgraded_staff) is answered.
+    for(attempt = 0; attempt < UPGRADED_STAFF_PICKUP_TRIES && !self hasWeapon(upgraded.weapname); attempt++)
     {
         upgraded.trigger notify("trigger", self);
         wait 0.25;
@@ -4616,6 +4684,7 @@ shared_held_start_install()
     level.segment_setup_running = true; // Cleared at the release.
     level.segment.upgrade_mauser = true; // shared_starting_weapons upgrades the starting Mauser.
     level thread shared_held_start_round();
+    level thread shared_plane_spawn_early();
 }
 
 // Sets the start round and its zombies left, and stops spawning until release.

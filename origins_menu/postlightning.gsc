@@ -99,17 +99,16 @@ postlightning_setup()
 {
     self shared_staff_setup_start();
     exit = postlightning_is_exit_start();
+    // The piano needs nothing else (vanilla electric_puzzle_1_run plays from the map start) and its chords ring 12 s
+    // game: it runs beside the staffs, not after them.
+    if(exit) level thread postlightning_piano();
     // The gramophone at the Lightning portal, Exit with the chosen exit open too.
     self shared_portals_begin(LIGHTNING, exit, false, postlightning_exit_element());
     self shared_complete_staff(ICE, shared_staff_souls(ICE));
     self shared_complete_staff(WIND, shared_staff_souls(WIND));
     self shared_complete_staff(FIRE, shared_staff_souls(FIRE));
     self shared_craft_and_take_staff(LIGHTNING);
-    if(exit)
-    {
-        shared_setup_trace("lightning: piano");
-        shared_piano_solve();
-    }
+    if(exit) flag_wait("electric_puzzle_1_complete");
     self shared_portals_wait();
     if(exit)
     {
@@ -118,6 +117,13 @@ postlightning_setup()
     }
     spots = shared_tunnel_portal_spots(LIGHTNING);
     if(isdefined(spots)) level.segment.spots = spots;
+}
+
+postlightning_piano()
+{
+    shared_setup_trace("lightning: piano");
+    shared_piano_solve();
+    shared_setup_trace("lightning: piano done");
 }
 
 /*##############################################################################
