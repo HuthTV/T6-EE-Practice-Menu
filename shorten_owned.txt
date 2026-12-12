@@ -141,6 +141,11 @@ past_lamp
 plane_rows
 plane_sync
 point_based_hud
+pointlog_lines
+pointlog_milestones
+pointlog_run_id
+pointlog_split_labels
+pointlog_writing
 points_spent_claimed
 poll_at
 practice_collected
@@ -319,6 +324,7 @@ endingemp_ready
 follow_throws_watch
 fullgame_fist_of_iron_nuke_dropped
 menu_active
+pointlog_stop
 practice_health_damage_monitor
 preice_setup_done
 replace_unitrigger_debug_cleanup

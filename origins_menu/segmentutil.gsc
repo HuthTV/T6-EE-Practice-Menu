@@ -17,6 +17,9 @@
 #include scripts\zm\origins_menu\puzzlerng;
 #include scripts\zm\origins_menu\storyvo;
 #inline scripts\zm\origins_menu\oprac;
+#ifdef PRAC_DEV
+#include scripts\zm\origins_menu\dev\pointlog;
+#endif
 
 /*##############################################################################
                               Segment replacefuncs
@@ -1912,11 +1915,17 @@ shared_pointbased_drops()
 {
 	level waittill("start_of_round");
 	wait 1;
+#ifdef PRAC_DEV
+	pointlog_note_set("before"); // the point log leaves this made-up total out of its legs
+#endif
 	level.score_to_drop = 33000 + randomint(1000);
 	p_score = int(level.score_to_drop / 10) * 10;
 	self.score_total = p_score - 1000 - (randomint(200) * 10);
 	level.zombie_vars["zombie_powerup_drop_increment"] = 5004.53758257;
 	level.zombie_vars["zombie_drop_item"] = 0;
+#ifdef PRAC_DEV
+	pointlog_note_set("after");
+#endif
 }
 
 // Shows the wallbuy chalk a run has bought from: MP40 and claymore, plus 5% B23R, else AK74u when show_ak.
@@ -4571,6 +4580,9 @@ shared_run_segment()
     if(segment.kill_plane) attaining27 thread shared_kill_plane();
     attaining27 thread shared_shovel();
     if(isdefined(segment.tablet)) attaining27 thread [[ segment.tablet ]]();
+#ifdef PRAC_DEV
+    level thread pointlog_run(); // dev builds: the point log (origins_menu\dev\pointlog.gsc)
+#endif
     attaining27 thread shared_pointbased_drops();
 
     attaining27 [[ segment.start ]]();

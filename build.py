@@ -9,6 +9,7 @@
     python build.py -full              Keep the source names in the release, so script errors
                                        name the real functions.
     python build.py -tools             Also compile each z_tools/*.gsc on its own.
+    python build.py -public            Build as public whatever the version says (see Dev builds).
 
 Flags take one or two dashes, in any case.
 
@@ -18,6 +19,11 @@ Local places, the environment variable first, then the key in build.local.json (
     share folder    T6_SHARE_DIR, "share_dir". Each release build is copied there over the
                     last one. None set: no copy.
 gsc-tool: bin/gsc-tool.exe, bin/gsc-tool, then PATH. Built with 1.5.1.
+
+Dev builds: a map whose version (the string its entry passes to practice_main) contains "dev", in any
+case, is a dev build for testers: its <map folder>/dev/*.gsc files are joined in and a header line
+"//#define PRAC_DEV" becomes "#define PRAC_DEV", so code in #ifdef PRAC_DEV runs. Any other version is a
+public build: no dev file, no PRAC_DEV. A release version such as "1.0.0" can never carry dev code.
 
 Each map is built in two forms, and both must compile:
   - Source: every file on its own, as Plutonium compiles a source install.
@@ -43,6 +49,9 @@ BUILD_DIR = ROOT / "build"
 CORE = "utility_core"
 STRING_LIMIT = 0x10000  # a compiled script names its strings by 16-bit offsets
 CORE_FIRST = ["menu_utility.gsc", "menu_base.gsc"]  # joined right after the entry script
+DEV_FOLDER = "dev"                   # <map folder>/dev/: dev builds only
+DEV_MARKER = "//#define PRAC_DEV"    # a header line, turned on in dev builds
+DEV_DEFINE = "#define PRAC_DEV"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -72,6 +81,7 @@ class BuildError(Exception):
 class Options:
     gsc_tool: str
     full: bool          # release keeps the source names (no shorten.py)
+    public: bool        # public build whatever the version says
     source: bool        # install the plain sources
     deploy_dir: Path    # None: build only
     share_dir: Path     # None: no share copy
@@ -141,19 +151,48 @@ def read_text(path):
 _CODE_RE = re.compile(r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/')
 
 
+def code_of_strings_kept(path):
+    """The file without comments, strings kept."""
+    return re.sub(r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/', lambda m: m.group(0) if m.group(0).startswith('"') else "", read_text(path))
+
+
 def code_of(path):
     """The file without comments and with every string emptied, for finding names."""
     return _CODE_RE.sub(lambda m: '""' if m.group(0).startswith('"') else "", read_text(path))
 
 
-def map_sources(info):
-    """A map's sources in join order: entry script, CORE_FIRST, the rest of the core, the map folder."""
+def map_sources(info, dev):
+    """A map's sources in join order: entry script, CORE_FIRST, the rest of the core, the map folder,
+    then in a dev build the map folder's dev folder."""
     by_name = lambda p: p.name.lower()
     core = ROOT / CORE
-    return ([ROOT / info.entry / info.entry_file]
-            + [core / name for name in CORE_FIRST]
-            + sorted((p for p in core.glob("*.gsc") if p.name not in CORE_FIRST), key=by_name)
-            + sorted((ROOT / info.folder).glob("*.gsc"), key=by_name))
+    files = ([ROOT / info.entry / info.entry_file]
+             + [core / name for name in CORE_FIRST]
+             + sorted((p for p in core.glob("*.gsc") if p.name not in CORE_FIRST), key=by_name)
+             + sorted((ROOT / info.folder).glob("*.gsc"), key=by_name))
+    if dev:
+        files += sorted((ROOT / info.folder / DEV_FOLDER).glob("*.gsc"), key=by_name)
+    return files
+
+
+def map_version(info):
+    """The version string the entry script passes to practice_main."""
+    m = re.search(r'practice_main\s*\(.*,\s*"([^"]*)"\s*\)\s*;', code_of_strings_kept(ROOT / info.entry / info.entry_file))
+    if not m:
+        raise BuildError(f"no practice_main(..., \"<version>\") in {info.entry}/{info.entry_file}.")
+    return m.group(1)
+
+
+def is_dev_version(version):
+    return "dev" in version.lower()
+
+
+def project_text(path, dev):
+    """A source file's text as the build uses it: in a dev build the PRAC_DEV marker line is turned on."""
+    text = read_text(path)
+    if dev:
+        text = re.sub(r"(?m)^[ \t]*" + re.escape(DEV_MARKER) + r"[ \t]*$", DEV_DEFINE, text)
+    return text
 
 
 def fail_on(problems, message):
@@ -193,7 +232,7 @@ def check_includes(files):
             owner[name] = f
     problems = []
     for f in files:
-        included = set(re.findall(r"(?m)^\s*#include\s+scripts\\zm\\(\w+\\\w+)\s*;", read_text(f)))
+        included = set(re.findall(r"(?m)^\s*#include\s+scripts\\zm\\(\w+(?:\\\w+)+)\s*;", read_text(f)))
         missing = set()
         unqualified = re.sub(r"[\w\\]+::\w+", "", code[f])  # maps\...::name names its own script
         for m in re.finditer(r"::(\w+)|\b(\w+)\s*\(", unqualified):
@@ -235,18 +274,21 @@ def kb(size):
 
 
 # ---------------------------------------------------------------- source form
-def build_source_form(info, files, gsc_tool, map_build):
+def build_source_form(info, files, gsc_tool, map_build, dev):
     """Compiles every file on its own from a copy laid out like the game's storage/t6 folder,
     which is returned (a -source install copies from it)."""
     source_dir = map_build / "source"
     if source_dir.exists():
         shutil.rmtree(source_dir)
-    for folder in (info.entry, CORE, info.folder):
+    folders = [info.entry, CORE, info.folder]
+    if dev and (ROOT / info.folder / DEV_FOLDER).is_dir():
+        folders.append(info.folder + "/" + DEV_FOLDER)
+    for folder in folders:
         target = source_dir / "scripts" / "zm" / folder
         target.mkdir(parents=True)
         for p in (ROOT / folder).iterdir():
             if p.is_file() and p.suffix in (".gsc", ".gsh"):
-                shutil.copy2(p, target)
+                (target / p.name).write_text(project_text(p, dev), encoding="utf-8", newline="\n")
     for f in files:
         run_gsc_tool(gsc_tool, source_dir, "scripts\\zm\\" + rel(f))
     print(f"[{info.name}] Checked {len(files)} source files")
@@ -254,13 +296,13 @@ def build_source_form(info, files, gsc_tool, map_build):
 
 
 # ---------------------------------------------------------------- release form
-def join_sources(files, out_file, info):
+def join_sources(files, out_file, info, dev):
     """Joins files into out_file: every vanilla #include once at the top, then each project
     header (#inline) once, then each file. Project #include and #inline lines become blank, so
     lines keep their place. Returns the line map: (file, first line, line count) per file."""
     includes, headers, bodies = [], [], []
     for f in files:
-        body = read_text(f).splitlines()
+        body = project_text(f, dev).splitlines()
         assert_ascii(f, body)
         for i, line in enumerate(body):
             m = re.match(r"^\s*#include\s+(\S+?)\s*;", line)
@@ -280,7 +322,7 @@ def join_sources(files, out_file, info):
     out += [f"#include {path};" for path in includes]
     for header in headers:
         header_file = ROOT / (header.replace("\\", "/") + ".gsh")
-        lines = read_text(header_file).splitlines()
+        lines = project_text(header_file, dev).splitlines()
         assert_ascii(header_file, lines)
         out += ["", f"// ===== {header}.gsh ====="] + lines
     line_map = []
@@ -306,13 +348,15 @@ def source_line(line_map, line):
     return f"joined file:{line}"
 
 
-def build_release(info, files, opts, map_build):
+def build_release(info, files, opts, map_build, dev):
     """Joins and compiles the release, shortened unless opts.full. Returns (compiled file,
     shorten report or None)."""
     joined_dir = map_build if opts.full else map_build / "full"
     joined_dir.mkdir(parents=True, exist_ok=True)
     joined = joined_dir / info.entry_file
-    line_map = join_sources(files, joined, info)
+    line_map = join_sources(files, joined, info, dev)
+    if not dev and any(DEV_DEFINE in line for line in joined.read_text(encoding="ascii").splitlines() if not line.lstrip().startswith("//")):
+        raise BuildError(f"{joined} is a public build but turns PRAC_DEV on.")
     compiled = run_gsc_tool(opts.gsc_tool, joined_dir, info.entry_file, line_map)
     full_size = string_area(compiled)
     if opts.full:
@@ -387,6 +431,7 @@ def install(info, compiled, source_dir, opts, map_build):
         print(f"[{info.name}] Installed {entry} (SHA-256 verified)")
         return
     # Whole folders are replaced, so a deleted source file does not stay installed.
+    # The map folder's copy holds its dev folder only in a dev build.
     for folder in (CORE, info.folder):
         installed = opts.deploy_dir / folder
         if installed.exists():
@@ -415,11 +460,18 @@ def build_map(info, opts):
     Returns the shorten report (None with -full or -source)."""
     map_build = BUILD_DIR / info.name
     map_build.mkdir(parents=True, exist_ok=True)
-    files = map_sources(info)
+    version = map_version(info)
+    dev = is_dev_version(version) and not opts.public
+    dev_files = sorted((ROOT / info.folder / DEV_FOLDER).glob("*.gsc"))
+    if dev:
+        print(f"[{info.name}] Dev build (version \"{version}\"): {len(dev_files)} dev files, PRAC_DEV on")
+    else:
+        print(f"[{info.name}] Public build (version \"{version}\"{', -public' if opts.public else ''}): no dev files, PRAC_DEV off")
+    files = map_sources(info, dev)
     check_folders(files, info)
     check_includes(files)
-    source_dir = build_source_form(info, files, opts.gsc_tool, map_build)
-    compiled, report = build_release(info, files, opts, map_build)
+    source_dir = build_source_form(info, files, opts.gsc_tool, map_build, dev)
+    compiled, report = build_release(info, files, opts, map_build, dev)
     share(info, compiled, opts.share_dir)
     if opts.deploy_dir:
         install(info, compiled, source_dir, opts, map_build)
@@ -435,6 +487,7 @@ def parse_args(argv):
     parser.add_argument("-source", "--source", action="store_true", help="install the plain sources instead of the release")
     parser.add_argument("-full", "--full", action="store_true", help="release with the source names (no shorten.py)")
     parser.add_argument("-tools", "--tools", action="store_true", help="also build z_tools/*.gsc")
+    parser.add_argument("-public", "--public", action="store_true", help="public build whatever the version says (no dev files)")
     return parser.parse_args(argv)
 
 
@@ -447,7 +500,7 @@ def main(argv):
         outside = shorten.Outside.from_workspace() or shorten.Outside.from_file()
         if outside is None:
             print("WARNING: no ..\\t6-scripts-main and no shorten_owned.txt: fields and flag strings keep their names.")
-    opts = Options(gsc_tool=find_gsc_tool(), full=full, source=args.source,
+    opts = Options(gsc_tool=find_gsc_tool(), full=full, public=args.public, source=args.source,
                    deploy_dir=find_deploy_dir(args.deploy_dir) if args.deploy else None,
                    share_dir=local_setting("T6_SHARE_DIR", "share_dir"), outside=outside)
     BUILD_DIR.mkdir(parents=True, exist_ok=True)

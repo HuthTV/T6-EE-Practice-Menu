@@ -1,6 +1,10 @@
 // Origins constants shared by every oprac file.
 // Each file pulls it in with: #inline scripts\zm\origins_menu\oprac
 
+// Dev builds (testers' builds, a version naming "dev"): build.py turns the line below on, which runs
+// the code in #ifdef PRAC_DEV and joins origins_menu\dev\. Public builds keep it a comment.
+//#define PRAC_DEV
+
 /*##############################################################################
                               Door names
 ##############################################################################*/

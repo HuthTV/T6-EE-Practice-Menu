@@ -17,6 +17,9 @@
 #include scripts\zm\origins_menu\segmentutil;
 #include scripts\zm\origins_menu\puzzlerng;
 #inline scripts\zm\origins_menu\oprac;
+#ifdef PRAC_DEV
+#include scripts\zm\origins_menu\dev\pointlog;
+#endif
 
 /*##############################################################################
                                 Mode setup
@@ -154,6 +157,9 @@ fullgame_run()
 	}
     level.game_start_time = gettime();
     level thread shared_segment_timer(int_compare(split_shown(SPLIT_NML), SPLIT_NML, SPLIT_BOXES));
+#ifdef PRAC_DEV
+    level thread pointlog_run(); // dev builds: the point log (origins_menu\dev\pointlog.gsc)
+#endif
 	setDvar("timescale", 1);
 	flag_set("menu_active");
 
