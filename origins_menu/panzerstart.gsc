@@ -126,11 +126,10 @@ panzerstart_migrate_relay_preset()
     write_config(level.mode_cfg, level.mode_cfg_str);
 }
 
-// Reset All rows: the Gen 5 relay goes back to the current location's preset, not the fixed default.
-// Restore Defaults keeps the table (Gen 4, relay solved).
+// Reset All rows: the discs and the Gen 5 relay go back to the current location's preset, not the fixed
+// default. Restore Defaults keeps the table (Gen 4).
 panzerstart_reset_default(key)
 {
-    if(key != "relay_elec") return undefined;
     return panzerstart_location_presets(panzerstart_loc())[key];
 }
 
