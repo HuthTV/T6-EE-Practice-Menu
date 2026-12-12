@@ -13,6 +13,7 @@
 #include scripts\zm\origins_menu\segmentutil;
 #include scripts\zm\origins_menu\puzzlerng;
 #include scripts\zm\origins_menu\staffutil;
+#include scripts\zm\origins_menu\storyvo;
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
@@ -85,7 +86,6 @@ panzerstart_initialize()
     level.start_time_forced = ::panzerstart_start_time_key;
     level.start_time_choices = ::panzerstart_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_ICE);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("panzerstart", panzerstart_default_cfg());
     panzerstart_migrate_route_defaults();
     // 5th Robot is saved per location, copied to cycle_5 in memory for shared_robot_cycling.
@@ -118,12 +118,10 @@ panzerstart_migrate_route_defaults()
 panzerstart_auto_round_end()
 {
     if(!get_cfg_int("auto_round_end")) return;
-    while(!isdefined(level.flag) || !isdefined(level.flag[level.segment.story_release])) wait 0.05;
-    flag_wait(level.segment.story_release);
+    shared_wait_story_release();
     wait get_cfg_int("auto_round_end_delay");
     if(level.round_number != PANZERSTART_START_ROUND) return;
-    foreach(zombie in getaiarray(level.zombie_team))
-        if(isdefined(zombie)) zombie dodamage(zombie.health + 666, zombie.origin);
+    shared_kill_zombies(level.zombie_team);
 }
 
 panzerstart_segment()
@@ -206,12 +204,6 @@ panzerstart_f4b_clock()
     return shared_robot_cycle_start_ms(4, true) / 1000.0 + PANZERSTART_F4B_GEN5_OFFSET + F4B_EXIT_DELAY;
 }
 
-panzerstart_f4b_time_text()
-{
-    seconds = panzerstart_f4b_clock();
-    return practice_seconds_to_time_text(int(seconds)) + "." + int((seconds - int(seconds)) * 10 + 0.5) % 10;
-}
-
 // Start time entry per location: F4B Gen 5 starts at the eject, the others at round 7's end.
 panzerstart_start_time_key()
 {
@@ -232,20 +224,7 @@ panzerstart_get_parts()
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_player");
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_master");
 
-    // Taking a crystal deletes its model: let the native plinth watcher store it first.
-    plinth = getent("crystal_plinth4", "targetname");
-    while(!isDefined(plinth.v_staff)) wait 0.05;
-    foreach(name in array("upper_staff", "middle_staff", "lower_staff"))
-        self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", name);
-    self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "gem");
-    foreach(name in array("upper_staff", "middle_staff", "lower_staff"))
-    {
-        self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", name);
-        // Out of vanilla's dig list, so a snow dig cannot turn it up again.
-        if(!isdefined(level.ice_staff_pieces)) continue;
-        foreach(piece in arraycopy(level.ice_staff_pieces))
-            if(isdefined(piece.piecename) && piece.piecename == name) arrayremovevalue(level.ice_staff_pieces, piece);
-    }
+    self shared_give_wind_ice_parts(array("upper_staff", "middle_staff", "lower_staff"));
     if(get_cfg_int("r2l"))
         self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_lightning", "upper_staff");
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("equip_dieseldrone_zm", "brain");
@@ -267,13 +246,7 @@ panzerstart_generators()
 {
     names = panzerstart_generator_names();
     foreach(gen in getstructarray("s_generator", "targetname"))
-    {
-        if(!isinarray(names, gen.script_noteworthy)) continue;
-        gen maps\mp\zm_tomb_capture_zones::set_player_controlled_area();
-        gen.n_current_progress = 100;
-        gen maps\mp\zm_tomb_capture_zones::generator_state_power_up();
-        level setclientfield( gen.script_noteworthy, gen.n_current_progress / 100 );
-    }
+        if(isinarray(names, gen.script_noteworthy)) gen shared_power_generator();
 }
 
 // 5th Robot row (per location): steps random, Thor, Freya, Odin, random. Applies on the next restart.
@@ -334,7 +307,7 @@ panzerstart_boxes()
             known.ent = ent;
             continue;
         }
-        church = panzerstart_box_entry("souls_church", "Church", ent.origin, panzerstart_box_node(ent.origin));
+        church = panzerstart_box_entry("souls_church", "Church", ent.origin, shared_soul_box_node(ent.origin));
         church.ent = ent;
         boxes[boxes.size] = church;
         shared_setup_trace("church soul box at " + ent.origin + ", spot " + church.spot);
@@ -369,17 +342,8 @@ panzerstart_loc_labels()
     return array("Gen 4", "Gen 5", "Mound", "F4B Gen 5");
 }
 
-// Start Location row: stepping onto a location presets its discs (panzerstart_location_presets).
-panzerstart_location_step()
-{
-    next = (panzerstart_loc() + 1) % panzerstart_loc_ids().size;
-    self cfg_set_int("start_loc", next);
-    presets = panzerstart_location_presets(next);
-    foreach(key in getarraykeys(presets)) self cfg_set_int(key, presets[key]);
-}
-
 // The discs a location presets: Gen 5 has the Lightning disc and not the Wind one, every other start the Wind disc
-// and not the Lightning one. The Parts menu can change them. Also used by the Practice Modes row (mode_location_step).
+// and not the Lightning one. The Parts menu can change them. Applied by every location step (mode_location_step).
 panzerstart_location_presets(loc)
 {
     presets = [];
@@ -393,8 +357,7 @@ panzerstart_location_presets(loc)
     return presets;
 }
 
-// Start Location for Practice Modes (mode_location_info: its tag and frag step). Its Settings row is its own
-// (panzerstart_location_step), with the same disc presets.
+// Start Location for Practice Modes and the Settings row (mode_location_info: tag, frag and Enter step).
 panzerstart_locations()
 {
     values = [];
@@ -458,27 +421,11 @@ panzerstart_souls_step(key, range)
     self cfg_set_int(key, next);
 }
 
-panzerstart_full_box_remaining(boxes, souls)
-{
-    for(i = 0; i < souls.size; i++)
-        if(souls[i] >= PANZERSTART_BOX_SOULS && isdefined(boxes[i].ent)) return true;
-    return false;
-}
-
 panzerstart_souls_row_text(key, range)
 {
     value = get_cfg_int(key);
     if(value < range[0] || value > range[1]) return "^3random ^7(" + range[0] + "-" + range[1] + ")";
     return "^3" + value;
-}
-
-// The nearest path node at least 64 units from the box, else a spot above it.
-panzerstart_box_node(origin)
-{
-    nodes = getnodesinradiussorted(origin, 256, 64, 128, "pathnodes");
-    if(!nodes.size) nodes = getnodesinradiussorted(origin, 512, 64, 128, "pathnodes");
-    if(nodes.size) return nodes[0].origin;
-    return origin + (0, 0, 40);
 }
 
 // Fills the full boxes one frame apart and waits for them to finish, then prefills the partly filled ones.
@@ -488,37 +435,16 @@ panzerstart_fill_soul_boxes()
     souls = [];
     for(i = 0; i < boxes.size && i < 4; i++) souls[i] = panzerstart_box_souls(i);
 
+    full = [];
     for(i = 0; i < souls.size; i++)
-    {
-        if(!isdefined(boxes[i].ent) || souls[i] < PANZERSTART_BOX_SOULS) continue;
-        boxes[i].ent panzerstart_fill_box(self);
-        wait 0.05;
-    }
-    // A full box finishes natively (rise, stat, Richtofen's line, deleted) about 5 s later, max 10 s wait.
-    for(t = 0; t < 200 && panzerstart_full_box_remaining(boxes, souls); t++) wait 0.05;
+        if(isdefined(boxes[i].ent) && souls[i] >= PANZERSTART_BOX_SOULS) full[full.size] = boxes[i].ent;
+    self shared_fill_soul_boxes(full);
     for(i = 0; i < souls.size; i++)
     {
         if(!isdefined(boxes[i].ent) || souls[i] <= 0 || souls[i] >= PANZERSTART_BOX_SOULS) continue;
-        boxes[i].ent thread panzerstart_prefill_box(self, souls[i]);
+        boxes[i].ent thread shared_prefill_box(self, souls[i]);
         shared_setup_trace(boxes[i].label + " box prefilled with " + souls[i] + " souls");
     }
-}
-
-// Vanilla box_footprint_think counts one soul per notify and finishes at
-// PANZERSTART_BOX_SOULS, so one notify after one short of it runs the box's own
-// completion (removal, challenge stat, VO).
-panzerstart_fill_box(player)
-{
-    self.n_souls_absorbed = PANZERSTART_BOX_SOULS - 1;
-    self notify("soul_absorbed", player);
-}
-
-// The first soul opens the box (vanilla), then the count jumps to souls.
-panzerstart_prefill_box(player, souls)
-{
-    self notify("soul_absorbed", player);
-    wait 0.05;
-    self.n_souls_absorbed = souls;
 }
 
 /*##############################################################################
@@ -680,10 +606,10 @@ panzerstart_build_menu(root)
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
         set_menu_tag(settings, panzerstart_loc_labels()[loc]);
         set_menu_location_frag(settings);
-        create_option(settings, "Start Location: ^3" + panzerstart_loc_labels()[loc], ::panzerstart_location_step);
+        create_option(settings, "Start Location: ^3" + panzerstart_loc_labels()[loc], ::mode_location_step_live);
         f4b = panzerstart_is_f4b(loc);
         if(f4b)
-            create_option(settings, "Start Time: ^3" + panzerstart_f4b_time_text() + " ^7(eject)", ::menu_no_action);
+            create_option(settings, "Start Time: ^3" + shared_clock_tenths_text(panzerstart_f4b_clock()) + " ^7(eject)", ::menu_no_action);
         else
             self shared_start_time_menu(settings, true);
         if(f4b) add_cfg_choice(settings, "Primary Weapon", "f4b_weapon", array("MP40", "SCAR", "Mk II"));
@@ -714,11 +640,8 @@ panzerstart_build_menu(root)
         if(empty != "") create_option(settings, empty + ": ^3empty", ::menu_no_action);
         create_option(settings, "5th Robot: ^3" + panzerstart_robot5_text(), ::panzerstart_robot5_step);
         add_cfg_toggle(settings, "Early Gram", "early_gram");
-        add_cfg_toggle(settings, "R2L Route", "r2l");
-        // Cycle 1 Foot picks the second bunker door: only R2L has a choice.
-        if(get_cfg_int("r2l")) add_cfg_choice(settings, "Cycle 1 Foot", "trench_path", array("random", "Gen 2", "Gen 3"));
-        if(!f4b) add_cfg_toggle(settings, "Auto Round End", "auto_round_end");
-        if(!f4b && get_cfg_int("auto_round_end")) create_option(settings, "Auto End Delay: ^3" + get_cfg_int("auto_round_end_delay") + "s", ::cfg_increment_int, "auto_round_end_delay", array(1, 10));
+        shared_add_r2l_rows(settings);
+        if(!f4b) shared_add_auto_round_end_rows(settings);
 
     self shared_build_categories(root);
     add_cfg_toggle("loadout", "Claymore", "clay");
@@ -766,11 +689,7 @@ panzerstart_default_cfg()
     settings_ar["maxis_body"] = shared_part_collected_value("maxis_body");
     settings_ar["route_update"] = 0; // panzerstart_migrate_route_defaults
 
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, false);
+    settings_ar = shared_segment_tail_defaults(settings_ar, false, FOOT_LEFT, 1);
     settings_ar["relay_village"] = 0; // Top Church: behind the closed door
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
-    settings_ar = shared_disc_defaults(settings_ar, 1);
-    settings_ar = puzzle_rng_defaults(settings_ar);
     return settings_ar;
 }

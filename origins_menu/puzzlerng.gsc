@@ -38,11 +38,13 @@ puzzle_rng_has(puzzle)
 }
 
 // Load time, before the mode's cfg: first is the first puzzle still ahead
-// (PUZZLE_RNG_*). Replaces the random choices of that puzzle and the later ones.
+// (PUZZLE_RNG_*). Replaces the random choices of that puzzle and the later ones,
+// and lists the route's Crazy Place visits in the Crazy Place Walls menu.
 puzzle_rng_install(first)
 {
     level.puzzle_rng_first = first;
     level.puzzle_rng_solved = [];
+    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     if(puzzle_rng_has("ice"))  replacefunc(maps\mp\zm_tomb_quest_ice::change_ice_gem_value, ::puzzle_rng_change_ice_gem_value);
     if(puzzle_rng_has("wind")) replacefunc(maps\mp\zm_tomb_quest_air::ceiling_ring_randomize, ::puzzle_rng_ceiling_ring_randomize);
     if(puzzle_rng_has("fire")) replacefunc(maps\mp\zm_tomb_quest_fire::fire_puzzle_2_init, ::puzzle_rng_fire_puzzle_2_init);
@@ -465,8 +467,8 @@ puzzle_rng_fire_puzzle_2_init()
 // than its wait, otherwise when that wait ends. The one addition: if the wall left
 // from the last visit is a staff this visit clears, it changes at once.
 
-// The route's Crazy Place visits. Full Game and the segment starts set
-// level.puzzle_rng_visit_labels to these before their cfg loads.
+// The route's Crazy Place visits. puzzle_rng_install sets
+// level.puzzle_rng_visit_labels to these.
 puzzle_rng_route_visit_labels()
 {
     return array("Ice Gem", "Ice Code", "Wind Gem", "Wind Puzzle", "Fire Gem", "Fire Kills", "Fire Place", "Piano", "Upgrade", "Raise Hell");

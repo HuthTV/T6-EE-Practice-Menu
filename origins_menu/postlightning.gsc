@@ -35,7 +35,6 @@ postlightning_initialize()
     shared_start_time_add("exit", "exit", "exit", LIGHTNING_CRAFT_MIN, LIGHTNING_CRAFT_MAX, 5, LIGHTNING_CRAFT_DEFAULT);
     level.start_time_choices = ::postlightning_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_CHAMBER);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("postlightning", postlightning_default_cfg());
     // Crazy Place Walls: visits 1 to 7 (up to the Fire place) are behind, Piano is
     // next. Exit is released inside visit 8 (Piano) and starts at 9.
@@ -125,18 +124,13 @@ postlightning_setup()
 ##############################################################################*/
 postlightning_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        shared_add_location_choice(settings, postlightning_locations());
-        self shared_start_time_menu(settings);
+    settings = self shared_add_mode_settings(root, postlightning_locations());
         if(postlightning_is_exit_start())
             add_cfg_choice(settings, "Exit Portal", "lightning_exit", array("Lightning", "Wind"));
         else
             create_option(settings, "Zombies Left: ^3" + shared_zombies_left_text("lightning_zombies"), ::cfg_increment_int, "lightning_zombies", array(0, 24));
 
-    self shared_build_categories(root);
-    shared_add_stg_choice("loadout");
-    self shared_boomhilda_menu("loadout");
-    self shared_add_item_rows("loadout");
+    self shared_add_loadout_rows(root);
     add_cfg_toggle("special_ai", "Trio Skip", "trioskip");
     self shared_build_segment_menus(false, true);
 }
@@ -152,17 +146,7 @@ postlightning_default_cfg()
     settings_ar["lightning_zombies"] = 0; // Zombies left in round 14, 0 the full round.
     settings_ar["skip_first_disc"] = 0;
     settings_ar["trioskip"] = 0; // 1: non-standard "No trios" robot timing.
-    settings_ar = shared_start_time_defaults(settings_ar);
-    settings_ar = shared_part_defaults(settings_ar);
-    settings_ar = shared_segment_item_defaults(settings_ar);
-    settings_ar["headshot_reward"] = 0;
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, true);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
-    settings_ar = shared_disc_defaults(settings_ar, 4);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_defaults(settings_ar, true, FOOT_LEFT, 4);
 }
 
 // Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.

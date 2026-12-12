@@ -10,6 +10,7 @@
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\utility_core\splits;
+#include scripts\zm\utility_core\victis;
 #inline scripts\zm\dierise_menu\dierise;
 
 /*##############################################################################
@@ -34,7 +35,8 @@ dierisefullgame_initialize()
 {
     replacefunc(maps\mp\zm_highrise_elevators::init_elevator_perks, ::dierisefullgame_init_elevator_perks);
     replacefunc(maps\mp\zm_highrise_elevators::init_elevator, ::dierisefullgame_init_elevator);
-    replacefunc(maps\mp\zombies\_zm_buildables::generate_zombie_buildable_piece, ::dierisefullgame_generate_zombie_buildable_piece);
+    level.victis_buildable_spawns = ::dierisefullgame_springpad_spawns;
+    replacefunc(maps\mp\zombies\_zm_buildables::generate_zombie_buildable_piece, ::victis_generate_zombie_buildable_piece);
     replacefunc(maps\mp\zm_highrise_sq::mahjong_tiles_setup, ::dierisefullgame_mahjong_tiles_setup);
     mode_cfg_load("dierisefullgame", dierisefullgame_default_cfg());
 }
@@ -50,7 +52,7 @@ dierisefullgame_run()
 dierisefullgame_splits()
 {
     level endon("end_game");
-    practice_splits_start(array("^3Symbols ^7", "^3High Maintenance ^7"), 0);
+    practice_splits_start(practice_split_labels(), 0);
     flag_wait("sq_atd_drg_puzzle_complete");
     practice_split(0);
     level waittill("sq_fireball_hit_player");
@@ -383,20 +385,11 @@ dierisefullgame_init_elevator( elevatorname, force_starting_floor, force_startin
 dierisefullgame_springpad_parts()
 {
     parts = [];
-    parts[0] = dierisefullgame_springpad_part("part_door", "Door", "p6_zm_buildable_tramplesteam_door");
-    parts[1] = dierisefullgame_springpad_part("part_bellows", "Bellows", "p6_zm_buildable_tramplesteam_bellows");
-    parts[2] = dierisefullgame_springpad_part("part_compressor", "Compressor", "p6_zm_buildable_tramplesteam_compressor");
-    parts[3] = dierisefullgame_springpad_part("part_flag", "Flag", "p6_zm_buildable_tramplesteam_flag");
+    parts[0] = victis_buildable_part("part_door", "Door", "p6_zm_buildable_tramplesteam_door");
+    parts[1] = victis_buildable_part("part_bellows", "Bellows", "p6_zm_buildable_tramplesteam_bellows");
+    parts[2] = victis_buildable_part("part_compressor", "Compressor", "p6_zm_buildable_tramplesteam_compressor");
+    parts[3] = victis_buildable_part("part_flag", "Flag", "p6_zm_buildable_tramplesteam_flag");
     return parts;
-}
-
-dierisefullgame_springpad_part(key, label, model)
-{
-    part = spawnstruct();
-    part.key = key;
-    part.label = label;
-    part.model = model;
-    return part;
 }
 
 // The spawn structs a piece may use: both (random), or the one its setting picks.
@@ -427,49 +420,6 @@ dierisefullgame_springpad_spawns(buildablename, modelname, spawns)
     return spawns;
 }
 
-// OVERRIDE: maps\mp\zombies\_zm_buildables::generate_zombie_buildable_piece
-dierisefullgame_generate_zombie_buildable_piece( buildablename, modelname, radius, height, drop_offset, hud_icon, onpickup, ondrop, use_spawn_num, part_name, can_reuse, client_field_state, buildable_slot )
-{
-    precachemodel( modelname );
-
-    if ( isdefined( hud_icon ) )
-        precacheshader( hud_icon );
-
-    piece = spawnstruct();
-    buildable_pieces = [];
-    buildable_pieces_structs = getstructarray( buildablename + "_" + modelname, "targetname" );
-
-    foreach ( index, struct in buildable_pieces_structs )
-    {
-        buildable_pieces[index] = struct;
-        buildable_pieces[index].hasspawned = 0;
-    }
-
-    //MODIFIED: a Trample Parts setting leaves only its chosen spawn.
-    piece.spawns = dierisefullgame_springpad_spawns( buildablename, modelname, buildable_pieces );
-    //MODIFIED END
-    piece.buildablename = buildablename;
-    piece.modelname = modelname;
-    piece.hud_icon = hud_icon;
-    piece.radius = radius;
-    piece.height = height;
-    piece.part_name = part_name;
-    piece.can_reuse = can_reuse;
-    piece.drop_offset = drop_offset;
-    piece.max_instances = 256;
-
-    if ( isdefined( buildable_slot ) )
-        piece.buildable_slot = buildable_slot;
-    else
-        piece.buildable_slot = 0;
-
-    piece.onpickup = onpickup;
-    piece.ondrop = ondrop;
-    piece.use_spawn_num = use_spawn_num;
-    piece.client_field_state = client_field_state;
-    return piece;
-}
-
 /*##############################################################################
                               Tower code
 ##############################################################################*/
@@ -482,31 +432,10 @@ dierisefullgame_generate_zombie_buildable_piece( buildablename, modelname, radiu
 // wind), the rest random from the winds left.
 dierisefullgame_wind_order()
 {
-    names = array("north", "south", "east", "west");
-    order = [];
-    used = [];
+    picks = [];
     for(i = 0; i < TOWER_SIDES; i++)
-    {
-        c = get_cfg_int("tower_leg_" + (i + 1)) - 1;
-        if(c >= 0 && c < names.size && !isdefined(used[names[c]]))
-        {
-            order[i] = names[c];
-            used[names[c]] = 1;
-        }
-    }
-
-    free = [];
-    foreach(name in names)
-        if(!isdefined(used[name])) free[free.size] = name;
-    free = array_randomize(free);
-
-    next = 0;
-    for(i = 0; i < TOWER_SIDES; i++)
-    {
-        if(isdefined(order[i])) continue;
-        order[i] = free[next];
-        next++;
-    }
+        picks[i] = get_cfg_int("tower_leg_" + (i + 1)) - 1;
+    order = practice_pinned_order(array("north", "south", "east", "west"), picks);
     println("D-Prac: tower code " + order[0] + " " + order[1] + " " + order[2] + " " + order[3]);
     return order;
 }

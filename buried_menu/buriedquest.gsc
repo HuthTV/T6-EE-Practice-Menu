@@ -379,32 +379,17 @@ buried_sq_ml_spawn_lever( n_index )
 // rest take the free places at random.
 buried_set_lever_order(a_levers)
 {
-    n = a_levers.size;
-    taken = [];
-    order = [];
-    for(i = 0; i < n; i++)
+    places = [];
+    picks = [];
+    for(i = 0; i < a_levers.size; i++)
     {
-        c = get_cfg_int("switch_order_" + a_levers[i].buried_color) - 1;
-        if(c >= 0 && c < n && !isdefined(taken[c]))
-        {
-            order[i] = c;
-            taken[c] = 1;
-        }
+        places[i] = i;
+        picks[i] = get_cfg_int("switch_order_" + a_levers[i].buried_color) - 1;
     }
+    order = practice_pinned_order(places, picks);
 
-    free = [];
-    for(c = 0; c < n; c++)
-        if(!isdefined(taken[c])) free[free.size] = c;
-    free = array_randomize(free);
-
-    next = 0;
-    for(i = 0; i < n; i++)
+    for(i = 0; i < a_levers.size; i++)
     {
-        if(!isdefined(order[i]))
-        {
-            order[i] = free[next];
-            next++;
-        }
         a_levers[i].n_lever_order = order[i];
         println("B-Prac: " + a_levers[i].buried_color + " switch is flipped " + (order[i] + 1));
     }

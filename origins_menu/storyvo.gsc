@@ -91,6 +91,14 @@ shared_story_pin(str_notify)
     level.shared_story_pin = str_notify;
 }
 
+// Waits until the segment's release flag exists, then until it is set.
+shared_wait_story_release()
+{
+    release = level.segment.story_release;
+    while(!isdefined(level.flag) || !isdefined(level.flag[release])) wait 0.05;
+    flag_wait(release);
+}
+
 /*##############################################################################
                               Clue threads
 ##############################################################################*/
@@ -103,12 +111,7 @@ shared_story_biplane_clue()
     self endon("death");
     level endon("biplane_down");
 
-    if(isdefined(level.segment))
-    {
-        release = level.segment.story_release;
-        while(!isdefined(level.flag) || !isdefined(level.flag[release])) wait 0.05;
-        flag_wait(release);
-    }
+    if(isdefined(level.segment)) shared_wait_story_release();
     c = shared_story_clue_get("sam_clue_biplane");
     while(true)
     {
@@ -1253,8 +1256,7 @@ shared_story_info_plane(c)
 {
     if(is_true(c.ended)) return array("PLANE DOWN", (0.85, 0.85, 0.85), "", (1, 1, 1));
     if(!isdefined(c.roll_delay)) return array("AFTER ROUND END", (0.85, 0.85, 0.85), "5 TO 16 S", (0.85, 0.85, 0.85));
-    d = int(c.roll_delay * 10);
-    a = "DELAY " + int(d / 10) + "." + (d % 10) + " S";
+    a = "DELAY " + shared_story_tenths_text(int(c.roll_delay * 10)) + " S";
     b = "THEN 10 S TO THE CHECK";
     if(!shared_story_armed(c)) b = "TRIGGERED";
     return array(a, (0.85, 0.85, 0.85), b, (0.85, 0.85, 0.85));
@@ -1359,13 +1361,18 @@ shared_story_blood_text()
 {
     if(!is_true(self.zombie_vars["zombie_powerup_zombie_blood_on"])) return array("NO BLOOD", (1, 0.3, 0.3));
     tenths = int(max(0, self.zombie_vars["zombie_powerup_zombie_blood_time"]) * 10);
-    return array("BLOOD " + int(tenths / 10) + "." + (tenths % 10), (0.3, 1, 0.35));
+    return array("BLOOD " + shared_story_tenths_text(tenths), (0.3, 1, 0.35));
 }
 
 // Seconds with one decimal ("9.0", not "9"), negative reads as 0.
 shared_story_tenths(ms)
 {
-    tenths = int(max(0, ms) / 100);
+    return shared_story_tenths_text(int(max(0, ms) / 100));
+}
+
+// A count of tenths as seconds with one decimal: 95 reads "9.5".
+shared_story_tenths_text(tenths)
+{
     return int(tenths / 10) + "." + (tenths % 10);
 }
 

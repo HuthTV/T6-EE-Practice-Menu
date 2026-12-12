@@ -95,23 +95,7 @@ mobfullgame_start_box_location()
         case BOX_WARDEN: start_chest = "start_chest"; break;
         default:         return;
     }
-
-    desired_chest_index = undefined;
-    shown_chest_index = undefined;
-    for(i = 0; i < level.chests.size; i++)
-    {
-        if(level.chests[i].script_noteworthy == start_chest)
-            desired_chest_index = i;
-        else if(!level.chests[i].hidden)
-            shown_chest_index = i;
-    }
-    if(!isdefined(desired_chest_index) || !isdefined(shown_chest_index)) return;
-
-    level.chests[shown_chest_index] maps\mp\zombies\_zm_magicbox::hide_chest();
-    level.chests[shown_chest_index].hidden = 1;
-    level.chests[desired_chest_index].hidden = 0;
-    level.chests[desired_chest_index] maps\mp\zombies\_zm_magicbox::show_chest();
-    level.chest_index = desired_chest_index;
+    basegame_move_start_box(start_chest, false);
 }
 
 /*##############################################################################

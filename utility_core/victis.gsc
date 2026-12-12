@@ -77,16 +77,7 @@ victis_build_menu(root)
                 create_option(perks, victis_permaperk_label(key) + ": " + cfg_on_off_label("perma_" + key), ::victis_toggle_permaperk, key);
             }
 
-        options = victis_fridge_options();
-        choice = get_cfg_int("victis_fridge_gun");
-        if(choice < 0 || choice >= options.weapons.size) choice = 0;
-        fridge = add_submenu(victis, "victis_fridge", "Fridge: ^3" + options.labels[choice], "Fridge");
-            foreach(i in victis_fridge_rows())
-            {
-                text = options.labels[i];
-                if(i == choice) text = "^3" + text;
-                create_option(fridge, text, ::victis_set_fridge, i);
-            }
+        add_cfg_pick_menu(victis, "victis_fridge", "Fridge", "victis_fridge_gun", victis_fridge_options().labels, victis_fridge_rows(), ::victis_set_fridge);
 }
 
 // Indexes of the fridge options this map hands out. Cached: the menu rebuilds on
@@ -183,9 +174,9 @@ victis_toggle_permaperk(key)
 }
 
 // The fridge is read when it is used, so a new choice applies at once.
-victis_set_fridge(choice)
+victis_set_fridge(key, choice)
 {
-    self cfg_set_int("victis_fridge_gun", choice);
+    self cfg_set_int(key, choice);
     foreach(player in get_players())
         player victis_fill_fridge();
     self iprintln("Fridge: " + victis_fridge_options().labels[choice]);
@@ -277,8 +268,8 @@ victis_fridge_options()
     options = spawnstruct();
     options.weapons = [];
     options.labels = [];
-    victis_add_fridge_option(options, "", "untouched");
-    victis_add_fridge_option(options, "none", "empty");
+    practice_add_option(options, "", "untouched");
+    practice_add_option(options, "none", "empty");
     // Snipers first.
     victis_add_gun(options, "svu", "SVU", array("vzoom"));
     victis_add_gun(options, "dsr50", "DSR 50", array("is", "silencer", "vzoom"));
@@ -296,8 +287,8 @@ victis_fridge_options()
     victis_add_gun(options, "kard", "KAP-40", array("dualclip", "extbarrel"));
     victis_add_gun(options, "lsat", "LSAT", array("acog", "grip", "rangefinder", "reflex"));
     victis_add_gun(options, "m14", "M14");
-    victis_add_fridge_option(options, "m16_zm", "M16");
-    victis_add_fridge_option(options, "m16_gl_upgraded_zm", "M16 PaP");
+    practice_add_option(options, "m16_zm", "M16");
+    practice_add_option(options, "m16_gl_upgraded_zm", "M16 PaP");
     victis_add_gun(options, "m32", "War Machine");
     victis_add_gun(options, "mp5k", "MP5");
     victis_add_gun(options, "pdw57", "PDW-57", array("mms", "rangefinder", "reflex"));
@@ -321,17 +312,17 @@ victis_fridge_options()
 // (the attachment shows in the label only when there is a choice).
 victis_add_gun(options, gun, label, attachments)
 {
-    victis_add_fridge_option(options, gun + "_zm", label);
+    practice_add_option(options, gun + "_zm", label);
     if(!isdefined(attachments))
     {
-        victis_add_fridge_option(options, gun + "_upgraded_zm", label + " PaP");
+        practice_add_option(options, gun + "_upgraded_zm", label + " PaP");
         return;
     }
     foreach(attachment in attachments)
     {
         text = label + " PaP";
         if(attachments.size > 1) text += " (" + victis_attachment_label(attachment) + ")";
-        victis_add_fridge_option(options, gun + "_upgraded_zm+" + attachment, text);
+        practice_add_option(options, gun + "_upgraded_zm+" + attachment, text);
     }
 }
 
@@ -356,12 +347,6 @@ victis_attachment_label(attachment)
         case "vzoom":           return "Variable Zoom";
     }
     return attachment;
-}
-
-victis_add_fridge_option(options, value, label)
-{
-    options.weapons[options.weapons.size] = value;
-    options.labels[options.labels.size] = label;
 }
 
 // Index of weapon in victis_fridge_options, 0 (untouched) if it is not there.
@@ -484,11 +469,7 @@ victis_box_hit_weights(keys)
 {
     gun = [[ level.victis_box_due ]]();
     if(!isdefined(gun)) return keys;
-
-    forced = [];
-    forced[0] = gun;
-    foreach(key in keys) forced[forced.size] = key;
-    return forced;
+    return practice_box_front(keys, gun);
 }
 
 // OVERRIDE: maps\mp\zombies\_zm_pers_upgrades_functions::pers_treasure_chest_choosespecialweapon
@@ -605,4 +586,64 @@ victis_place_max(is_next)
 
     level.zombie_powerup_array = cycle;
     level.zombie_powerup_index = next;
+}
+
+/*##############################################################################
+                              Buildable part spots
+##############################################################################*/
+// A mode that pins buildable part spots sets level.victis_buildable_spawns, a
+// function (buildablename, modelname, spawns) returning the spawn structs a piece
+// may use, and replacefuncs generate_zombie_buildable_piece with the override below.
+
+// A part row: cfg key, menu label and piece model.
+victis_buildable_part(key, label, model)
+{
+    part = spawnstruct();
+    part.key = key;
+    part.label = label;
+    part.model = model;
+    return part;
+}
+
+// OVERRIDE: maps\mp\zombies\_zm_buildables::generate_zombie_buildable_piece
+victis_generate_zombie_buildable_piece( buildablename, modelname, radius, height, drop_offset, hud_icon, onpickup, ondrop, use_spawn_num, part_name, can_reuse, client_field_state, buildable_slot )
+{
+    precachemodel( modelname );
+
+    if ( isdefined( hud_icon ) )
+        precacheshader( hud_icon );
+
+    piece = spawnstruct();
+    buildable_pieces = [];
+    buildable_pieces_structs = getstructarray( buildablename + "_" + modelname, "targetname" );
+
+    foreach ( index, struct in buildable_pieces_structs )
+    {
+        buildable_pieces[index] = struct;
+        buildable_pieces[index].hasspawned = 0;
+    }
+
+    //MODIFIED: the mode's part setting leaves only its chosen spawns.
+    piece.spawns = [[ level.victis_buildable_spawns ]]( buildablename, modelname, buildable_pieces );
+    //MODIFIED END
+    piece.buildablename = buildablename;
+    piece.modelname = modelname;
+    piece.hud_icon = hud_icon;
+    piece.radius = radius;
+    piece.height = height;
+    piece.part_name = part_name;
+    piece.can_reuse = can_reuse;
+    piece.drop_offset = drop_offset;
+    piece.max_instances = 256;
+
+    if ( isdefined( buildable_slot ) )
+        piece.buildable_slot = buildable_slot;
+    else
+        piece.buildable_slot = 0;
+
+    piece.onpickup = onpickup;
+    piece.ondrop = ondrop;
+    piece.use_spawn_num = use_spawn_num;
+    piece.client_field_state = client_field_state;
+    return piece;
 }

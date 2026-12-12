@@ -37,7 +37,6 @@ postwind_initialize()
     shared_start_time_add("bulbs_enter", "portal", "portal", WIND_CRAFT_MIN, WIND_CRAFT_MAX, 5, WIND_CRAFT_DEFAULT);
     level.start_time_choices = ::postwind_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_WIND);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("postwind", postwind_default_cfg());
     // Crazy Place Walls: every location starts at visit 4, the Wind puzzle.
     puzzle_rng_set_first_visit(4, false);
@@ -77,16 +76,8 @@ postwind_setup()
 {
     self shared_staff_setup_start();
     self shared_portals_begin(WIND, level.segment.use_exit, false); // Opens while the rest of the setup runs.
-    souls = get_cfg_int("ice_souls");
-    if(souls > ICE_SOULS_MAX) souls = ICE_SOULS_MAX;
-    self shared_complete_staff(ICE, souls);
-
-    // The Wind staff, crafted and taken the way shared_complete_staff does it.
-    self shared_get_staff_pieces(WIND);
-    staff = shared_staff_names(WIND);
-    self shared_craft_staff(staff.craftable);
-    self shared_take_staff(staff.craftable, staff.weapname);
-
+    self shared_complete_staff(ICE, shared_ice_souls());
+    self shared_craft_and_take_staff(WIND);
     self postwind_solve_rings();
     self postwind_solve_smokes();
     self postwind_align_discs();
@@ -164,16 +155,11 @@ postwind_place_player()
 ##############################################################################*/
 postwind_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        shared_add_location_choice(settings, postwind_locations());
-        self shared_start_time_menu(settings);
+    settings = self shared_add_mode_settings(root, postwind_locations());
         create_option(settings, "Round: ^3" + get_cfg_int("bulbs_round"), ::cfg_increment_int, "bulbs_round", array(11, 12));
         shared_add_round_zombies_option(settings, "bulbs_round", "bulbs_zombies");
 
-    self shared_build_categories(root);
-    shared_add_stg_choice("loadout");
-    self shared_boomhilda_menu("loadout");
-    self shared_add_item_rows("loadout");
+    self shared_add_loadout_rows(root);
     shared_add_ice_souls_row("puzzles");
 
     // Setup solves the rings, so Wind Rings holds only the smokes here.
@@ -202,18 +188,8 @@ postwind_default_cfg()
     settings_ar["bulbs_smoke_2"] = 0;
     settings_ar["bulbs_smoke_3"] = 0;
     settings_ar["trioskip"] = 0; // 1: non-standard "No trios" robot timing.
-    settings_ar = shared_start_time_defaults(settings_ar);
-    settings_ar = shared_part_defaults(settings_ar);
-    settings_ar = shared_segment_item_defaults(settings_ar);
     settings_ar = shared_plane_defaults(settings_ar, 1); // Plane shot, its part collected.
-    settings_ar["headshot_reward"] = 0;
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, true);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
-    settings_ar = shared_disc_defaults(settings_ar, 3);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_defaults(settings_ar, true, FOOT_LEFT, 3);
 }
 
 // Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.

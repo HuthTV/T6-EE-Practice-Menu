@@ -40,7 +40,6 @@ prewind_initialize()
     shared_start_time_add("exit", "exit", "exit", WIND_CRAFT_MIN, WIND_CRAFT_MAX, 5, WIND_CRAFT_DEFAULT);
     level.start_time_choices = ::prewind_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_WIND);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("prewind", prewind_default_cfg());
     // Crazy Place Walls: every location starts at visit 4, the Wind puzzle. Exit
     // releases the player inside the Crazy Place, a stay that counts as visit 3.
@@ -88,9 +87,7 @@ prewind_setup()
 {
     self shared_staff_setup_start();
     self shared_portals_begin(WIND, level.segment.use_exit, false);
-    souls = get_cfg_int("ice_souls");
-    if(souls > ICE_SOULS_MAX) souls = ICE_SOULS_MAX;
-    self shared_complete_staff(ICE, souls);
+    self shared_complete_staff(ICE, shared_ice_souls());
     self shared_get_staff_pieces(WIND);
     self shared_portals_wait();
 }
@@ -101,14 +98,8 @@ prewind_setup()
 prewind_build_menu(root)
 {
     location = get_cfg_int("wind_spawn");
-    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        shared_add_location_choice(settings, prewind_locations());
-        self shared_start_time_menu(settings);
-
-    self shared_build_categories(root);
-    shared_add_stg_choice("loadout");
-    self shared_boomhilda_menu("loadout");
-    self shared_add_item_rows("loadout");
+    self shared_add_mode_settings(root, prewind_locations());
+    self shared_add_loadout_rows(root);
     shared_add_ice_souls_row("puzzles");
     // No Trio skip: Craft, STG and Exit always use the round 12 trio.
     // Disc Turn is for the Craft start: Exit keeps the normal scramble, STG
@@ -127,18 +118,8 @@ prewind_default_cfg()
     settings_ar["ice_souls"] = 0;  // "Ice prefills" (0 to ICE_SOULS_MAX).
     settings_ar["skip_first_disc"] = 0;
     settings_ar["last_disc"] = 0; // Craft start disc turn: 0 random, 1 = 0 turns, 2 = 1 turn...
-    settings_ar = shared_start_time_defaults(settings_ar);
-    settings_ar = shared_part_defaults(settings_ar);
-    settings_ar = shared_segment_item_defaults(settings_ar);
     settings_ar = shared_plane_defaults(settings_ar, 1); // Plane shot, its part collected.
-    settings_ar["headshot_reward"] = 0;
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, true);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
-    settings_ar = shared_disc_defaults(settings_ar, 2);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_defaults(settings_ar, true, FOOT_LEFT, 2);
 }
 
 // Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.

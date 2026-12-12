@@ -32,7 +32,6 @@ prefire_initialize()
     shared_start_time_add("stg", "craft", "craft", FIRE_CRAFT_MIN, FIRE_CRAFT_MAX, 5, FIRE_CRAFT_DEFAULT);
     level.start_time_choices = ::prefire_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_FIRE);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("prefire", prefire_default_cfg());
     // Crazy Place Walls: visits 1 to 5 are behind (the Fire gem).
     puzzle_rng_set_first_visit(6, false);
@@ -79,9 +78,7 @@ prefire_setup()
     // Craft start: the gramophone comes back to the excavation in hand once the
     // portal is open. The Exit start leaves it at the Wind tunnel portal.
     self shared_portals_begin(WIND, level.segment.use_exit, !level.segment.use_exit);
-    souls = get_cfg_int("ice_souls");
-    if(souls > ICE_SOULS_MAX) souls = ICE_SOULS_MAX;
-    self shared_complete_staff(ICE, souls);
+    self shared_complete_staff(ICE, shared_ice_souls());
     self shared_complete_staff(WIND, 0);
     self shared_get_staff_pieces(FIRE);
     self shared_portals_wait();
@@ -92,14 +89,8 @@ prefire_setup()
 ##############################################################################*/
 prefire_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        shared_add_location_choice(settings, prefire_locations());
-        self shared_start_time_menu(settings);
-
-    self shared_build_categories(root);
-    shared_add_stg_choice("loadout");
-    self shared_boomhilda_menu("loadout");
-    self shared_add_item_rows("loadout");
+    self shared_add_mode_settings(root, prefire_locations());
+    self shared_add_loadout_rows(root);
     shared_add_ice_souls_row("puzzles");
     add_cfg_toggle("special_ai", "Trio Skip", "trioskip");
     // Disc Turn is for the Craft start: Exit keeps the normal scramble, STG
@@ -119,18 +110,8 @@ prefire_default_cfg()
     settings_ar["skip_first_disc"] = 0;
     settings_ar["last_disc"] = 0; // Craft start disc turn: 0 random, 1 = 0 turns, 2 = 1 turn...
     settings_ar["trioskip"] = 0; // 1: non-standard "No trios" robot timing.
-    settings_ar = shared_start_time_defaults(settings_ar);
-    settings_ar = shared_part_defaults(settings_ar);
-    settings_ar = shared_segment_item_defaults(settings_ar);
     settings_ar = shared_plane_defaults(settings_ar, 1); // Plane shot, its part collected.
-    settings_ar["headshot_reward"] = 0;
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, true);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
-    settings_ar = shared_disc_defaults(settings_ar, 3);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_defaults(settings_ar, true, FOOT_LEFT, 3);
 }
 
 // Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.

@@ -79,11 +79,7 @@ shared_complete_staff(staff_id, num_souls)
 {
     staff = shared_staff_names(staff_id);
     shared_setup_trace(staff.name + ": pieces");
-    self shared_get_staff_pieces(staff_id);
-    shared_setup_trace(staff.name + ": craft");
-    self shared_craft_staff(staff.craftable);
-    shared_setup_trace(staff.name + ": take");
-    self shared_take_staff(staff.craftable, staff.weapname);
+    self shared_craft_and_take_staff(staff_id);
     shared_setup_trace(staff.name + ": puzzles");
     while(!isDefined(level.setup_puzzles_done) || !isDefined(level.setup_puzzles_done[staff_id])) wait 0.05;
     shared_setup_trace(staff.name + ": orb");
@@ -366,19 +362,11 @@ shared_piano_solve()
 shared_lightning_relays_solve()
 {
     // Overground: turn every relay to carry power from the Lightning generator to
-    // the Crazy Place (the same solved positions as shared_apply_relays).
-    solved = [];
-    solved["elec"] = 0;
-    solved["ice"] = 3;
-    solved["village"] = 2;
-    solved["air"] = 2;
-    solved["start"] = 1;
-    solved["tank_platform"] = 0;
-    solved["ruins"] = 2;
-    foreach(name, position in solved)
+    // the Crazy Place.
+    foreach(entry in shared_relay_table())
     {
-        level.electric_relays[name].position = position;
-        level.electric_relays[name] thread maps\mp\zm_tomb_quest_elec::update_relay_rotation();
+        level.electric_relays[entry.name].position = entry.position;
+        level.electric_relays[entry.name] thread maps\mp\zm_tomb_quest_elec::update_relay_rotation();
     }
     maps\mp\zm_tomb_quest_elec::update_relays();
     flag_wait("electric_puzzle_2_complete");
@@ -437,9 +425,7 @@ shared_place_staff(element)
 // Places the gramophone at the element's portal, which opens it.
 shared_open_gramophone_portal(element)
 {
-    gram = undefined;
-    foreach(candidate in getstructarray("stargate_gramophone_pos", "targetname"))
-        if(candidate.script_int == element) gram = candidate;
+    gram = shared_gramophone_pos(element);
     shared_setup_trace("waiting gramophone has_vinyl");
     while(!gram.has_vinyl) wait 0.05;
     // The mound opening takes the gramophone back a moment after the mound is

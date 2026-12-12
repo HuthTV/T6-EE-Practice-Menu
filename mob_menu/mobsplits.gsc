@@ -13,8 +13,7 @@
 mob_split_timer(first, clock_start)
 {
     level endon("end_game");
-    labels = array("^3Dryer ^7", "^3Gondola I ^7", "^3Plane I ^7", "^3Gondola II ^7", "^3Plane II ^7", "^3Gondola III ^7", "^3Plane III ^7", "^3Codes ^7", "^3Headphones ^7");
-    practice_splits_start(labels, first, clock_start);
+    practice_splits_start(practice_split_labels(), first, clock_start);
 
     switch(first)
     {

@@ -232,6 +232,7 @@
                               Ice prefills (Wind and Fire starts, "ice_souls")
 ##############################################################################*/
 #define ICE_SOULS_MAX  10   // "Ice prefills": souls already in the placed Ice staff.
+#define SOUL_BOX_SOULS 30   // souls that fill a soul box (vanilla box_footprint_think)
 
 /*##############################################################################
                     Gen practice: G-strike throws (teleport_throw)

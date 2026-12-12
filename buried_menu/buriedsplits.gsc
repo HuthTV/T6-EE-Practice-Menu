@@ -13,8 +13,7 @@
 buried_split_timer(first)
 {
     level endon("end_game");
-    labels = array("^3Boxhit ^7", "^3Ghosts ^7", "^3Cipher ^7", "^3Time Travel ^7", "^3Bells/Levers ^7", "^3Sharpshooter ^7");
-    practice_splits_start(labels, first);
+    practice_splits_start(practice_split_labels(), first);
 
     switch(first)
     {

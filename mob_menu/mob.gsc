@@ -637,22 +637,34 @@ mob_remember_last_afterlife_spawn()
     {
         self waittill("player_fake_corpse_created");
         wait 1.1;
-        best = undefined;
-        best_dist = 10000; // 100 units squared: a spawn struct the ghost stands on.
-        foreach(spawn_point in maps\mp\gametypes_zm\_zm_gametype::get_player_spawns_for_gametype())
-        {
-            foreach(s_spawn in getstructarray(spawn_point.target, "targetname"))
-            {
-                dist = distance2dsquared(self.origin, s_spawn.origin);
-                if(dist < best_dist)
-                {
-                    best = s_spawn;
-                    best_dist = dist;
-                }
-            }
-        }
-        self.practice_last_afterlife_spawn = best;
+        // 100 units squared: a spawn struct the ghost stands on.
+        best = mob_nearest_afterlife_spawn(self.origin, 10000, true);
+        self.practice_last_afterlife_spawn = undefined;
+        if(isdefined(best)) self.practice_last_afterlife_spawn = best.spot;
     }
+}
+
+// The afterlife spawn struct nearest origin (2D if flat) and closer than
+// max_dist_sq if given, with its group's spots. The first found wins a tie.
+mob_nearest_afterlife_spawn(origin, max_dist_sq, flat)
+{
+    best = undefined;
+    best_dist = max_dist_sq;
+    foreach(spawn_point in maps\mp\gametypes_zm\_zm_gametype::get_player_spawns_for_gametype())
+    {
+        spawns = getstructarray(spawn_point.target, "targetname");
+        foreach(s_spawn in spawns)
+        {
+            if(isdefined(flat) && flat) dist = distance2dsquared(origin, s_spawn.origin);
+            else dist = distancesquared(s_spawn.origin, origin);
+            if(isdefined(best_dist) && dist >= best_dist) continue;
+            best_dist = dist;
+            if(!isdefined(best)) best = spawnstruct();
+            best.spot = s_spawn;
+            best.spawns = spawns;
+        }
+    }
+    return best;
 }
 
 // Menu action: saves the spot of the player's last afterlife spawn as the mantle
@@ -675,22 +687,7 @@ mob_save_best_roof_spawn()
 // The spawn struct nearest the plane and its group's spots.
 mob_spawn_nearest_plane()
 {
-    best = undefined;
-    best_dist = undefined;
-    foreach(spawn_point in maps\mp\gametypes_zm\_zm_gametype::get_player_spawns_for_gametype())
-    {
-        spawns = getstructarray(spawn_point.target, "targetname");
-        foreach(s_spawn in spawns)
-        {
-            dist = distancesquared(s_spawn.origin, ROOF_SPOT);
-            if(isdefined(best_dist) && dist >= best_dist) continue;
-            best_dist = dist;
-            if(!isdefined(best)) best = spawnstruct();
-            best.spot = s_spawn;
-            best.spawns = spawns;
-        }
-    }
-    return best;
+    return mob_nearest_afterlife_spawn(ROOF_SPOT);
 }
 
 // The saved spawn struct and its group's spots, else the one nearest the plane.

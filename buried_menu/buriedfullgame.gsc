@@ -94,7 +94,7 @@ buriedfullgame_build_menu(root)
         special = add_submenu(settings, "infinity", "Infinity Round", "Infinity Round");
             spots = buriedfullgame_corpse_spot_labels();
             for(i = 1; i <= CORPSES; i++)
-                buriedfullgame_add_runtime_choice(special, "Body " + i + " Spot", "body_spot_" + i, spots);
+                add_cfg_choice(special, "Body " + i + " Spot", "body_spot_" + i, spots);
             // The 1st search can never find it (see item_is_on_corpse).
             add_cfg_choice(special, "Switch Search", "switch_found", array("random", "2nd", "3rd", "4th"));
             if(!get_cfg_int("switch_found"))
@@ -115,19 +115,7 @@ buriedfullgame_build_menu(root)
         bells = add_submenu(settings, "bells", "Maxis Bells", "Bells");
             lights = buriedfullgame_bell_labels();
             for(i = 1; i <= BELLS; i++)
-                buriedfullgame_add_runtime_choice(bells, "Bell " + i, "bell_" + i, lights);
-}
-
-// add_cfg_choice for a list that is only known at run time: a saved value past
-// its end shows (and acts) as random.
-buriedfullgame_add_runtime_choice(menu, label, key, names)
-{
-    if(get_cfg_int(key) >= names.size)
-    {
-        create_option(menu, label + ": ^3" + names[0], ::cfg_increment_int, key, array(0, names.size - 1));
-        return;
-    }
-    add_cfg_choice(menu, label, key, names);
+                add_cfg_choice(bells, "Bell " + i, "bell_" + i, lights);
 }
 
 /*##############################################################################
@@ -292,15 +280,7 @@ buriedfullgame_corpse_spot_labels()
 {
     if(isdefined(level.buriedfullgame_spot_labels)) return level.buriedfullgame_spot_labels;
 
-    labels = array("random");
-    spots = getstructarray("sq_tpo_corpse_spawn_location", "targetname");
-    for(i = 0; i < spots.size; i++)
-    {
-        zone = maps\mp\zombies\_zm_zonemgr::get_zone_from_position(spots[i].origin + (0, 0, 32), 1);
-        if(!isdefined(zone)) zone = "no zone";
-        else zone = basegame_plain_zone_name(zone);
-        labels[labels.size] = (i + 1) + " " + zone;
-    }
+    labels = basegame_spot_labels(getstructarray("sq_tpo_corpse_spawn_location", "targetname"), " ");
     if(isdefined(level.zones)) level.buriedfullgame_spot_labels = labels;
     return labels;
 }
@@ -321,32 +301,10 @@ buriedfullgame_setup_random_corpse_positions()
 // random from the unused spots.
 buriedfullgame_corpse_spots(count)
 {
-    all = getstructarray("sq_tpo_corpse_spawn_location", "targetname");
-    chosen = [];
-    used = [];
+    picks = [];
     for(i = 0; i < count; i++)
-    {
-        c = get_cfg_int("body_spot_" + (i + 1)) - 1;
-        if(c >= 0 && c < all.size && !isdefined(used[c]))
-        {
-            chosen[i] = all[c];
-            used[c] = 1;
-        }
-    }
-
-    free = [];
-    for(c = 0; c < all.size; c++)
-        if(!isdefined(used[c])) free[free.size] = all[c];
-    free = array_randomize(free);
-
-    next = 0;
-    for(i = 0; i < count; i++)
-    {
-        if(isdefined(chosen[i])) continue;
-        chosen[i] = free[next];
-        next++;
-    }
-    return chosen;
+        picks[i] = get_cfg_int("body_spot_" + (i + 1)) - 1;
+    return practice_pinned_order(getstructarray("sq_tpo_corpse_spawn_location", "targetname"), picks);
 }
 
 // OVERRIDE: maps\mp\zm_buried_sq_tpo::item_is_on_corpse
@@ -469,35 +427,20 @@ buriedfullgame_zone_word(zone)
 // a_tags in the order of the Bell rows, the rest shuffled into the free places.
 buriedfullgame_bell_order(a_tags)
 {
-    used = [];
-    order = [];
-    for(i = 1; i <= BELLS; i++)
-    {
-        light = get_cfg_int("bell_" + i);
-        if(!light) continue;
-        tag = "light_0" + light;
-        if(isdefined(used[tag])) continue;
-        used[tag] = true;
-        order[i - 1] = tag;
-    }
-
-    rest = [];
-    foreach(tag in a_tags)
-        if(!isdefined(used[tag])) rest[rest.size] = tag;
-    rest = array_randomize(rest);
-
-    result = [];
-    next = 0;
+    picks = [];
     for(i = 0; i < a_tags.size; i++)
     {
-        if(isdefined(order[i]))
-        {
-            result[i] = order[i];
-            continue;
-        }
-        result[i] = rest[next];
-        next++;
+        picks[i] = -1;
+        tag = "light_0" + get_cfg_int("bell_" + (i + 1));
+        for(j = 0; j < a_tags.size; j++)
+            if(a_tags[j] == tag) picks[i] = j;
     }
+    order = practice_pinned_order(a_tags, picks);
+
+    // Copied in row order: the override walks the result with foreach.
+    result = [];
+    for(i = 0; i < order.size; i++)
+        result[i] = order[i];
     return result;
 }
 

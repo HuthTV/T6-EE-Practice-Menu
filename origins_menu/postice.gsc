@@ -43,7 +43,6 @@ postice_initialize()
     shared_start_time_add("code_exit", "portal", "portal", ICE_CRAFT_MIN, ICE_CRAFT_MAX, 5, ICE_CRAFT_DEFAULT);
     level.start_time_choices = ::postice_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_ICE);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("postice", postice_default_cfg());
     // Crazy Place Walls: the Ice gem visit is behind, so
     // visits start at 2 (Ice code). Ice code exit is released inside visit 2 and
@@ -116,12 +115,8 @@ postice_setup()
     // Ice gem (shared_unlock_gems).
     self shared_portals_begin(FIRE, level.segment.use_exit, false, FIRE);
 
+    self shared_craft_and_take_staff(ICE);
     staff = shared_staff_names(ICE);
-    self shared_get_staff_pieces(ICE);
-    shared_setup_trace("ice: craft");
-    self shared_craft_staff(staff.craftable);
-    shared_setup_trace("ice: take");
-    self shared_take_staff(staff.craftable, staff.weapname);
 
     if(level.segment.use_exit)
     {
@@ -177,13 +172,9 @@ postice_spots()
 ##############################################################################*/
 postice_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        shared_add_location_choice(settings, postice_locations());
-        self shared_start_time_menu(settings);
+    settings = self shared_add_mode_settings(root, postice_locations());
         create_option(settings, "Zombies Killed: ^3" + postice_kills() + " ^7(of " + practice_round_zombie_count(11) + ")", ::cfg_increment_int, "icecode_kills", array(0, POSTICE_KILLS_MAX));
-        add_cfg_toggle(settings, "R2L Route", "r2l");
-        // Cycle 1 Foot picks the second bunker door: only R2L has a choice.
-        if(get_cfg_int("r2l")) add_cfg_choice(settings, "Cycle 1 Foot", "trench_path", array("random", "Gen 2", "Gen 3"));
+        shared_add_r2l_rows(settings);
 
     self shared_build_categories(root);
     self shared_boomhilda_menu("loadout");
@@ -207,18 +198,8 @@ postice_default_cfg()
     settings_ar = shared_plane_defaults(settings_ar, 1);
     settings_ar["r2l"] = 1;
     settings_ar["mp40_tile_clue"] = 1;
-    settings_ar = shared_start_time_defaults(settings_ar);
     settings_ar["skip_first_disc"] = 0;
-    settings_ar = shared_part_defaults(settings_ar);
-    settings_ar = shared_segment_item_defaults(settings_ar);
-    settings_ar["headshot_reward"] = 0;
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, false);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
-    settings_ar = shared_disc_defaults(settings_ar, 1);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_defaults(settings_ar, false, FOOT_LEFT, 1);
 }
 
 // Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.

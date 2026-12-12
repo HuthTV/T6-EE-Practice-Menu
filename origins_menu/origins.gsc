@@ -10,6 +10,7 @@
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\origins_menu\segmentutil;
+#include scripts\zm\origins_menu\staffutil;
 #include scripts\zm\origins_menu\storyvo;
 #inline scripts\zm\origins_menu\oprac;
 
@@ -189,28 +190,15 @@ shared_tablet_shift()
 shared_give_all_parts()
 {
     players = get_players();
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "upper_staff");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "middle_staff");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", "lower_staff");
+    foreach(staff_id in array(WIND, ICE, FIRE, LIGHTNING))
+    {
+        craftable = shared_staff_names(staff_id).craftable;
+        foreach(piece in array("upper_staff", "middle_staff", "lower_staff"))
+            players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece(craftable, piece);
+    }
 
-    players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "upper_staff");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "middle_staff");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "lower_staff");
-
-    players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "upper_staff");
-    players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "middle_staff");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "lower_staff");
-
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_lightning", "upper_staff");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_lightning", "middle_staff");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_lightning", "lower_staff");
-
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_player");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_master");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_air");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_ice");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_fire");
-	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_elec");
+    foreach(piece in array("vinyl_player", "vinyl_master", "vinyl_air", "vinyl_ice", "vinyl_fire", "vinyl_elec"))
+        players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", piece);
 
 	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("equip_dieseldrone_zm", "body");
 	players[0] maps\mp\zombies\_zm_craftables::player_get_craftable_piece("equip_dieseldrone_zm", "engine");
@@ -225,14 +213,7 @@ shared_give_all_parts()
 // would. A player carries one gem at a time, taking one drops the held one.
 shared_give_gem(staff_id)
 {
-    switch(staff_id)
-    {
-        case FIRE:      staff = "fire";      break;
-        case WIND:      staff = "air";       break;
-        case LIGHTNING: staff = "lightning"; break;
-        default:        staff = "water";     break;
-    }
-    piece = maps\mp\zombies\_zm_craftables::get_craftable_piece("elemental_staff_" + staff, "gem");
+    piece = maps\mp\zombies\_zm_craftables::get_craftable_piece(shared_staff_names(staff_id).craftable, "gem");
     if(!isdefined(piece) || is_true(piece.crafted))
     {
         self iprintln("That staff is already crafted");
@@ -361,8 +342,8 @@ shared_build_templar_menu(parent)
 		gens = add_submenu(parent, "templars_" + set, "Templars " + numerals[set - 1] + " " + shared_templar_summary(set), "Temps " + numerals[set - 1]);
 			for(gen = 1; gen <= 6; gen++)
 				add_cfg_toggle(gens, "Gen " + gen, "temps_" + set + "_gen_" + gen);
-			// Rounds after the attack before it. Templars I has none.
-			if(set > 1) create_option(gens, "Gap: ^3" + shared_templar_round_text(set), ::shared_templar_round_step, set);
+			// Rounds after the attack before it, random (0), 3, 4, 5. Templars I has none.
+			if(set > 1) create_option(gens, "Gap: ^3" + shared_templar_round_text(set), ::cfg_step_list, "temps_" + set + "_round", array(0, 3, 4, 5));
 	}
 }
 
@@ -480,8 +461,9 @@ shared_build_panzer_menu(parent)
 {
 	panzer = add_submenu(parent, "panzer", "Panzer");
 		// Gap: rounds after the Panzer before.
-		create_option(panzer, "Panzer II Gap: ^3" + cfg_on_off_label("panzer_2", get_cfg_int("panzer_2") + " rounds", "random"), ::shared_panzer_gap_step, 2);
-		create_option(panzer, "Panzer III Gap: ^3" + cfg_on_off_label("panzer_3", get_cfg_int("panzer_3") + " rounds", "random"), ::shared_panzer_gap_step, 3);
+		// Steps random (0), 4, 5.
+		create_option(panzer, "Panzer II Gap: ^3" + cfg_on_off_label("panzer_2", get_cfg_int("panzer_2") + " rounds", "random"), ::cfg_step_list, "panzer_2", array(0, 4, 5));
+		create_option(panzer, "Panzer III Gap: ^3" + cfg_on_off_label("panzer_3", get_cfg_int("panzer_3") + " rounds", "random"), ::cfg_step_list, "panzer_3", array(0, 4, 5));
 		create_option(panzer, "AFD Delay: ^3" + shared_mechz_delay_text(), ::shared_mechz_delay_step);
 	return panzer;
 }
@@ -638,36 +620,6 @@ shared_all_random_feet()
 	self mode_cfg_write_refresh();
 }
 
-// Panzer gap steps random (0), 4, 5.
-shared_panzer_gap_step( num )
-{
-	setting = "panzer_" + num;
-	switch(get_cfg_int(setting))
-	{
-		case 0: level.mode_cfg[setting] = 4; break;
-		case 4: level.mode_cfg[setting] = 5; break;
-        case 5:
-		default: level.mode_cfg[setting] = 0; break;
-	}
-	self mode_cfg_write_refresh();
-}
-
-// Templars gap steps random (0), 3, 4, 5.
-shared_templar_round_step(set)
-{
-	setting = "temps_" + set + "_round";
-	templar_round = get_cfg_int(setting);
-	switch(templar_round)
-	{
-		case 0: level.mode_cfg[setting] = 3; break;
-		case 3: level.mode_cfg[setting] = 4; break;
-		case 4: level.mode_cfg[setting] = 5; break;
-		case 5:
-		default: level.mode_cfg[setting] = 0; break;
-	}
-	self mode_cfg_write_refresh();
-}
-
 shared_templar_round_text(set)
 {
 	setting = "temps_" + set + "_round";
@@ -711,6 +663,21 @@ shared_flip_disc_turn(index, num)
 	self mode_cfg_write_refresh();
 }
 
+// The four dial positions of a disc_N preset, top dial first. Each digit is the
+// dial's turns from the position of the dial before it.
+shared_scramble_positions(scramble)
+{
+	positions = [];
+	prev_disc_pos = 0;
+	for(i = 1; i < 5; i++)
+	{
+		turn = int(scramble / pow(10, 4 - i)) % 10;
+		positions[i - 1] = (prev_disc_pos + turn) % 4;
+		prev_disc_pos = positions[i - 1];
+	}
+	return positions;
+}
+
 // One disc's colour for its row, decoded from the turns of the discs above it.
 shared_scramble_disc_text( index, num )
 {
@@ -720,14 +687,7 @@ shared_scramble_disc_text( index, num )
 	{
 		color = array("blue", "purple", "red", "yellow");
 		colors = array("^4", "^6", "^1", "^3");
-		decoded = [];
-		prev_disc_pos = 0;
-		for( i = 1; i < 5; i++)
-		{
-			turn = int(scramble / pow( 10, 4 - i )) % 10;
-			decoded[i - 1] = (prev_disc_pos + turn) % 4;
-			prev_disc_pos = decoded[i - 1];
-		}
+		decoded = shared_scramble_positions(scramble);
 		return colors[decoded[index]] + "[" + "] " + color[decoded[index]];
 	}
 	else
@@ -746,14 +706,9 @@ shared_scramble_summary( num )
 		inline = "^8]";
 		color = array("B", "P", "R", "Y");
 		colors = array("^4", "^6", "^1", "^3");
-		decoded = [];
-		prev_disc_pos = 0;
-		for( i = 1; i < 5; i++)
-		{
-			turn = int(scramble / pow( 10, 4 - i )) % 10;
-			prev_disc_pos = (prev_disc_pos + turn) % 4;
-			inline = colors[prev_disc_pos] + color[prev_disc_pos] + inline;
-		}
+		decoded = shared_scramble_positions(scramble);
+		for(i = 0; i < 4; i++)
+			inline = colors[decoded[i]] + color[decoded[i]] + inline;
 		inline = "^8[" + inline;
 		return inline;
 	}

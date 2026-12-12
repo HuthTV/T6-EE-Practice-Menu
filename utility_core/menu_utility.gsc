@@ -449,45 +449,76 @@ menu_no_action()
 /*##############################################################################
                               Cfg values and labels
 ##############################################################################*/
-// Mode cfg first, then base cfg, else 0.
-get_cfg_int(setting)
+// The live mode's cfg holds the setting (else it belongs to the base cfg).
+cfg_mode_owns(setting)
+{
+    return isDefined(level.mode_cfg) && isDefined(level.mode_cfg[setting]);
+}
+
+// Saved value of a setting: mode cfg first, then base cfg, else undefined.
+get_cfg_raw(setting)
 {
     // While the menu builds, logs the keys a row's label reads (create_option, Reset All rows).
     if(isDefined(level.menu_key_log)) level.menu_key_log[level.menu_key_log.size] = setting;
-    if(isDefined(level.mode_cfg) && isDefined(level.mode_cfg[setting]))
-        return int(level.mode_cfg[setting]);
+    if(cfg_mode_owns(setting))
+        return level.mode_cfg[setting];
     else if(isDefined(level.base_cfg[setting]))
-        return int(level.base_cfg[setting]);
+        return level.base_cfg[setting];
     else
-        return 0;
+        return undefined;
+}
+
+// Mode cfg first, then base cfg, else 0.
+get_cfg_int(setting)
+{
+    value = get_cfg_raw(setting);
+    if(!isDefined(value)) return 0;
+    return int(value);
+}
+
+// One item of items per row of picks. picks[i] is the index in items that row i
+// pins, kept unless out of range or taken by an earlier row. The other rows get
+// the unused items in random order.
+practice_pinned_order(items, picks)
+{
+    order = [];
+    used = [];
+    for(i = 0; i < picks.size; i++)
+    {
+        c = picks[i];
+        if(c >= 0 && c < items.size && !isdefined(used[c]))
+        {
+            order[i] = items[c];
+            used[c] = 1;
+        }
+    }
+
+    free = [];
+    for(c = 0; c < items.size; c++)
+        if(!isdefined(used[c])) free[free.size] = items[c];
+    free = array_randomize(free);
+
+    next = 0;
+    for(i = 0; i < picks.size; i++)
+    {
+        if(isdefined(order[i])) continue;
+        order[i] = free[next];
+        next++;
+    }
+    return order;
 }
 
 get_cfg_float(setting)
 {
-    if(isDefined(level.menu_key_log)) level.menu_key_log[level.menu_key_log.size] = setting;
-    if(isDefined(level.mode_cfg[setting]))
-        return float(level.mode_cfg[setting]);
-    else if(isDefined(level.base_cfg[setting]))
-        return float(level.base_cfg[setting]);
-    else
-        return 0;
+    value = get_cfg_raw(setting);
+    if(!isDefined(value)) return 0;
+    return float(value);
 }
 
 // Label for a cfg int: d_true or d_false when given, else on or off.
 cfg_on_off_label(setting, d_true, d_false)
 {
-    value = get_cfg_int(setting);
-
-    if(isDefined(d_true))
-    {
-        if(value)   return d_true;
-        else        return d_false;
-    }
-    else
-    {
-        if(value)   return "^2on";
-        else        return "^3off";
-    }
+    return int_compare(get_cfg_int(setting), d_true, d_false);
 }
 
 // As cfg_on_off_label for a plain value.
@@ -503,6 +534,24 @@ int_compare(value, d_true, d_false)
         if(value)   return "^2on";
         else        return "^3off";
     }
+}
+
+// Appends one entry to a pick list (parallel options.weapons and options.labels)
+// whose cfg setting saves the index.
+practice_add_option(options, weapon, label)
+{
+    options.weapons[options.weapons.size] = weapon;
+    options.labels[options.labels.size] = label;
+}
+
+// keys with gun put in front, for level.customrandomweaponweights: vanilla
+// treasure_chest_chooseweightedrandomweapon gives the first weapon the player can receive.
+practice_box_front(keys, gun)
+{
+    forced = [];
+    forced[0] = gun;
+    foreach(key in keys) forced[forced.size] = key;
+    return forced;
 }
 
 /*##############################################################################

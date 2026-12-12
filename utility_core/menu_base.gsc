@@ -612,9 +612,11 @@ add_cfg_toggle(menu, label, key, on_text, off_text)
 // A setting picked from a page of its own, for long lists such as guns: the row
 // shows the choice and opens the page, which lists names in order (indexes into
 // names, all in index order when undefined) with the choice in yellow. The saved
-// value is the index, so order changes only the page.
-add_cfg_pick_menu(parent, id, label, key, names, order)
+// value is the index, so order changes only the page. A row runs func(key, index),
+// cfg_set_int when undefined.
+add_cfg_pick_menu(parent, id, label, key, names, order, func)
 {
+	if(!isDefined(func)) func = ::cfg_set_int;
 	choice = get_cfg_int(key);
 	if(choice < 0 || choice >= names.size) choice = 0;
 	menu = add_submenu(parent, id, label + ": ^3" + names[choice], label);
@@ -627,14 +629,17 @@ add_cfg_pick_menu(parent, id, label, key, names, order)
 	{
 		text = names[i];
 		if(i == choice) text = "^3" + text;
-		create_option(menu, text, ::cfg_set_int, key, i);
+		create_option(menu, text, func, key, i);
 	}
 }
 
-// A setting that steps through names. The saved value is the index into names.
+// A setting that steps through names. The saved value is the index into names. A
+// saved value past the end (a list built at run time) shows names[0].
 add_cfg_choice(menu, label, key, names)
 {
-	create_option(menu, label + ": ^3" + names[get_cfg_int(key)], ::cfg_increment_int, key, array(0, names.size - 1));
+	index = get_cfg_int(key);
+	if(index >= names.size) index = 0;
+	create_option(menu, label + ": ^3" + names[index], ::cfg_increment_int, key, array(0, names.size - 1));
 }
 
 /*##############################################################################
@@ -644,7 +649,7 @@ add_cfg_choice(menu, label, key, names)
 // redraws the menu.
 cfg_set_int(setting, value)
 {
-    if(isDefined(level.mode_cfg) && isDefined(level.mode_cfg[setting]))
+    if(cfg_mode_owns(setting))
         level.mode_cfg[setting] = value;
     else if(isDefined(level.base_cfg))
         level.base_cfg[setting] = value;
@@ -661,7 +666,7 @@ cfg_set_int(setting, value)
 // Writes the cfg that owns the setting.
 cfg_save(setting)
 {
-    if(isDefined(level.mode_cfg) && isDefined(level.mode_cfg[setting]))
+    if(cfg_mode_owns(setting))
         write_config(level.mode_cfg, level.mode_cfg_str);
     else if(isDefined(level.base_cfg))
         write_config(level.base_cfg, level.base_cfg_str);
@@ -682,6 +687,16 @@ cfg_increment_int(setting, range)
     if(value > range[1]) value = range[0];
     if(value < range[0]) value = range[1];
     self cfg_set_int(setting, value);
+}
+
+// Menu action: the value after the saved one in values, wrapping (and an unknown
+// value going) to the first.
+cfg_step_list(key, values)
+{
+    next = values[0];
+    for(i = 0; i + 1 < values.size; i++)
+        if(values[i] == get_cfg_int(key)) next = values[i + 1];
+    self cfg_set_int(key, next);
 }
 
 // cfg_increment_int for a row that repeats while held, whatever its range.

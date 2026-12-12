@@ -9,6 +9,7 @@
 #include maps\mp\zombies\_zm_powerups;
 #include maps\mp\zm_tomb_dig;
 
+#include scripts\zm\utility_core\basegame;
 #include scripts\zm\utility_core\menu_base;
 #include scripts\zm\utility_core\menu_utility;
 #include scripts\zm\utility_core\saveslots;
@@ -38,7 +39,7 @@ fullgame_initialize()
 	replacefunc( maps\mp\zm_tomb_dig::bonus_points_powerup_override, ::fullgame_bonus_points_powerup_override);
 
 	replacefunc( maps\mp\zombies\_zm_perk_random::get_weighted_random_perk, ::fullgame_get_weighted_random_perk);
-	replacefunc( maps\mp\zm_tomb_quest_crypt::chamber_discs_randomize, ::fullgame_chamber_discs_randomize);
+	replacefunc( maps\mp\zm_tomb_quest_crypt::chamber_discs_randomize, ::shared_chamber_discs_randomize);
 
 	shared_mechz_delay_install();
 
@@ -54,8 +55,6 @@ fullgame_initialize()
 	level.n_disc_scrambles = 0; // First mound opening uses disc_1, each orb step the next
 
 	puzzle_rng_install(PUZZLE_RNG_ICE);
-	// Crazy Place visits of the route, listed in the Crazy Place Walls menu.
-	level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
 	mode_cfg_load("fullgame", fullgame_default_cfg());
 	level.restore_slots = ::fullgame_fill_slots;
 	fullgame_fill_slots(false);
@@ -216,26 +215,7 @@ fullgame_move_start_box( box_loc_val )
 		{
 			start_chest = "bunker_cp_chest";
 		}
-		for(i = 0; i < level.chests.size; i++)
-		{
-			if(level.chests[i].script_noteworthy == start_chest)
-			{
-				desired_chest_index = i;
-				continue;
-			}
-			if(level.chests[i].hidden == 0)
-			{
-				nondesired_chest_index = i;
-			}
-		}
-		if(isdefined(nondesired_chest_index) && nondesired_chest_index < desired_chest_index)
-		{
-			level.chests[nondesired_chest_index] maps\mp\zombies\_zm_magicbox::hide_chest();
-			level.chests[nondesired_chest_index].hidden = 1;
-			level.chests[desired_chest_index].hidden = 0;
-			level.chests[desired_chest_index] maps\mp\zombies\_zm_magicbox::show_chest();
-			level.chest_index = desired_chest_index;
-		}
+		basegame_move_start_box(start_chest, true);
 	}
 }
 
@@ -307,37 +287,31 @@ fullgame_box_hit_options()
 	options = spawnstruct();
 	options.weapons = [];
 	options.labels = [];
-	fullgame_add_box_hit_option(options, "", "random");
-	fullgame_add_box_hit_option(options, "scar_zm", "SCAR-H");
-	fullgame_add_box_hit_option(options, "galil_zm", "Galil");
-	fullgame_add_box_hit_option(options, "ak74u_extclip_zm", "AK74u");
-	fullgame_add_box_hit_option(options, "evoskorpion_zm", "Skorpion EVO");
-	fullgame_add_box_hit_option(options, fullgame_box_mp40(), "MP40"); // mp40_zm only with MP40 No Stock
-	fullgame_add_box_hit_option(options, "pdw57_zm", "PDW-57");
-	fullgame_add_box_hit_option(options, "mg08_zm", "MG08/15");
-	fullgame_add_box_hit_option(options, "hamr_zm", "HAMR");
-	fullgame_add_box_hit_option(options, "type95_zm", "Type 25");
-	fullgame_add_box_hit_option(options, "thompson_zm", "M1927");
-	fullgame_add_box_hit_option(options, "fivesevendw_zm", "Five-seven DW");
-	fullgame_add_box_hit_option(options, "beretta93r_extclip_zm", "B23R");
-	fullgame_add_box_hit_option(options, "kard_zm", "KAP-40");
-	fullgame_add_box_hit_option(options, "qcw05_zm", "Chicom CQB");
-	fullgame_add_box_hit_option(options, "fnfal_zm", "FAL");
-	fullgame_add_box_hit_option(options, "srm1216_zm", "M1216");
-	fullgame_add_box_hit_option(options, "ksg_zm", "KSG");
-	fullgame_add_box_hit_option(options, "dsr50_zm", "DSR 50");
-	fullgame_add_box_hit_option(options, "python_zm", "Python");
-	fullgame_add_box_hit_option(options, "m32_zm", "War Machine");
-	fullgame_add_box_hit_option(options, "ray_gun_zm", "Ray Gun");
-	fullgame_add_box_hit_option(options, "raygun_mark2_zm", "Ray Gun Mark II");
-	fullgame_add_box_hit_option(options, "cymbal_monkey_zm", "Monkey Bombs");
+	practice_add_option(options, "", "random");
+	practice_add_option(options, "scar_zm", "SCAR-H");
+	practice_add_option(options, "galil_zm", "Galil");
+	practice_add_option(options, "ak74u_extclip_zm", "AK74u");
+	practice_add_option(options, "evoskorpion_zm", "Skorpion EVO");
+	practice_add_option(options, fullgame_box_mp40(), "MP40"); // mp40_zm only with MP40 No Stock
+	practice_add_option(options, "pdw57_zm", "PDW-57");
+	practice_add_option(options, "mg08_zm", "MG08/15");
+	practice_add_option(options, "hamr_zm", "HAMR");
+	practice_add_option(options, "type95_zm", "Type 25");
+	practice_add_option(options, "thompson_zm", "M1927");
+	practice_add_option(options, "fivesevendw_zm", "Five-seven DW");
+	practice_add_option(options, "beretta93r_extclip_zm", "B23R");
+	practice_add_option(options, "kard_zm", "KAP-40");
+	practice_add_option(options, "qcw05_zm", "Chicom CQB");
+	practice_add_option(options, "fnfal_zm", "FAL");
+	practice_add_option(options, "srm1216_zm", "M1216");
+	practice_add_option(options, "ksg_zm", "KSG");
+	practice_add_option(options, "dsr50_zm", "DSR 50");
+	practice_add_option(options, "python_zm", "Python");
+	practice_add_option(options, "m32_zm", "War Machine");
+	practice_add_option(options, "ray_gun_zm", "Ray Gun");
+	practice_add_option(options, "raygun_mark2_zm", "Ray Gun Mark II");
+	practice_add_option(options, "cymbal_monkey_zm", "Monkey Bombs");
 	return options;
-}
-
-fullgame_add_box_hit_option(options, weapon, label)
-{
-	options.weapons[options.weapons.size] = weapon;
-	options.labels[options.labels.size] = label;
 }
 
 // Vanilla treasure_chest_chooseweightedrandomweapon calls this once per box hit
@@ -353,11 +327,7 @@ fullgame_box_hit_weights(keys)
 	choice = get_cfg_int("box_hit_" + level.fullgame_box_hits);
 	options = fullgame_box_hit_options();
 	if(choice <= 0 || choice >= options.weapons.size) return keys;
-
-	forced = [];
-	forced[0] = options.weapons[choice];
-	foreach(key in keys) forced[forced.size] = key;
-	return forced;
+	return practice_box_front(keys, options.weapons[choice]);
 }
 
 /*##############################################################################
@@ -991,38 +961,6 @@ fullgame_get_weighted_random_perk(player)
 		i++;
 	}
 	return level._random_perk_machine_perk_list[keys[0]];
-}
-
-// Copy of vanilla chamber_discs_randomize. disc_<n> is four digits, one turn
-// (0-3) per dial, each dial relative to the one before. 0 is random.
-fullgame_chamber_discs_randomize()
-{
-	level.n_disc_scrambles++;
-	scramble = get_cfg_int("disc_" + level.n_disc_scrambles);
-	if(!isDefined(scramble))
-		scramble = 0;
-	discs = getentarray("crypt_puzzle_disc", "script_noteworthy");
-	//MODIFIED: the four dials are the discs with levers (a target). The main
-	// disc may sit anywhere in the array and keeps its position.
-	dials = [];
-	foreach(disc in discs)
-		if(isdefined(disc.target)) dials[dials.size] = disc;
-	//MODIFIED END
-	prev_disc_pos = 0;
-	for( i = 1; i <= dials.size; i++)
-	{
-		if(scramble)
-		{
-			turn = int(scramble / pow( 10, 4 - i )) % 10;
-			dials[i - 1].position = (prev_disc_pos + turn) % 4;
-		}
-		else
-		{
-			dials[i - 1].position = (prev_disc_pos + randomintrange(1, 3)) % 4;
-		}
-		prev_disc_pos = dials[i - 1].position;
-	}
-	maps\mp\zm_tomb_quest_crypt::chamber_discs_move_all_to_position(discs);
 }
 
 /*##############################################################################

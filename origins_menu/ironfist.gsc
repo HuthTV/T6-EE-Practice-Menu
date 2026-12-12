@@ -11,6 +11,7 @@
 #include scripts\zm\origins_menu\segmentutil;
 #include scripts\zm\origins_menu\staffutil;
 #include scripts\zm\origins_menu\puzzlerng;
+#include scripts\zm\origins_menu\storyvo;
 #inline scripts\zm\origins_menu\oprac;
 
 /*##############################################################################
@@ -47,7 +48,6 @@ ironfist_initialize()
     shared_start_time_add("gen5", "release", "release", "28:00", "32:00", 5, "30:00");
     level.start_time_choices = ::ironfist_start_time_choices;
     puzzle_rng_install(PUZZLE_RNG_CHAMBER);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("ironfist", ironfist_default_cfg());
     level.mode.no_slots = true;
     if(get_cfg_int("stg_start") == STG_NO) level.mode_cfg["stg_start"] = STG_YES;
@@ -133,13 +133,7 @@ ironfist_setup()
 // Steps 1 to 3 done, step 4 down to its last Panzer, which lands in front of the player during the held setup.
 ironfist_gen5_ee_steps(spot)
 {
-    shared_setup_trace("EE: waiting all staffs upgraded");
-    flag_wait("ee_all_staffs_upgraded");
-    ironfist_wait_stage("step_2");
-    flag_set("ee_all_staffs_placed");
-    ironfist_wait_stage("step_3");
-    shared_open_ee_hole();
-    ironfist_wait_stage("step_4");
+    shared_ee_steps_to_hole();
     // Seven of the eight killed, none left to spawn: step 4's stage_logic only waits for the fight to end.
     level.ee_mech_zombies_spawned = 8;
     level.ee_mech_zombies_killed = 7;
@@ -191,9 +185,7 @@ ironfist_gen5_panzer_death()
 ironfist_gen5_release()
 {
     self endon("disconnect");
-    release = level.segment.story_release;
-    while(!isdefined(level.flag) || !isdefined(level.flag[release])) wait 0.05;
-    flag_wait(release);
+    shared_wait_story_release();
     level.zombie_total = 0;
     foreach(zombie in getaiarray(level.zombie_team))
         if(isdefined(zombie) && isalive(zombie) && !is_true(zombie.is_mechz)) zombie dodamage(zombie.health + 666, zombie.origin);
@@ -217,43 +209,8 @@ ironfist_gen5_release()
 // Steps 1 to 5, each finished while its vanilla stage is running, then step 6 is left running.
 ironfist_stg_ee_steps()
 {
-    shared_setup_trace("EE: waiting all staffs upgraded");
-    flag_wait("ee_all_staffs_upgraded");
-    ironfist_wait_stage("step_2");
-    flag_set("ee_all_staffs_placed");
-    ironfist_wait_stage("step_3");
-    shared_open_ee_hole();
-    ironfist_wait_stage("step_4");
-    flag_set("ee_mech_zombie_fight_completed");
-    flag_set("ee_quadrotor_disabled");
-    ironfist_wait_stage("step_5");
-    flag_clear("ee_quadrotor_disabled");
-    flag_set("ee_maxis_drone_retrieved");
-    level thread ironfist_remove_biplane();
-    ironfist_wait_stage("step_6");
+    shared_ee_steps_to_drone();
     shared_setup_trace("EE: step 6 running");
-}
-
-ironfist_wait_stage(stage)
-{
-    shared_setup_trace("EE: waiting " + stage);
-    while(!isdefined(level._cur_stage_name) || level._cur_stage_name != stage) wait 0.05;
-}
-
-// Step 5 sends out its zombie blood biplane even with the drone already retrieved. A run has none by this point.
-ironfist_remove_biplane()
-{
-    for(i = 0; i < 100; i++)
-    {
-        biplane = getent("zombie_blood_biplane", "targetname");
-        if(isdefined(biplane))
-        {
-            biplane delete();
-            return;
-        }
-        wait 0.05;
-    }
-    shared_setup_trace("EE: zombie blood biplane not found");
 }
 
 /*##############################################################################
@@ -261,9 +218,7 @@ ironfist_remove_biplane()
 ##############################################################################*/
 ironfist_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        shared_add_location_choice(settings, ironfist_locations());
-        self shared_start_time_menu(settings);
+    settings = self shared_add_mode_settings(root, ironfist_locations());
         round = FIST_ROUND;
         if(ironfist_is_gen5_start()) round = FIST_GEN5_ROUND;
         create_option(settings, "Round: ^3" + round, ::menu_no_action);
@@ -284,14 +239,5 @@ ironfist_default_cfg()
     settings_ar["fist_templar"] = 0; // Templars IV: 0 none, 1 on round 17
     settings_ar["fist_gram"] = 1;    // Gram Moved: 1 at the Wind portal, 0 in hand
     settings_ar = shared_boomhilda_defaults(settings_ar);
-    settings_ar = shared_start_time_defaults(settings_ar);
-    settings_ar = shared_part_defaults(settings_ar);
-    settings_ar = shared_segment_item_defaults(settings_ar);
-    settings_ar["headshot_reward"] = 0;
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, true);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_RANDOM);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_defaults(settings_ar, true, FOOT_RANDOM);
 }

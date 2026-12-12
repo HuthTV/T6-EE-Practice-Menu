@@ -401,6 +401,30 @@ basegame_give_drop( drop )
     powerup thread maps\mp\zombies\_zm_powerups::powerup_timeout();
 }
 
+// Shows the chest named chest_name as the starting box and hides the shown one.
+// With only_if_shown_first the move happens only when the shown chest comes before
+// the chosen one in level.chests.
+basegame_move_start_box(chest_name, only_if_shown_first)
+{
+    desired_chest_index = undefined;
+    shown_chest_index = undefined;
+    for(i = 0; i < level.chests.size; i++)
+    {
+        if(level.chests[i].script_noteworthy == chest_name)
+            desired_chest_index = i;
+        else if(!level.chests[i].hidden)
+            shown_chest_index = i;
+    }
+    if(!isdefined(desired_chest_index) || !isdefined(shown_chest_index)) return;
+    if(only_if_shown_first && shown_chest_index > desired_chest_index) return;
+
+    level.chests[shown_chest_index] maps\mp\zombies\_zm_magicbox::hide_chest();
+    level.chests[shown_chest_index].hidden = 1;
+    level.chests[desired_chest_index].hidden = 0;
+    level.chests[desired_chest_index] maps\mp\zombies\_zm_magicbox::show_chest();
+    level.chest_index = desired_chest_index;
+}
+
 /*##############################################################################
                               Points HUD
 ##############################################################################*/
@@ -426,12 +450,7 @@ basegame_points_hud_monitor()
         if(!isDefined(level.point_based_hud))
         {
             level.point_based_hud = createServerFontString("default", 1.4);
-            level.point_based_hud.alignx = "left";
-            level.point_based_hud.aligny = "middle";
-            level.point_based_hud.horzalign = "right";
-            level.point_based_hud.vertalign = "bottom";
-            level.point_based_hud.x = -170;
-            level.point_based_hud.y = 8;
+            basegame_hud_align(level.point_based_hud, "right", "bottom", "left", "middle", -170, 8);
             level.point_based_hud.alpha = 0.8;
             level.point_based_hud.hidewheninmenu = 0;
             text = "";
@@ -567,23 +586,13 @@ basegame_active_zones_hud_monitor()
             if(!isDefined(hud))
             {
                 hud = createServerFontString("default", 1.2);
-                hud.alignx = "left";
-                hud.aligny = "top";
-                hud.horzalign = "left";
-                hud.vertalign = "middle";
                 // Clear of the timers.
-                hud.x = 100;
-                hud.y = 30;
+                basegame_hud_align(hud, "left", "middle", "left", "top", 100, 30);
                 hud.hidewheninmenu = 1;
                 hud.sort = 1;
 
                 box = createServerIcon("white", 1, 1);
-                box.alignx = "left";
-                box.aligny = "top";
-                box.horzalign = "left";
-                box.vertalign = "middle";
-                box.x = hud.x - ACTIVE_ZONES_BOX_MARGIN;
-                box.y = hud.y - ACTIVE_ZONES_BOX_MARGIN;
+                basegame_hud_align(box, "left", "middle", "left", "top", hud.x - ACTIVE_ZONES_BOX_MARGIN, hud.y - ACTIVE_ZONES_BOX_MARGIN);
                 box.color = (0, 0, 0);
                 box.alpha = ACTIVE_ZONES_BOX_ALPHA;
                 box.hidewheninmenu = 1;
@@ -624,6 +633,23 @@ basegame_plain_zone_name(zone)
         name += token;
     }
     return name;
+}
+
+// The plain name of the zone a spot is in, "no zone" outside every zone.
+basegame_spot_zone_label(origin)
+{
+    zone = maps\mp\zombies\_zm_zonemgr::get_zone_from_position(origin + (0, 0, 32), 1);
+    if(!isdefined(zone)) return "no zone";
+    return basegame_plain_zone_name(zone);
+}
+
+// Menu labels for a list of spots: "random", then (n + separator + zone) for each.
+basegame_spot_labels(spots, separator)
+{
+    labels = array("random");
+    for(i = 0; i < spots.size; i++)
+        labels[labels.size] = (i + 1) + separator + basegame_spot_zone_label(spots[i].origin);
+    return labels;
 }
 
 /*##############################################################################
@@ -1191,40 +1217,59 @@ basegame_counter_health_hud_monitor()
     while(true)
     {
         spawned = get_round_enemy_array().size;
-        if(get_cfg_int("hud_remaning"))
-        {
-            if(!isdefined(level.zombie_counter_hud))
-            {
-                level.zombie_counter_hud = createServerFontString("default", 1.3);
-                level.zombie_counter_hud setpoint("LEFT", "CENTER", 60, 185);
-                level.zombie_counter_hud.label = &"remaining: ^1";
-            }
-            level.zombie_counter_hud setvalue(spawned + level.zombie_total);
-        }
-        else if(isdefined(level.zombie_counter_hud))
-        {
-            level.zombie_counter_hud destroy();
-            level.zombie_counter_hud = undefined;
-        }
-        if(get_cfg_int("hud_spawned"))
-        {
-            if(!isdefined(level.zombie_spawned_hud))
-            {
-                level.zombie_spawned_hud = createServerFontString("default", 1.3);
-                level.zombie_spawned_hud setpoint("LEFT", "CENTER", 60, 200);
-                level.zombie_spawned_hud.label = &"spawned: ^1";
-            }
-            level.zombie_spawned_hud setvalue(spawned);
-        }
-        else if(isdefined(level.zombie_spawned_hud))
-        {
-            level.zombie_spawned_hud destroy();
-            level.zombie_spawned_hud = undefined;
-        }
+        level.zombie_counter_hud = basegame_counter_hud(level.zombie_counter_hud, get_cfg_int("hud_remaning"), 185, &"remaining: ^1", spawned + level.zombie_total);
+        level.zombie_spawned_hud = basegame_counter_hud(level.zombie_spawned_hud, get_cfg_int("hud_spawned"), 200, &"spawned: ^1", spawned);
         foreach(player in get_players())
             player basegame_update_health_bar();
         wait 0.05;
     }
+}
+
+// Creates, updates or destroys one zombie counter and returns it (undefined when off).
+basegame_counter_hud(hud, on, y, label, value)
+{
+    if(!on)
+    {
+        if(isdefined(hud)) hud destroy();
+        return undefined;
+    }
+    if(!isdefined(hud))
+    {
+        hud = createServerFontString("default", 1.3);
+        hud setpoint("LEFT", "CENTER", 60, y);
+        hud.label = label;
+    }
+    hud setvalue(value);
+    return hud;
+}
+
+basegame_hud_align(elem, horzalign, vertalign, alignx, aligny, x, y)
+{
+    elem.horzalign = horzalign;
+    elem.vertalign = vertalign;
+    elem.alignx = alignx;
+    elem.aligny = aligny;
+    elem.x = x;
+    elem.y = y;
+}
+
+// A piece of the health or regen bar, anchored bottom left.
+basegame_left_bar(x, y, sort)
+{
+    elem = newclienthudelem(self);
+    basegame_hud_align(elem, "left", "bottom", "left", "top", x, y);
+    elem.sort = sort;
+    return elem;
+}
+
+// Fill width of a 68-unit bar, at least 1.
+basegame_bar_width(fraction)
+{
+    if(fraction < 0) fraction = 0;
+    if(fraction > 1) fraction = 1;
+    width = int(68 * fraction);
+    if(width < 1) width = 1;
+    return width;
 }
 
 // Health HUD (hud_health): value and bar, with the regen bar below.
@@ -1246,35 +1291,16 @@ basegame_update_health_bar()
     }
     if(!isdefined(self.practice_health_bg))
     {
-        self.practice_health_bg = newclienthudelem(self);
-        self.practice_health_bg.horzalign = "left";
-        self.practice_health_bg.vertalign = "bottom";
-        self.practice_health_bg.alignx = "left";
-        self.practice_health_bg.aligny = "top";
-        self.practice_health_bg.x = -10;
-        self.practice_health_bg.y = -42;
+        self.practice_health_bg = self basegame_left_bar(-10, -42, 1999);
         self.practice_health_bg.color = (0.1, 0.1, 0.1);
         self.practice_health_bg.alpha = 0.8;
-        self.practice_health_bg.sort = 1999;
         self.practice_health_bg setshader("white", 70, 8);
-        self.practice_health_fill = newclienthudelem(self);
-        self.practice_health_fill.horzalign = "left";
-        self.practice_health_fill.vertalign = "bottom";
-        self.practice_health_fill.alignx = "left";
-        self.practice_health_fill.aligny = "top";
-        self.practice_health_fill.x = -9;
-        self.practice_health_fill.y = -41;
-        self.practice_health_fill.sort = 2000;
+        self.practice_health_fill = self basegame_left_bar(-9, -41, 2000);
     }
     if(!isdefined(self.practice_health_value))
     {
         self.practice_health_value = createfontstring("default", 1.4);
-        self.practice_health_value.horzalign = "left";
-        self.practice_health_value.vertalign = "bottom";
-        self.practice_health_value.alignx = "left";
-        self.practice_health_value.aligny = "middle";
-        self.practice_health_value.x = -30;
-        self.practice_health_value.y = -36;
+        basegame_hud_align(self.practice_health_value, "left", "bottom", "left", "middle", -30, -36);
         self.practice_health_value.sort = 2000;
         self.practice_health_value.color = (1, 1, 1);
     }
@@ -1292,11 +1318,7 @@ basegame_update_health_bar()
     fraction = 0;
     if(alive && isdefined(self.maxhealth) && self.maxhealth > 0)
         fraction = self.health / self.maxhealth;
-    if(fraction < 0) fraction = 0;
-    if(fraction > 1) fraction = 1;
-    width = int(68 * fraction);
-    if(width < 1) width = 1;
-    self.practice_health_fill setshader("white", width, 6);
+    self.practice_health_fill setshader("white", basegame_bar_width(fraction), 6);
     self.practice_health_fill.alpha = 0.9;
     if(fraction <= 0) self.practice_health_fill.alpha = 0;
     self.practice_health_fill.color = (1, 1, 1);
@@ -1327,12 +1349,7 @@ basegame_update_zone_hud()
     if(!isdefined(self.practice_zone_hud))
     {
         self.practice_zone_hud = createfontstring("default", 1.3);
-        self.practice_zone_hud.horzalign = "left";
-        self.practice_zone_hud.vertalign = "bottom";
-        self.practice_zone_hud.alignx = "left";
-        self.practice_zone_hud.aligny = "middle";
-        self.practice_zone_hud.x = -30;
-        self.practice_zone_hud.y = -55;
+        basegame_hud_align(self.practice_zone_hud, "left", "bottom", "left", "middle", -30, -55);
         self.practice_zone_hud.sort = 2000;
         self.practice_zone_hud.hidewheninmenu = 1;
     }
@@ -1375,25 +1392,11 @@ basegame_update_regen_bar()
 {
     if(!isdefined(self.practice_regen_bg))
     {
-        self.practice_regen_bg = newclienthudelem(self);
-        self.practice_regen_bg.horzalign = "left";
-        self.practice_regen_bg.vertalign = "bottom";
-        self.practice_regen_bg.alignx = "left";
-        self.practice_regen_bg.aligny = "top";
-        self.practice_regen_bg.x = -10;
-        self.practice_regen_bg.y = -32;
+        self.practice_regen_bg = self basegame_left_bar(-10, -32, 1999);
         self.practice_regen_bg.color = (0.1, 0.1, 0.1);
-        self.practice_regen_bg.sort = 1999;
         self.practice_regen_bg setshader("white", 70, 5);
-        self.practice_regen_fill = newclienthudelem(self);
-        self.practice_regen_fill.horzalign = "left";
-        self.practice_regen_fill.vertalign = "bottom";
-        self.practice_regen_fill.alignx = "left";
-        self.practice_regen_fill.aligny = "top";
-        self.practice_regen_fill.x = -9;
-        self.practice_regen_fill.y = -31;
+        self.practice_regen_fill = self basegame_left_bar(-9, -31, 2000);
         self.practice_regen_fill.color = (0.65, 0.65, 0.65);
-        self.practice_regen_fill.sort = 2000;
     }
     self.practice_regen_bg.x = hud_edge_x("left", -10) + self.practice_hud_shift;
     self.practice_regen_fill.x = hud_edge_x("left", -9) + self.practice_hud_shift;
@@ -1417,12 +1420,8 @@ basegame_update_regen_bar()
     }
     if(delay <= 0) return;
     fraction = (gettime() - self.practice_hurt_time) / delay;
-    if(fraction < 0) fraction = 0;
-    if(fraction > 1) fraction = 1;
-    width = int(68 * fraction);
-    if(width < 1) width = 1;
     self.practice_regen_bg.alpha = 0.8;
-    self.practice_regen_fill setshader("white", width, 3);
+    self.practice_regen_fill setshader("white", basegame_bar_width(fraction), 3);
     if(fraction > 0) self.practice_regen_fill.alpha = 0.9;
 }
 

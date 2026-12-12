@@ -19,7 +19,8 @@
 
 tranzitfullgame_initialize()
 {
-    replacefunc(maps\mp\zombies\_zm_buildables::generate_zombie_buildable_piece, ::tranzitfullgame_generate_zombie_buildable_piece);
+    level.victis_buildable_spawns = ::tranzitfullgame_jetgun_spawns;
+    replacefunc(maps\mp\zombies\_zm_buildables::generate_zombie_buildable_piece, ::victis_generate_zombie_buildable_piece);
     replacefunc(maps\mp\zombies\_zm_ai_avogadro::avogadro_exit, ::tranzitfullgame_avogadro_exit);
     replacefunc(maps\mp\zombies\_zm_ai_avogadro::cloud_update_fx, ::tranzitfullgame_cloud_update_fx);
     tranzit_drops_install();
@@ -123,39 +124,33 @@ tranzitfullgame_box_hit_options()
     options = spawnstruct();
     options.weapons = [];
     options.labels = [];
-    tranzitfullgame_add_box_hit_option(options, "", "random");
-    tranzitfullgame_add_box_hit_option(options, "ray_gun_zm", "Ray Gun");
-    tranzitfullgame_add_box_hit_option(options, "emp_grenade_zm", "EMP Grenade");
-    tranzitfullgame_add_box_hit_option(options, "cymbal_monkey_zm", "Monkey Bombs");
-    tranzitfullgame_add_box_hit_option(options, "m32_zm", "War Machine");
-    tranzitfullgame_add_box_hit_option(options, "usrpg_zm", "RPG");
-    tranzitfullgame_add_box_hit_option(options, "rpd_zm", "RPD");
-    tranzitfullgame_add_box_hit_option(options, "hamr_zm", "HAMR");
-    tranzitfullgame_add_box_hit_option(options, "galil_zm", "Galil");
-    tranzitfullgame_add_box_hit_option(options, "type95_zm", "Type 25");
-    tranzitfullgame_add_box_hit_option(options, "tar21_zm", "MTAR");
-    tranzitfullgame_add_box_hit_option(options, "xm8_zm", "M8A1");
-    tranzitfullgame_add_box_hit_option(options, "saritch_zm", "SMR");
-    tranzitfullgame_add_box_hit_option(options, "fnfal_zm", "FAL");
-    tranzitfullgame_add_box_hit_option(options, "dsr50_zm", "DSR 50");
-    tranzitfullgame_add_box_hit_option(options, "barretm82_zm", "Barrett M82A1");
-    tranzitfullgame_add_box_hit_option(options, "qcw05_zm", "Chicom CQB");
-    tranzitfullgame_add_box_hit_option(options, "saiga12_zm", "S12");
-    tranzitfullgame_add_box_hit_option(options, "srm1216_zm", "M1216");
-    tranzitfullgame_add_box_hit_option(options, "python_zm", "Python");
-    tranzitfullgame_add_box_hit_option(options, "judge_zm", "Executioner");
-    tranzitfullgame_add_box_hit_option(options, "kard_zm", "KAP-40");
-    tranzitfullgame_add_box_hit_option(options, "fiveseven_zm", "Five-seven");
-    tranzitfullgame_add_box_hit_option(options, "fivesevendw_zm", "Five-seven DW");
-    tranzitfullgame_add_box_hit_option(options, "knife_ballistic_zm", "Ballistic Knife");
-    tranzitfullgame_add_box_hit_option(options, "raygun_mark2_zm", "Ray Gun Mark II");
+    practice_add_option(options, "", "random");
+    practice_add_option(options, "ray_gun_zm", "Ray Gun");
+    practice_add_option(options, "emp_grenade_zm", "EMP Grenade");
+    practice_add_option(options, "cymbal_monkey_zm", "Monkey Bombs");
+    practice_add_option(options, "m32_zm", "War Machine");
+    practice_add_option(options, "usrpg_zm", "RPG");
+    practice_add_option(options, "rpd_zm", "RPD");
+    practice_add_option(options, "hamr_zm", "HAMR");
+    practice_add_option(options, "galil_zm", "Galil");
+    practice_add_option(options, "type95_zm", "Type 25");
+    practice_add_option(options, "tar21_zm", "MTAR");
+    practice_add_option(options, "xm8_zm", "M8A1");
+    practice_add_option(options, "saritch_zm", "SMR");
+    practice_add_option(options, "fnfal_zm", "FAL");
+    practice_add_option(options, "dsr50_zm", "DSR 50");
+    practice_add_option(options, "barretm82_zm", "Barrett M82A1");
+    practice_add_option(options, "qcw05_zm", "Chicom CQB");
+    practice_add_option(options, "saiga12_zm", "S12");
+    practice_add_option(options, "srm1216_zm", "M1216");
+    practice_add_option(options, "python_zm", "Python");
+    practice_add_option(options, "judge_zm", "Executioner");
+    practice_add_option(options, "kard_zm", "KAP-40");
+    practice_add_option(options, "fiveseven_zm", "Five-seven");
+    practice_add_option(options, "fivesevendw_zm", "Five-seven DW");
+    practice_add_option(options, "knife_ballistic_zm", "Ballistic Knife");
+    practice_add_option(options, "raygun_mark2_zm", "Ray Gun Mark II");
     return options;
-}
-
-tranzitfullgame_add_box_hit_option(options, weapon, label)
-{
-    options.weapons[options.weapons.size] = weapon;
-    options.labels[options.labels.size] = label;
 }
 
 // The gun set for this hit of the first box, or undefined.
@@ -200,20 +195,11 @@ tranzitfullgame_emps_max_watch()
 tranzitfullgame_jetgun_parts()
 {
     parts = [];
-    parts[0] = tranzitfullgame_jetgun_part("jetgun_wires", "Wires", "p6_zm_buildable_jetgun_wires");
-    parts[1] = tranzitfullgame_jetgun_part("jetgun_engine", "Engine", "p6_zm_buildable_jetgun_engine");
-    parts[2] = tranzitfullgame_jetgun_part("jetgun_gauges", "Gauges", "p6_zm_buildable_jetgun_guages");
-    parts[3] = tranzitfullgame_jetgun_part("jetgun_handles", "Handles", "p6_zm_buildable_jetgun_handles");
+    parts[0] = victis_buildable_part("jetgun_wires", "Wires", "p6_zm_buildable_jetgun_wires");
+    parts[1] = victis_buildable_part("jetgun_engine", "Engine", "p6_zm_buildable_jetgun_engine");
+    parts[2] = victis_buildable_part("jetgun_gauges", "Gauges", "p6_zm_buildable_jetgun_guages");
+    parts[3] = victis_buildable_part("jetgun_handles", "Handles", "p6_zm_buildable_jetgun_handles");
     return parts;
-}
-
-tranzitfullgame_jetgun_part(key, label, model)
-{
-    part = spawnstruct();
-    part.key = key;
-    part.label = label;
-    part.model = model;
-    return part;
 }
 
 // Menu labels for a piece's spots ("random", then "<n>. <zone>"), built once.
@@ -222,19 +208,9 @@ tranzitfullgame_jetgun_spot_labels(part)
     if(!isdefined(level.tranzitfullgame_jetgun_spot_labels)) level.tranzitfullgame_jetgun_spot_labels = [];
     if(isdefined(level.tranzitfullgame_jetgun_spot_labels[part.key])) return level.tranzitfullgame_jetgun_spot_labels[part.key];
 
-    labels = array("random");
-    spots = getstructarray("jetgun_zm_" + part.model, "targetname");
-    for(i = 0; i < spots.size; i++)
-        labels[labels.size] = (i + 1) + ". " + tranzitfullgame_spot_zone_name(spots[i].origin);
+    labels = basegame_spot_labels(getstructarray("jetgun_zm_" + part.model, "targetname"), ". ");
     level.tranzitfullgame_jetgun_spot_labels[part.key] = labels;
     return labels;
-}
-
-tranzitfullgame_spot_zone_name(origin)
-{
-    zone = maps\mp\zombies\_zm_zonemgr::get_zone_from_position(origin + (0, 0, 32), 1);
-    if(!isdefined(zone)) return "no zone";
-    return basegame_plain_zone_name(zone);
 }
 
 // The spawn structs a piece may use: all of them (random), or only the one its
@@ -260,49 +236,6 @@ tranzitfullgame_jetgun_spawns(buildablename, modelname, spawns)
         return array(spawns[value - 1]);
     }
     return spawns;
-}
-
-// OVERRIDE: maps\mp\zombies\_zm_buildables::generate_zombie_buildable_piece
-tranzitfullgame_generate_zombie_buildable_piece( buildablename, modelname, radius, height, drop_offset, hud_icon, onpickup, ondrop, use_spawn_num, part_name, can_reuse, client_field_state, buildable_slot )
-{
-    precachemodel( modelname );
-
-    if ( isdefined( hud_icon ) )
-        precacheshader( hud_icon );
-
-    piece = spawnstruct();
-    buildable_pieces = [];
-    buildable_pieces_structs = getstructarray( buildablename + "_" + modelname, "targetname" );
-
-    foreach ( index, struct in buildable_pieces_structs )
-    {
-        buildable_pieces[index] = struct;
-        buildable_pieces[index].hasspawned = 0;
-    }
-
-    //MODIFIED: a Jet Gun Parts setting leaves only its chosen spawn
-    piece.spawns = tranzitfullgame_jetgun_spawns( buildablename, modelname, buildable_pieces );
-    //MODIFIED END
-    piece.buildablename = buildablename;
-    piece.modelname = modelname;
-    piece.hud_icon = hud_icon;
-    piece.radius = radius;
-    piece.height = height;
-    piece.part_name = part_name;
-    piece.can_reuse = can_reuse;
-    piece.drop_offset = drop_offset;
-    piece.max_instances = 256;
-
-    if ( isdefined( buildable_slot ) )
-        piece.buildable_slot = buildable_slot;
-    else
-        piece.buildable_slot = 0;
-
-    piece.onpickup = onpickup;
-    piece.ondrop = ondrop;
-    piece.use_spawn_num = use_spawn_num;
-    piece.client_field_state = client_field_state;
-    return piece;
 }
 
 /*##############################################################################

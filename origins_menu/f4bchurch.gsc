@@ -31,7 +31,6 @@
 #define F4BCHURCH_ROUND        9
 #define F4BCHURCH_TRIO_CYCLE   5      // round 8's trio, Freya's hatch
 #define F4BCHURCH_SCORE        10000  // as Panzer Start
-#define F4BCHURCH_BOX_SOULS    30     // vanilla box_footprint_think
 #define F4BCHURCH_ROBOT_SNAP_MS 5000  // as Panzer Start
 #define F4BCHURCH_PLANE_SPAWN  "7:20" // an F4B run's round 7 end, when the plane spawns
 
@@ -40,7 +39,6 @@ f4bchurch_initialize()
     // The clock starts at the eject, at a time computed from Freya's walk (the entry only gives the release condition).
     shared_start_time_add("release", "release", "", "5:30", "10:30", 5, "7:45");
     puzzle_rng_install(PUZZLE_RNG_ICE);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("f4bchurch", f4bchurch_default_cfg());
     shared_segment_install(f4bchurch_segment());
     // No Gen 6 skip at setup: Templars come on round 10 unless the player does it.
@@ -86,11 +84,12 @@ f4bchurch_segment()
 
 f4bchurch_setup()
 {
-    // Read the church box before the fill deletes it.
-    box = f4bchurch_church_box();
+    // Read the church box before the fill deletes it. The church box (the one nearest Gen 6) is the soul box nearest
+    // Freya's left foot.
+    box = shared_nearest_soul_box(F4BCHURCH_FOOT);
     if(isdefined(box))
     {
-        level.f4bchurch_spot = f4bchurch_box_node(box.origin);
+        level.f4bchurch_spot = shared_soul_box_node(box.origin);
         level.f4bchurch_angles = (0, vectortoangles(box.origin - level.f4bchurch_spot)[1], 0);
         level.segment.spots = shared_start_spots(level.f4bchurch_spot, level.f4bchurch_angles, level.f4bchurch_spot, level.f4bchurch_angles);
         shared_setup_trace("church soul box at " + box.origin + ", spot " + level.f4bchurch_spot);
@@ -127,12 +126,6 @@ f4bchurch_eject_seconds()
     return shared_robot_cycle_start_ms(F4BCHURCH_TRIO_CYCLE, true) / 1000.0 + F4BCHURCH_FOOT_OFFSET + F4B_EXIT_DELAY;
 }
 
-f4bchurch_eject_time_text()
-{
-    seconds = f4bchurch_eject_seconds();
-    return practice_seconds_to_time_text(int(seconds)) + "." + int((seconds - int(seconds)) * 10 + 0.5) % 10;
-}
-
 /*##############################################################################
                               Map state
 ##############################################################################*/
@@ -145,20 +138,7 @@ f4bchurch_get_parts()
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_master");
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "lower_staff");
 
-    // Taking a crystal deletes its model: let the native plinth watcher store it first.
-    plinth = getent("crystal_plinth4", "targetname");
-    while(!isDefined(plinth.v_staff)) wait 0.05;
-    foreach(name in array("upper_staff", "middle_staff", "lower_staff"))
-        self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", name);
-    self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "gem");
-    foreach(name in array("upper_staff", "middle_staff", "lower_staff"))
-    {
-        self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", name);
-        // Out of vanilla's dig list, so a snow dig cannot turn it up again.
-        if(!isdefined(level.ice_staff_pieces)) continue;
-        foreach(piece in arraycopy(level.ice_staff_pieces))
-            if(isdefined(piece.piecename) && piece.piecename == name) arrayremovevalue(level.ice_staff_pieces, piece);
-    }
+    self shared_give_wind_ice_parts(array("upper_staff", "middle_staff", "lower_staff"));
     if(get_cfg_int("r2l"))
         self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_lightning", "upper_staff");
     self shared_give_collected_items();
@@ -170,45 +150,12 @@ f4bchurch_generators()
     shared_power_generators(array("start_bunker", "tank_trench", "mid_trench", "nml_right", "nml_left"));
 }
 
-// The church box (the one nearest Gen 6) is the soul box nearest Freya's left foot.
-f4bchurch_church_box()
-{
-    best = undefined;
-    foreach(ent in getentarray("foot_box", "script_noteworthy"))
-        if(!isdefined(best) || distancesquared(ent.origin, F4BCHURCH_FOOT) < distancesquared(best.origin, F4BCHURCH_FOOT)) best = ent;
-    return best;
-}
-
-// The nearest path node at least 64 units from the box, else a spot above it.
-f4bchurch_box_node(origin)
-{
-    nodes = getnodesinradiussorted(origin, 256, 64, 128, "pathnodes");
-    if(!nodes.size) nodes = getnodesinradiussorted(origin, 512, 64, 128, "pathnodes");
-    if(nodes.size) return nodes[0].origin;
-    return origin + (0, 0, 40);
-}
-
-// Every soul box full, one frame apart. Vanilla box_footprint_think counts one soul per notify and finishes at
-// F4BCHURCH_BOX_SOULS, so one notify after one short of it runs the box's own completion (removal, challenge stat,
-// VO). A full box finishes natively (rise, stat, Richtofen's line, deleted) about 5 s later: before the release.
+// Every soul box full before the release.
 f4bchurch_fill_boxes()
 {
     boxes = getentarray("foot_box", "script_noteworthy");
-    foreach(box in boxes)
-    {
-        box.n_souls_absorbed = F4BCHURCH_BOX_SOULS - 1;
-        box notify("soul_absorbed", self);
-        wait 0.05;
-    }
-    for(t = 0; t < 200 && f4bchurch_box_remaining(boxes); t++) wait 0.05;
+    self shared_fill_soul_boxes(boxes);
     shared_setup_trace(boxes.size + " soul boxes filled");
-}
-
-f4bchurch_box_remaining(boxes)
-{
-    foreach(box in boxes)
-        if(isdefined(box)) return true;
-    return false;
 }
 
 /*##############################################################################
@@ -217,14 +164,12 @@ f4bchurch_box_remaining(boxes)
 f4bchurch_build_menu(root)
 {
     settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        create_option(settings, "Start Time: ^3" + f4bchurch_eject_time_text() + " ^7(eject)", ::menu_no_action);
+        create_option(settings, "Start Time: ^3" + shared_clock_tenths_text(f4bchurch_eject_seconds()) + " ^7(eject)", ::menu_no_action);
         add_cfg_choice(settings, "Primary Weapon", "f4b_weapon", array("MP40", "SCAR", "Mk II"));
         create_option(settings, "Zombies Left: ^3" + get_cfg_int("church_left"), ::cfg_increment_int, "church_left", array(1, 5));
         create_option(settings, "Gen 4, Gen 5, Mound, Church: ^3full", ::menu_no_action);
         add_cfg_toggle(settings, "Early Gram", "early_gram");
-        add_cfg_toggle(settings, "R2L Route", "r2l");
-        // Cycle 1 Foot picks the second bunker door: only R2L has a choice.
-        if(get_cfg_int("r2l")) add_cfg_choice(settings, "Cycle 1 Foot", "trench_path", array("random", "Gen 2", "Gen 3"));
+        shared_add_r2l_rows(settings);
 
     self shared_build_categories(root);
     add_cfg_toggle("loadout", "Claymore", "clay");
@@ -250,11 +195,5 @@ f4bchurch_default_cfg()
     settings_ar = shared_plane_defaults(settings_ar);
     // The Wind disc collected, the Lightning one not (as Panzer Start's every start but Gen 5).
     settings_ar["vinyl_air"] = shared_part_collected_value("vinyl_air");
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, false);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
-    settings_ar = shared_disc_defaults(settings_ar, 1);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_tail_defaults(settings_ar, false, FOOT_LEFT, 1);
 }

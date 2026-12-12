@@ -257,8 +257,6 @@ split_names
 split_next
 split_row
 split_running
-split_segment_hud
-split_segment_start
 split_shown
 springpad_angles
 springpad_hand
@@ -293,6 +291,7 @@ unitrigger_debug_huds
 upgrade_mauser
 use_exit
 victis_box_due
+victis_buildable_spawns
 victis_fridge_default
 victis_fridge_list
 victis_fridge_shown
@@ -2090,6 +2089,7 @@ uri
 url
 us
 use
+usr
 utc
 utf
 uv

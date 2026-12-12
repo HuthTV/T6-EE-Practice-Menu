@@ -39,7 +39,6 @@ preice_initialize()
     // Start Time on the Ice craft, every 5 seconds.
     shared_start_time_add("craft", "craft", "craft", ICE_CRAFT_MIN, ICE_CRAFT_MAX, 5, ICE_CRAFT_DEFAULT);
     puzzle_rng_install(PUZZLE_RNG_ICE);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("preice", preice_default_cfg());
     // Crazy Place Walls: the Ice gem visit is behind, so
     // visits start at 2 (Ice code).
@@ -195,17 +194,7 @@ preice_auto_round_end()
     wait get_cfg_int("auto_round_end_delay");
 
     if(get_cfg_int("auto_round_end") && level.round_number == 10)
-    {
-        zombies = getaiarray("axis");
-        if(isDefined(zombies))
-        {
-            for(i = 0; i < zombies.size; i++)
-            {
-                if(isDefined(zombies[i]))
-                    zombies[i] dodamage(zombies[i].health + 666, zombies[i].origin);
-            }
-        }
-    }
+        shared_kill_zombies("axis");
 }
 
 /*##############################################################################
@@ -213,15 +202,10 @@ preice_auto_round_end()
 ##############################################################################*/
 preice_build_menu(root)
 {
-    settings = add_submenu(root, "mapsettings", "Settings", level.mode.label);
-        shared_add_location_choice(settings, preice_locations());
-        self shared_start_time_menu(settings);
-        add_cfg_toggle(settings, "R2L Route", "r2l");
-        // Cycle 1 Foot picks the second bunker door: only R2L has a choice.
-        if(get_cfg_int("r2l")) add_cfg_choice(settings, "Cycle 1 Foot", "trench_path", array("random", "Gen 2", "Gen 3"));
+    settings = self shared_add_mode_settings(root, preice_locations());
+        shared_add_r2l_rows(settings);
         add_cfg_toggle(settings, "Gram", "early_gram", "^2in hand", "^3placed");
-        add_cfg_toggle(settings, "Auto Round End", "auto_round_end");
-        if(get_cfg_int("auto_round_end")) create_option(settings, "Auto End Delay: ^3" + get_cfg_int("auto_round_end_delay") + "s", ::cfg_increment_int, "auto_round_end_delay", array(1, 10));
+        shared_add_auto_round_end_rows(settings);
 
     self shared_build_categories(root);
     self shared_add_item_rows("loadout");
@@ -243,22 +227,12 @@ preice_default_cfg()
     settings_ar = shared_plane_defaults(settings_ar, 1);
     settings_ar["r2l"] = 1;
     settings_ar["mp40_tile_clue"] = 1;
-    settings_ar = shared_start_time_defaults(settings_ar);
     settings_ar["last_disc"] = 0;
     settings_ar["skip_first_disc"] = 0;
-    settings_ar = shared_part_defaults(settings_ar);
-    settings_ar = shared_segment_item_defaults(settings_ar);
-    settings_ar["headshot_reward"] = 0;
     settings_ar["early_gram"] = 1;
     settings_ar["auto_round_end"] = 1;       // kill round 10's zombies after the Ice craft
     settings_ar["auto_round_end_delay"] = 5; // seconds after the craft, 1 to 10
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, false);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_LEFT);
-    settings_ar = shared_disc_defaults(settings_ar, 1);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_defaults(settings_ar, false, FOOT_LEFT, 1);
 }
 
 // Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.

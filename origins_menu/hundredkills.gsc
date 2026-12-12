@@ -44,7 +44,6 @@ hundredkills_initialize()
     // The default is an estimate.
     shared_start_time_add("release", "release", "release", "31:00", "35:00", 5, "33:00");
     puzzle_rng_install(PUZZLE_RNG_CHAMBER);
-    level.puzzle_rng_visit_labels = puzzle_rng_route_visit_labels();
     mode_cfg_load("hundredkills", hundredkills_default_cfg());
     level.mode.no_slots = true;
     // The STG is always acquired here: a saved "no" loads as plain.
@@ -135,56 +134,13 @@ hundredkills_set_wind_portal_spot()
 // drone pickup of step 5 clears it again.
 hundredkills_complete_ee_steps()
 {
-    // Step 1: set by the fourth upgraded staff (staff_charger_check).
-    shared_setup_trace("EE: waiting all staffs upgraded");
-    flag_wait("ee_all_staffs_upgraded");
-    // Step 2: the staffs placed in the robot heads. They stay in their chargers.
-    hundredkills_wait_stage("step_2");
-    flag_set("ee_all_staffs_placed");
-    // Step 3: the fire link opened the hole (watch_for_triple_attack).
-    hundredkills_wait_stage("step_3");
-    shared_open_ee_hole();
-    // Step 4: the fight is won before the drone reaches the hole, so the stage
-    // spawns no Panzers.
-    hundredkills_wait_stage("step_4");
-    flag_set("ee_mech_zombie_fight_completed");
-    flag_set("ee_quadrotor_disabled");
-    // Step 5: the drone taken back from the pilot (quadrotor_pickup_think).
-    hundredkills_wait_stage("step_5");
-    flag_clear("ee_quadrotor_disabled");
-    flag_set("ee_maxis_drone_retrieved");
-    level thread hundredkills_remove_biplane();
+    shared_ee_steps_to_drone();
     // Step 6: the upgraded Iron Fist, already in hand (segment.punch_element).
-    hundredkills_wait_stage("step_6");
     flag_set("ee_all_players_upgraded_punch");
     // Step 7 is the segment: its soul portal opens with all four staffs in place.
-    hundredkills_wait_stage("step_7");
+    shared_ee_wait_stage("step_7");
     flag_wait("ee_sam_portal_active");
     shared_setup_trace("EE: soul portal open");
-}
-
-// Each stage's init_stage names it in level._cur_stage_name.
-hundredkills_wait_stage(stage)
-{
-    shared_setup_trace("EE: waiting " + stage);
-    while(!isdefined(level._cur_stage_name) || level._cur_stage_name != stage) wait 0.05;
-}
-
-// Deletes step 5's zombie blood biplane (spawn_zombie_blood_plane), which it
-// sends even with the drone retrieved. A run has no biplane at this point.
-hundredkills_remove_biplane()
-{
-    for(i = 0; i < 100; i++)
-    {
-        biplane = getent("zombie_blood_biplane", "targetname");
-        if(isdefined(biplane))
-        {
-            biplane delete();
-            return;
-        }
-        wait 0.05;
-    }
-    shared_setup_trace("EE: zombie blood biplane not found");
 }
 
 /*##############################################################################
@@ -219,16 +175,7 @@ hundredkills_default_cfg()
     settings_ar["stg_start"] = STG_PAPPED; // STG_YES or STG_PAPPED.
     settings_ar["kills_templar"] = KILLS_TEMPLAR_NONE; // Templars: 0 none, 1 round 16, 2 round 17, 3 random.
     settings_ar = shared_boomhilda_defaults(settings_ar);
-    settings_ar = shared_start_time_defaults(settings_ar);
-    settings_ar = shared_part_defaults(settings_ar);
     // Every disc and Maxis part collected, the drone crafted and in hand. No
     // drone setting: step 8 needs it.
-    settings_ar = shared_segment_item_defaults(settings_ar);
-    settings_ar["headshot_reward"] = 0;
-
-    settings_ar = shared_schedule_defaults(settings_ar);
-    settings_ar = shared_relay_defaults(settings_ar, true);
-    settings_ar = shared_robot_defaults(settings_ar, FOOT_RANDOM);
-    settings_ar = puzzle_rng_defaults(settings_ar);
-    return settings_ar;
+    return shared_segment_defaults(settings_ar, true, FOOT_RANDOM);
 }

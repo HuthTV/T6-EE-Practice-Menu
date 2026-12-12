@@ -15,8 +15,6 @@
 //   - one row per split reached, with the run time (game_time_string) it was
 //     reached at
 //   - a live row below them for the next split
-//   - a segment timer at the top, shown from the first split that starts a
-//     segment and restarted by each one (none if no split passes starts_segment)
 // With clock_start, the run clock starts at the first split: clock_start sets
 // level.game_start_time, then the live row appears. Without it, the run clock
 // is already running and the live row starts at once.
@@ -31,8 +29,17 @@ practice_splits_start(labels, first, clock_start)
     if(!isdefined(clock_start)) level thread practice_split_live_row();
 }
 
+// The map's split_labels as HUD row labels, each wrapped in "^3" ... " ^7".
+practice_split_labels()
+{
+    labels = [];
+    foreach(label in level.practice_map.split_labels)
+        labels[labels.size] = "^3" + label + " ^7";
+    return labels;
+}
+
 // Records split index (into labels) at the current run time.
-practice_split(index, starts_segment)
+practice_split(index)
 {
     first = !isdefined(level.split_running);
     if(first && isdefined(level.split_clock_start)) [[ level.split_clock_start ]]();
@@ -40,29 +47,33 @@ practice_split(index, starts_segment)
     // A split hidden in the Timer menu gets no row (split_shown).
     if(split_shown(index))
     {
-        hud = createServerFontString("default", 1.4);
-        hud.sort = 2000;
-        hud.hidewheninmenu = 0;
-        hud hud_set_point("TOPLEFT", "TOPLEFT", -63, 75 + level.split_row * 16);
-        hud setTextUnlimited(level.split_labels[index] + game_time_string());
-        timer_main_hud(hud);
+        practice_split_row_hud(level.split_labels[index], level.split_row);
         level.split_row++;
     }
     level.split_next = index + 1;
 
-    if(is_true(starts_segment))
-    {
-        if(!isdefined(level.split_segment_hud))
-        {
-            level.split_segment_hud = createServerFontString("default", 1.3);
-            level.split_segment_hud setpoint("CENTER", "TOP", 0, 0);
-            level.split_segment_hud.sort = 2000;
-            timer_segment_hud(level.split_segment_hud);
-        }
-        level.split_segment_start = gettime();
-        level.split_segment_hud settimerup(0);
-    }
     if(first) level thread practice_split_live_row();
+}
+
+// A recorded split row: label and the current run time, at row (0 is the top row).
+practice_split_row_hud(label, row)
+{
+    hud = createServerFontString("default", 1.4);
+    hud.sort = 2000;
+    hud.hidewheninmenu = 0;
+    hud hud_set_point("TOPLEFT", "TOPLEFT", -63, 75 + row * 16);
+    hud setTextUnlimited(label + game_time_string());
+    timer_main_hud(hud);
+}
+
+// The live row's HUD, before its first place and text.
+practice_split_live_hud()
+{
+    hud = createServerFontString("default", 1.4);
+    hud.sort = 2000;
+    hud.hidewheninmenu = 0;
+    timer_main_hud(hud);
+    return hud;
 }
 
 // Live time for the next split, one row below the last recorded split. Gone
@@ -70,10 +81,7 @@ practice_split(index, starts_segment)
 practice_split_live_row()
 {
     level endon("end_game");
-    level.split_running = createServerFontString("default", 1.4);
-    level.split_running.sort = 2000;
-    level.split_running.hidewheninmenu = 0;
-    timer_main_hud(level.split_running);
+    level.split_running = practice_split_live_hud();
     while(level.split_next < level.split_labels.size)
     {
         level.split_running hud_set_point("TOPLEFT", "TOPLEFT", -63, 75 + level.split_row * 16);
@@ -83,13 +91,11 @@ practice_split_live_row()
     level.split_running destroy();
 }
 
-// Freezes the timers at game end.
+// Removes the live row at game end.
 practice_splits_end()
 {
     level waittill("end_game");
     if(isdefined(level.split_running)) level.split_running destroy();
-    if(!isdefined(level.split_segment_start)) return;
-    level.split_segment_hud setTextUnlimited(game_time_string(1, gettime() - level.split_segment_start));
 }
 
 /*##############################################################################
@@ -103,29 +109,77 @@ practice_splits_end()
 //
 // Read it as: "presets from 6:00 to 12:00, every 5 seconds, 8:00 by default".
 // The saved "start_time" setting is a preset number, not a time.
+//
+// A start time entry (level.start_time here, each of Origins' level.start_times)
+// saves <cfg>_time (the preset number), custom_<cfg>, custom_<cfg>_minutes and
+// custom_<cfg>_seconds. The core entry's cfg is "start".
 
 practice_start_time_setup(label, first_time, last_time, step_seconds, default_time)
+{
+    level.start_time = practice_start_time_entry_create("start", first_time, last_time, step_seconds, default_time);
+    level.start_time.label = label;
+}
+
+// A start time entry: presets from first_time to last_time every step_seconds, default_time by default.
+practice_start_time_entry_create(cfg, first_time, last_time, step_seconds, default_time)
 {
     first_seconds = practice_time_text_to_seconds(first_time);
     last_seconds = practice_time_text_to_seconds(last_time);
 
-    level.start_time = spawnstruct();
-    level.start_time.label = label;
-    level.start_time.first_seconds = first_seconds;
-    level.start_time.step_seconds = step_seconds;
-    level.start_time.preset_count = int((last_seconds - first_seconds) / step_seconds) + 1;
-    level.start_time.default_seconds = practice_time_text_to_seconds(default_time);
+    entry = spawnstruct();
+    entry.cfg = cfg;
+    entry.first_seconds = first_seconds;
+    entry.step_seconds = step_seconds;
+    entry.preset_count = int((last_seconds - first_seconds) / step_seconds) + 1;
+    entry.default_seconds = practice_time_text_to_seconds(default_time);
+    return entry;
+}
+
+// The preset number of the entry's default time.
+practice_start_time_default_preset(entry)
+{
+    return int((entry.default_seconds - entry.first_seconds) / entry.step_seconds);
+}
+
+// Adds the entry's start time settings to a mode's default cfg.
+practice_start_time_entry_defaults(settings_ar, entry)
+{
+    settings_ar[entry.cfg + "_time"] = practice_start_time_default_preset(entry);
+    settings_ar["custom_" + entry.cfg] = 0;
+    settings_ar["custom_" + entry.cfg + "_minutes"] = int(entry.default_seconds / 60);
+    settings_ar["custom_" + entry.cfg + "_seconds"] = entry.default_seconds % 60;
+    return settings_ar;
+}
+
+// The entry's saved preset in seconds, its default for a preset out of range.
+practice_start_time_preset_seconds(entry)
+{
+    preset = get_cfg_int(entry.cfg + "_time");
+    if(preset < 0 || preset >= entry.preset_count) return entry.default_seconds; // Hand-edited cfg.
+    return entry.first_seconds + preset * entry.step_seconds;
+}
+
+// Menu action body: turns the entry's custom time off and moves to the next
+// preset, back to the first after the last.
+practice_start_time_step_preset(entry)
+{
+    level.mode_cfg["custom_" + entry.cfg] = 0;
+    self cfg_increment_int(entry.cfg + "_time", array(0, entry.preset_count - 1));
+}
+
+// Turns on the entry's custom time at minutes:seconds, saves and refreshes the menu.
+practice_start_time_set_custom(entry, minutes, seconds)
+{
+    level.mode_cfg["custom_" + entry.cfg] = 1;
+    level.mode_cfg["custom_" + entry.cfg + "_minutes"] = minutes;
+    level.mode_cfg["custom_" + entry.cfg + "_seconds"] = seconds;
+    self mode_cfg_write_refresh();
 }
 
 // Adds the start time settings to a mode's default cfg.
 practice_start_time_defaults(settings_ar)
 {
-    default_seconds = level.start_time.default_seconds;
-    settings_ar["start_time"] = int((default_seconds - level.start_time.first_seconds) / level.start_time.step_seconds);
-    settings_ar["custom_start"] = 0;
-    settings_ar["custom_start_minutes"] = int(default_seconds / 60);
-    settings_ar["custom_start_seconds"] = default_seconds % 60;
-    return settings_ar;
+    return practice_start_time_entry_defaults(settings_ar, level.start_time);
 }
 
 // The start time the player picked, in seconds.
@@ -142,9 +196,7 @@ practice_start_time_seconds()
         return minutes * 60 + seconds;
     }
 
-    preset = get_cfg_int("start_time");
-    if(preset < 0 || preset >= level.start_time.preset_count) return default_seconds; // Hand-edited cfg.
-    return level.start_time.first_seconds + preset * level.start_time.step_seconds;
+    return practice_start_time_preset_seconds(level.start_time);
 }
 
 // Adds "<label>" and its Custom submenu to a mode's settings menu.
@@ -188,10 +240,7 @@ practice_time_say_command(message)
         if(isDefined(level.practice_map.set_start_time)) done = self [[ level.practice_map.set_start_time ]](minutes, seconds);
         else if(isDefined(level.start_time))
         {
-            level.mode_cfg["custom_start"] = 1;
-            level.mode_cfg["custom_start_minutes"] = minutes;
-            level.mode_cfg["custom_start_seconds"] = seconds;
-            self mode_cfg_write_refresh();
+            self practice_start_time_set_custom(level.start_time, minutes, seconds);
             done = true;
         }
     }
@@ -204,8 +253,7 @@ practice_time_say_command(message)
 // the first after the last.
 practice_start_time_next_preset()
 {
-    level.mode_cfg["custom_start"] = 0;
-    self cfg_increment_int("start_time", array(0, level.start_time.preset_count - 1));
+    self practice_start_time_step_preset(level.start_time);
 }
 
 // A start time with no presets: Start Minutes and Seconds rows between two limits.
