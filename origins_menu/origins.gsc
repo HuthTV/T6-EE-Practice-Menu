@@ -43,7 +43,7 @@ shared_practice_map()
     map.open_doors_extra = ::shared_open_tank_zones;
     map.hud_left_shift = ::shared_tablet_shift;
     map.oopa_hud_spot = ::shared_r2l_hud_spot;
-    map.repeat_funcs = array(::shared_custom_minute_step, ::shared_custom_second_step, ::shared_next_round_zombies); // rows that repeat while frag is held
+    map.repeat_funcs = array(::shared_custom_minute_step, ::shared_custom_second_step, ::shared_next_round_zombies, ::shared_next_round_kills, ::shared_plane_spawn_step); // rows that repeat while frag is held
     map.oopa_hud_spot_label = "R2L";
     return map;
 }
@@ -77,7 +77,7 @@ shared_map_active()
     return is_classic();
 }
 
-// OOPA Countdown spot for the R2L trick: in zone_bunker_6, or out of bounds in
+// OOPA Tick spot for the R2L trick: in zone_bunker_6, or out of bounds in
 // zone_bunker_tank_b, until trig_zone_bunker_6 fires (activate_zone_bunker_6_tank set).
 shared_r2l_hud_spot()
 {
@@ -117,11 +117,12 @@ shared_build_cheats(cheats)
 		create_option(gems, "Ice", ::shared_give_gem, ICE);
 }
 
-// Voice Lines root menu, every mode: the mode's Quote Skip Lock (requested with shared_add_quote_lock_row
-// while the mode builds, this runs after), Samantha Promises and the Story VO HUD (same setting as in HUD).
+// Voice Lines submenu of core's Practice Aids (menu id "aids"), every mode: the mode's Quote Skip Lock
+// (requested with shared_add_quote_lock_row while the mode builds, this runs after), Samantha Promises and the
+// Story VO HUD (same setting as in HUD). root is unused.
 shared_build_voice_menu(root)
 {
-	voice = add_submenu(root, "voicelines", "Voice Lines");
+	voice = add_submenu("aids", "voicelines", "Voice Lines");
 		if(isdefined(level.shared_quote_lock_row))
 		{
 			if(level.shared_quote_lock_row) add_cfg_choice(voice, "Quote Skip Lock", "quote_lock", array("none", "partial"));
@@ -135,7 +136,7 @@ shared_build_voice_menu(root)
 
 shared_base_cfg_defaults(settings_ar)
 {
-    settings_ar["hud_oopa"] = 2; // OOPA Countdown: R2L only
+    settings_ar["hud_oopa"] = 2; // OOPA Tick: R2L only
     settings_ar["hud_story_vo"] = STORY_HUD_OFF; // Story VO and clue panels
     settings_ar["sam_promises"] = 0; // Samantha's 20% promise conversations on zombie blood
     return settings_ar;

@@ -16,7 +16,7 @@
 /*##############################################################################
                               Segment setup
 ##############################################################################*/
-// Ice placed with "Ice prefills" souls, Wind with none, Gen4 relay solved, the
+// Ice and Wind placed with their souls rows (default Ice 17, Wind full), Gen4 relay solved, the
 // gramophone at the open Lightning portal. Start Location (fire_spawn): fire kills
 // enter, in the Lightning tunnel about to go in for the Crazy Place kills, or
 // torches, in the Crazy Place with the kills done, about to leave through the open
@@ -80,8 +80,8 @@ postfire_setup()
     // The gramophone goes to the Lightning portal, torches with the Ice exit open
     // too (the Wind exit stays enabled after its portal closed).
     self shared_portals_begin(LIGHTNING, torches, false, ICE);
-    self shared_complete_staff(ICE, shared_ice_souls());
-    self shared_complete_staff(WIND, 0);
+    self shared_complete_staff(ICE, shared_staff_souls(ICE));
+    self shared_complete_staff(WIND, shared_staff_souls(WIND));
     self shared_craft_and_take_staff(FIRE);
     if(torches)
     {
@@ -105,7 +105,8 @@ postfire_build_menu(root)
 {
     self shared_add_mode_settings(root, postfire_locations());
     self shared_add_loadout_rows(root);
-    shared_add_ice_souls_row("puzzles");
+    shared_add_staff_souls_row("loadout", ICE);
+    shared_add_staff_souls_row("loadout", WIND);
     add_cfg_toggle("special_ai", "Trio Skip", "trioskip");
     self shared_build_segment_menus(false, true);
 }
@@ -117,7 +118,8 @@ postfire_default_cfg()
     settings_ar["fire_spawn"] = postfire_locations().default_value; // Start Location (POSTFIRE_LOC_*).
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
-    settings_ar["ice_souls"] = 0;  // "Ice prefills" (0 to ICE_SOULS_MAX).
+    settings_ar["ice_souls"] = 17; // Placed staffs' souls, 0 to STAFF_SOULS_FULL.
+    settings_ar["wind_souls"] = STAFF_SOULS_FULL;
     settings_ar["skip_first_disc"] = 0;
     settings_ar["trioskip"] = 0; // 1: non-standard "No trios" robot timing.
     return shared_segment_defaults(settings_ar, true, FOOT_LEFT, 3);

@@ -31,7 +31,7 @@
 //   open_doors()               replaces the core Open Doors
 //   open_doors_extra()         extra step inside the core Open Doors (self = player)
 //   oopa_tick()                each out-of-playable-area check (self = player)
-//   oopa_hud_spot()            where the OOPA Countdown shows, e.g. a trick (self = player)
+//   oopa_hud_spot()            where the OOPA Tick shows, e.g. a trick (self = player)
 //   oopa_hud_spot_label        name of its "only" choice in the HUD menu, like "R2L only"
 //   hud_left_shift()           x offset for the left HUD (zone, HP) (self = player)
 //   run()                      map-wide threads, started with the core HUDs
@@ -138,7 +138,7 @@ basegame_player_spawned_monitor()
 }
 
 /*##############################################################################
-                              Follow Throws (Cheats)
+                              Follow Throws (Practice Aids)
 ##############################################################################*/
 // Follow Throws (follow_throws, applies at once): the player rides every grenade they throw
 // and is put back where they threw it from. Claymores and the Sliquifier also notify
@@ -356,11 +356,11 @@ basegame_default_cfg()
     settings_ar["hud_speed"] = 1;
     settings_ar["hud_unitrigger"] = 0;
     settings_ar["hud_active_zones"] = 0;
-    settings_ar["hud_oopa"] = 1; // OOPA Countdown: 0 off, 1 on, 2 the map's spot only
+    settings_ar["hud_oopa"] = 1; // OOPA Tick: 0 off, 1 on, 2 the map's spot only
     settings_ar["show_identifier"] = 1; // Plutonium's session identifier and script hashes
     settings_ar["menu_key"] = 0; // Opens the menu with melee: 0 special grenade, 1 dpad slot 1 (the shield)
     settings_ar["infinite_ammo"] = 0; // Cheats: reserve ammo, grenades, claymores and the shield never run out
-    settings_ar["follow_throws"] = 0; // Cheats: ride every thrown grenade, then back to the throw spot
+    settings_ar["follow_throws"] = 0; // Practice Aids: ride every thrown grenade, then back to the throw spot
     settings_ar["player_character"] = 0; // Host: 0 as vanilla picks (row reads random), else 1 + the characterindex
     for(i = 2; i <= 4; i++)
         settings_ar["player_character_" + i] = 0; // Co-op clients by player slot, same values
@@ -858,7 +858,7 @@ basegame_out_of_playable_area()
 	return !self maps\mp\zombies\_zm::in_life_brush() && (self maps\mp\zombies\_zm::in_kill_brush() || !self maps\mp\zombies\_zm::in_enabled_playable_area());
 }
 
-// OOPA Countdown (hud_oopa): a bar filling from each out-of-playable-area check
+// OOPA Tick (hud_oopa): a bar filling from each out-of-playable-area check
 // to the next, framed red once a check caught the player out. 1: while the player is
 // out of the playable area, or at the map's spot. 2: only at the map's spot
 // (practice_map oopa_hud_spot). No bar before the first check (phased modes
@@ -921,7 +921,7 @@ basegame_player_out_of_playable_area_monitor()
 	//MODIFIED END
 	while(true)
 	{
-		//MODIFIED: the OOPA Countdown times from each check and shows its result
+		//MODIFIED: the OOPA Tick times from each check and shows its result
 		self.practice_oopa_tick = gettime();
 		self.practice_oopa_failing = self basegame_out_of_playable_area();
 		if(isdefined(level.practice_map.oopa_tick)) self [[ level.practice_map.oopa_tick ]]();
@@ -936,7 +936,7 @@ basegame_player_out_of_playable_area_monitor()
 			aligned = self basegame_oopa_wait(aligned); //MODIFIED: real-run timing when phased
 			continue;
 		}
-		//MODIFIED: vanilla's condition, shared with the OOPA Countdown
+		//MODIFIED: vanilla's condition, shared with the OOPA Tick
 		if(self basegame_out_of_playable_area())
 		//MODIFIED END
 		{

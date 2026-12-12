@@ -224,7 +224,7 @@ preice_default_cfg()
     settings_ar["peek_code"] = 0; // 1: view the Ice code before the mound opens
     settings_ar["dt_start"] = 0;
     settings_ar["trench_path"] = 0; // 0 random, 1 gen2, 2 gen3
-    settings_ar = shared_plane_defaults(settings_ar, 1);
+    settings_ar = shared_plane_defaults(settings_ar, 0); // Plane flying, its part not collected.
     settings_ar["r2l"] = 1;
     settings_ar["mp40_tile_clue"] = 1;
     settings_ar["last_disc"] = 0;

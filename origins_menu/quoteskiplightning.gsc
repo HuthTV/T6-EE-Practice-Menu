@@ -113,7 +113,7 @@ quoteskiplightning_build_menu(root)
     shared_add_stg_choice("loadout");
     self shared_boomhilda_menu("loadout");
     self shared_add_item_rows("loadout");
-    shared_add_ice_souls_row("puzzles");
+    shared_add_ice_souls_row("loadout");
     add_cfg_toggle("special_ai", "Trio Skip", "trioskip");
     self shared_build_segment_menus(false, true);
 }

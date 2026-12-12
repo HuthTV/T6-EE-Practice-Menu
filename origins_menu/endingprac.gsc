@@ -19,14 +19,19 @@
 ##############################################################################*/
 // All four staffs upgraded, every generator captured, the Maxis drone crafted.
 // Round 15 or 16 with the chosen zombies left. Start Locations:
-//   Gen 5    before the fire link, the robots walk a three robot round
+//   Mound    as Gen 5, on the Mound, a little earlier
+//   Gen 5    before the fire link, the robot cycle under way at the start time
+//            mid-walk, the next a three robot round
 //   eject    ejected from Odin's head onto the Rain fire hatch foot, EE hole open
-//   upgrade  Staff kills in the Crazy Place, Fire and Lightning upgraded staffs
-//            in their chargers with no souls
-//   leave    Crazy Place leave, every staff charged, Fire staff in hand, at the exit
+//   upgrade  Staff kills in the Crazy Place, every staff in its charger: Ice, Wind
+//            and Fire with their souls rows (default Ice and Wind full, Fire none),
+//            Lightning with none
+//   leave    Crazy Place leave, every staff charged, Fire staff carried, Boomhilda
+//            in hand, at the exit
 
 #define ENDING_GEN5_ORIGIN  (-2618.15, 547.033, 213.615) // Gen 5 start, facing the generator.
 #define ENDING_GEN5_ANGLES  (0, 180, 0)
+#define ENDING_MOUND_ORIGIN (139, 234, 320) // Mound start, facing the Gen 5 start spot.
 // Rain fire hatch feet, where the head eject lands the player.
 #define ENDING_FOOT_LEFT_ORIGIN   (-1621.96, 655.648, 273.856)
 #define ENDING_FOOT_RIGHT_ORIGIN  (-2494, -358.133, 303.68)
@@ -36,6 +41,7 @@
 #define ENDING_SPAWN_EXIT  2
 #define ENDING_SPAWN_STAFF_KILLS  3
 #define ENDING_SPAWN_LEAVE        4
+#define ENDING_SPAWN_MOUND        5
 #define ENDING_STAFF_KILLS_ORIGIN (9705, -8654, -420) // Staff kills start, faces the exit portal.
 #define ENDING_SCORE       100000
 // Eject start: run clock at the head exit press for the fast and slow foot. Robot
@@ -43,6 +49,9 @@
 #define ENDING_EJECT_FAST  "30:17"
 #define ENDING_EJECT_SLOW  "30:21"
 #define ENDING_EJECT_CYCLE 15
+// Robot walk lengths: a single cycle, and what a trio adds (shared_robot_cycle_start_ms).
+#define ENDING_WALK_MS       116850
+#define ENDING_TRIO_EXTRA_MS 9900
 // zombie_powerup_drop_increment for the ending (drops are zombie blood until the
 // drone is retrieved, see endingprac_get_next_powerup).
 #define ENDING_DROP_INCREMENT  7414.44
@@ -56,6 +65,11 @@ endingprac_initialize()
     shared_start_time_add("button", "button", "button", "28:00", "30:30", 5, "29:00");
     shared_start_time_add("foot1", "foot", "Odin foot 1st", "28:00", "30:30", 5, "29:00");
     shared_start_time_add("foot2", "foot", "Odin foot 2nd", "28:00", "30:30", 5, "29:00");
+    // Mound: the same four, 10 s earlier by default (the run from the Mound to Gen 5).
+    shared_start_time_add("mound_release", "release", "release", "28:00", "30:30", 5, "28:50");
+    shared_start_time_add("mound_button", "button", "button", "28:00", "30:30", 5, "28:50");
+    shared_start_time_add("mound_foot1", "foot", "Odin foot 1st", "28:00", "30:30", 5, "28:50");
+    shared_start_time_add("mound_foot2", "foot", "Odin foot 2nd", "28:00", "30:30", 5, "28:50");
     // Crazy Place entries: Staff kills at release, Crazy Place leave on leaving
     // through the exit. Defaults are estimates.
     shared_start_time_add("staff_kills", "release", "release", "26:30", "28:30", 5, "27:30");
@@ -138,14 +152,22 @@ endingprac_setup()
         self shared_portals_begin(WIND, false, false);
     else
         flag_set("segment_portals_open");
-    // Staff kills: Ice and Wind charged, Fire and Lightning in their chargers
-    // with no souls.
-    souls = 20;
-    if(spawn == ENDING_SPAWN_STAFF_KILLS) souls = 0;
-    self shared_complete_staff(ICE, 20);
-    self shared_complete_staff(WIND, 20);
-    self shared_complete_staff(FIRE, souls);
-    self shared_complete_staff(LIGHTNING, souls);
+    // Every staff charged, except Staff kills: Ice, Wind and Fire from their souls
+    // rows, Lightning with no souls.
+    if(spawn == ENDING_SPAWN_STAFF_KILLS)
+    {
+        self shared_complete_staff(ICE, shared_staff_souls(ICE));
+        self shared_complete_staff(WIND, shared_staff_souls(WIND));
+        self shared_complete_staff(FIRE, shared_staff_souls(FIRE));
+        self shared_complete_staff(LIGHTNING, 0);
+    }
+    else
+    {
+        self shared_complete_staff(ICE, 20);
+        self shared_complete_staff(WIND, 20);
+        self shared_complete_staff(FIRE, 20);
+        self shared_complete_staff(LIGHTNING, 20);
+    }
     self shared_portals_wait();
     self maps\mp\zombies\_zm_weap_beacon::player_give_beacon();
     if(spawn == ENDING_SPAWN_STAFF_KILLS)
@@ -158,13 +180,103 @@ endingprac_setup()
     else
         self shared_take_upgraded_staff(FIRE);
     if(spawn == ENDING_SPAWN_LEAVE)
+    {
         level.segment.spots = shared_chamber_exit_spots(endingprac_exit_element());
+        // The Fire staff carried, Boomhilda in hand, as a run walks out
+        if(self hasweapon("c96_upgraded_zm")) self switchtoweaponimmediate("c96_upgraded_zm");
+    }
 
-    // Gen 5 and eject: EE step 2 (staffs placed in the robot heads) is done. The
-    // Crazy Place starts precede it: the head pedestals rise once every staff is
-    // upgraded and the player places the staffs.
-    if(!endingprac_in_chamber()) flag_set("ee_all_staffs_placed");
+    // Gen 5, Mound and eject: EE step 2 (staffs placed in the robot heads) is done.
+    // The Crazy Place starts precede it: the head pedestals rise once every staff
+    // is upgraded and the player places the staffs. Gen 5 and Mound set it as
+    // their robots start.
+    if(spawn == ENDING_SPAWN_GEN5 || spawn == ENDING_SPAWN_MOUND)
+        endingprac_robots_in_progress();
+    else if(!endingprac_in_chamber())
+        flag_set("ee_all_staffs_placed");
     if(spawn == ENDING_SPAWN_HEAD) shared_open_ee_hole();
+}
+
+// Gen 5 and Mound: the robot cycle under way at the start time walks from the
+// held setup, which ends when it is as far into its walk as at the start time
+// less the 500 ms before release. Cycle ENDING_EJECT_CYCLE is the Rain Fire
+// trio and the start round's one: the single before it walks as a single, and
+// EE step 2 is set once it has begun. A start time between two walks leaves the
+// robots to endingprac_start_robots. Only the release entries: the other clock
+// starts set the clock later, so endingprac_start_robots schedules from release.
+endingprac_robots_in_progress()
+{
+    if(shared_start_time_entry().condition != "release")
+    {
+        flag_set("ee_all_staffs_placed");
+        return;
+    }
+    start_ms = int(shared_start_time_seconds() * 1000);
+    cycle = shared_robot_first_cycle(start_ms / 1000.0, true) - 1;
+    if(cycle < 1)
+    {
+        flag_set("ee_all_staffs_placed");
+        return;
+    }
+    trio = cycle == ROUND12_TRIO_CYCLE || cycle >= ENDING_EJECT_CYCLE;
+    cycle_ms = shared_robot_cycle_start_ms(cycle, true);
+    into_ms = start_ms - cycle_ms;
+    walk_ms = ENDING_WALK_MS;
+    if(trio) walk_ms += ENDING_TRIO_EXTRA_MS;
+    if(into_ms >= walk_ms)
+    {
+        flag_set("ee_all_staffs_placed");
+        return;
+    }
+
+    // Every other release gate first, so the release follows the walk.
+    while(!(flag("segment_round_ready") && flag("segment_panzer_ready") && flag("shared_tank_setup_done")) && !flag("segment_ready")) wait 0.05;
+    if(flag("segment_ready"))
+    {
+        // Released on the setup deadline: endingprac_start_robots schedules them.
+        flag_set("ee_all_staffs_placed");
+        return;
+    }
+
+    level.segment_next_robot_cycle = cycle;
+    level.segment_robot_wait = 0;
+    level.segment_three_robot_round = 12;
+    // A single: the start round's trio is still to come (cycle ENDING_EJECT_CYCLE).
+    if(!trio) level.segment_three_robot_round = level.segment.round;
+    if(trio) flag_set("ee_all_staffs_placed");
+    level.endingprac_cycle = cycle;
+    level.endingprac_trio = trio;
+    level.endingprac_into_ms = into_ms;
+    level.endingprac_cycle_start = gettime() - into_ms; // game time the cycle would have started
+    shared_setup_trace("robot cycle " + cycle + " walks from setup, " + into_ms + " ms in at the start time");
+    flag_set("start_robots");
+    if(!trio)
+    {
+        wait 0.05;
+        while(!isdefined(level.robot_cycle) || level.robot_cycle < cycle) wait 0.05;
+        flag_set("ee_all_staffs_placed");
+    }
+    while(gettime() - level.endingprac_cycle_start < into_ms - 500) wait 0.05;
+}
+
+// Release of a walk started in setup: the cycle display line at the cycle's
+// start time, and how far the walk is against the start time.
+endingprac_robots_release()
+{
+    if(!isdefined(level.endingprac_cycle)) return;
+    shared_setup_trace("robot cycle " + level.endingprac_cycle + " at release " + (gettime() - level.endingprac_cycle_start) + " ms in, start time " + level.endingprac_into_ms + " ms in");
+    robot = "Trios";
+    if(!level.endingprac_trio)
+    {
+        names = array("Odin", "Thor", "Freya");
+        for(id = 0; id < 3; id++)
+        {
+            ai = getent("giant_robot_walker_" + id, "targetname");
+            if(isdefined(ai) && is_true(ai.is_walking)) robot = names[id];
+        }
+    }
+    cycle_ms = shared_robot_cycle_start_ms(level.endingprac_cycle, true);
+    shared_robot_projected_cycle_report(level.endingprac_cycle, "Start", cycle_ms, robot);
 }
 
 /*##############################################################################
@@ -177,12 +289,17 @@ endingprac_place_player()
     level.mechz_should_drop_powerup = 1;
     level.zombie_vars["zombie_powerup_drop_increment"] = ENDING_DROP_INCREMENT;
     endingprac_start_robots();
+    endingprac_robots_release();
 
     switch(get_cfg_int("ending_spawn"))
     {
         case ENDING_SPAWN_GEN5:
             self setorigin(ENDING_GEN5_ORIGIN);
             self setplayerangles(ENDING_GEN5_ANGLES);
+            break;
+        case ENDING_SPAWN_MOUND:
+            self setorigin(ENDING_MOUND_ORIGIN);
+            self setplayerangles((0, vectortoangles(ENDING_GEN5_ORIGIN - ENDING_MOUND_ORIGIN)[1], 0));
             break;
         case ENDING_SPAWN_HEAD:
             self endingprac_eject_from_head();
@@ -217,10 +334,11 @@ endingprac_eject_from_head()
 // Robots walk from release whatever starts the run clock (a foot or the button
 // needs them walking): the first cycle starts at once, scheduled on the chosen
 // Start Time. Eject: none, shared_start_clock schedules the next cycle from the
-// eject clock.
+// eject clock. Gen 5 and Mound: none when a walk started in setup.
 endingprac_start_robots()
 {
     if(get_cfg_int("ending_spawn") == ENDING_SPAWN_HEAD) return;
+    if(flag("start_robots")) return;
     shared_robot_schedule(shared_start_time_seconds(), true);
     level.segment_robot_wait = 0;
     flag_set("start_robots");
@@ -239,9 +357,10 @@ endingprac_forced_start_time()
     return undefined;
 }
 
-// level.start_time_choices: Gen 5 and Exit pick from the four fire link entries.
+// level.start_time_choices: Gen 5 and Mound pick from their four fire link entries.
 endingprac_start_time_choices()
 {
+    if(get_cfg_int("ending_spawn") == ENDING_SPAWN_MOUND) return array("mound_release", "mound_button", "mound_foot1", "mound_foot2");
     return array("release", "button", "foot1", "foot2");
 }
 
@@ -286,6 +405,12 @@ endingprac_build_menu(root)
     shared_add_stg_choice("loadout");
     self shared_boomhilda_menu("loadout");
     add_cfg_toggle("loadout", "Maxis Drone", "maxis_drone_crafted", "^2crafted", "^3not crafted");
+    if(get_cfg_int("ending_spawn") == ENDING_SPAWN_STAFF_KILLS)
+    {
+        shared_add_staff_souls_row("loadout", ICE);
+        shared_add_staff_souls_row("loadout", WIND);
+        shared_add_staff_souls_row("loadout", FIRE);
+    }
     shared_add_quote_lock_row("puzzles", true);
     self shared_build_ai_menus(false);
 }
@@ -307,6 +432,9 @@ endingprac_default_cfg()
     settings_ar = shared_segment_item_defaults(settings_ar);
     settings_ar["maxis_drone_crafted"] = 1;
     settings_ar["headshot_reward"] = 0;
+    settings_ar["ice_souls"] = STAFF_SOULS_FULL; // Staff kills: placed staffs' souls, 0 to STAFF_SOULS_FULL.
+    settings_ar["wind_souls"] = STAFF_SOULS_FULL;
+    settings_ar["fire_souls"] = 0;
 
     settings_ar = shared_schedule_defaults(settings_ar);
     settings_ar = shared_relay_defaults(settings_ar, true);
@@ -317,5 +445,5 @@ endingprac_default_cfg()
 // Start Location (its Settings row and its tag in Practice Modes): cfg key, values and labels in row order, default.
 endingprac_locations()
 {
-    return mode_location_info("ending_spawn", array(ENDING_SPAWN_GEN5, ENDING_SPAWN_HEAD, ENDING_SPAWN_STAFF_KILLS, ENDING_SPAWN_LEAVE), array("Gen 5", "eject", "upgrade", "leave"), ENDING_SPAWN_HEAD);
+    return mode_location_info("ending_spawn", array(ENDING_SPAWN_MOUND, ENDING_SPAWN_GEN5, ENDING_SPAWN_HEAD, ENDING_SPAWN_STAFF_KILLS, ENDING_SPAWN_LEAVE), array("Mound", "Gen 5", "eject", "upgrade", "leave"), ENDING_SPAWN_HEAD);
 }

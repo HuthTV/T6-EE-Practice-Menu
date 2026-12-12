@@ -16,7 +16,8 @@
 /*##############################################################################
                               Segment setup
 ##############################################################################*/
-// Ice and Wind filled with souls, Fire with none, every Lightning piece collected,
+// Ice, Wind and Fire placed with their souls rows (default Ice and Wind full, Fire
+// none), every Lightning piece collected,
 // every Lightning relay solved, the gramophone at the Lightning portal and the
 // chosen number of zombies left. The tank finishes its setup trips at the church.
 // Start spots: Craft faces the Lightning staff, Exit is the Lightning Crazy Place
@@ -74,9 +75,9 @@ prelightning_setup()
 {
     self shared_staff_setup_start();
     self shared_portals_begin(LIGHTNING, level.segment.use_exit, false);
-    self shared_complete_staff(ICE, 20);
-    self shared_complete_staff(WIND, 20);
-    self shared_complete_staff(FIRE, 0);
+    self shared_complete_staff(ICE, shared_staff_souls(ICE));
+    self shared_complete_staff(WIND, shared_staff_souls(WIND));
+    self shared_complete_staff(FIRE, shared_staff_souls(FIRE));
     self shared_get_staff_pieces(LIGHTNING);
     self shared_portals_wait();
 }
@@ -90,6 +91,9 @@ prelightning_build_menu(root)
         create_option(settings, "Zombies Left: ^3" + shared_zombies_left_text("lightning_zombies"), ::cfg_increment_int, "lightning_zombies", array(0, 24));
 
     self shared_add_loadout_rows(root);
+    shared_add_staff_souls_row("loadout", ICE);
+    shared_add_staff_souls_row("loadout", WIND);
+    shared_add_staff_souls_row("loadout", FIRE);
     add_cfg_toggle("special_ai", "Trio Skip", "trioskip");
     // Disc Turn is for the Craft start: Exit keeps the normal scramble, STG
     // leaves the dials as scrambled.
@@ -104,6 +108,9 @@ prelightning_default_cfg()
     settings_ar["lightning_spawn"] = prelightning_locations().default_value; // Start Location (PRELIGHTNING_LOC_*).
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
+    settings_ar["ice_souls"] = STAFF_SOULS_FULL; // Placed staffs' souls, 0 to STAFF_SOULS_FULL.
+    settings_ar["wind_souls"] = STAFF_SOULS_FULL;
+    settings_ar["fire_souls"] = 0;
     settings_ar["lightning_zombies"] = 0; // Zombies left in round 14, 0 the full round.
     settings_ar["skip_first_disc"] = 0;
     settings_ar["last_disc"] = 0; // Craft start disc turn: 0 random, 1 = 0 turns, 2 = 1 turn...

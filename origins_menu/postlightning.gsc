@@ -16,7 +16,8 @@
 /*##############################################################################
                               Segment setup
 ##############################################################################*/
-// Ice and Wind filled with souls, Fire with none, the gramophone at the Lightning
+// Ice, Wind and Fire placed with their souls rows (default Ice and Wind full, Fire
+// none), the gramophone at the Lightning
 // portal, every Lightning relay solved. Start Location (lightning_spawn): piano,
 // in the Lightning tunnel with the chosen zombies left in round 14, about to go
 // through the portal for the piano, or exit, the piano solved and round 15
@@ -100,9 +101,9 @@ postlightning_setup()
     exit = postlightning_is_exit_start();
     // The gramophone at the Lightning portal, Exit with the chosen exit open too.
     self shared_portals_begin(LIGHTNING, exit, false, postlightning_exit_element());
-    self shared_complete_staff(ICE, 20);
-    self shared_complete_staff(WIND, 20);
-    self shared_complete_staff(FIRE, 0);
+    self shared_complete_staff(ICE, shared_staff_souls(ICE));
+    self shared_complete_staff(WIND, shared_staff_souls(WIND));
+    self shared_complete_staff(FIRE, shared_staff_souls(FIRE));
     self shared_craft_and_take_staff(LIGHTNING);
     if(exit)
     {
@@ -131,6 +132,9 @@ postlightning_build_menu(root)
             create_option(settings, "Zombies Left: ^3" + shared_zombies_left_text("lightning_zombies"), ::cfg_increment_int, "lightning_zombies", array(0, 24));
 
     self shared_add_loadout_rows(root);
+    shared_add_staff_souls_row("loadout", ICE);
+    shared_add_staff_souls_row("loadout", WIND);
+    shared_add_staff_souls_row("loadout", FIRE);
     add_cfg_toggle("special_ai", "Trio Skip", "trioskip");
     self shared_build_segment_menus(false, true);
 }
@@ -143,6 +147,9 @@ postlightning_default_cfg()
     settings_ar["lightning_exit"] = 0; // Exit start's exit: 0 Lightning, 1 Wind.
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
+    settings_ar["ice_souls"] = STAFF_SOULS_FULL; // Placed staffs' souls, 0 to STAFF_SOULS_FULL.
+    settings_ar["wind_souls"] = STAFF_SOULS_FULL;
+    settings_ar["fire_souls"] = 0;
     settings_ar["lightning_zombies"] = 0; // Zombies left in round 14, 0 the full round.
     settings_ar["skip_first_disc"] = 0;
     settings_ar["trioskip"] = 0; // 1: non-standard "No trios" robot timing.

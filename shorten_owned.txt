@@ -47,6 +47,10 @@ docks_souls
 drone_on_table
 drone_option
 early_teleport
+endingprac_cycle
+endingprac_cycle_start
+endingprac_into_ms
+endingprac_trio
 excluded_doors
 exit_angles
 exit_origin
@@ -99,6 +103,7 @@ mode_cfg_loaded
 mode_cfg_str
 mode_dvar
 mode_location_saved
+mode_reset_default
 n_disc_scrambles
 n_templar_rounds
 no_slots
@@ -200,6 +205,7 @@ segment_setup_staffs
 segment_start_seconds
 segment_start_time
 segment_three_robot_round
+segment_timer_portal
 set_start_time
 setup_fire_crystal
 setup_fire_crystal_ready
@@ -830,6 +836,7 @@ deg
 del
 dem
 der
+det
 dev
 df
 df0
@@ -1156,6 +1163,7 @@ gl
 gl_
 gm
 gme
+gms
 gn
 go
 go1
@@ -1728,6 +1736,7 @@ psr
 pss
 pt
 ptr
+pts
 pu
 pub
 put
@@ -1760,6 +1769,7 @@ r
 r0
 r1
 r2
+r2l
 r3
 r4
 r5

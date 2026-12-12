@@ -602,7 +602,11 @@ shared_set_round(target_round, remaining_zombies)
     // A fresh target round keeps its own.
     first_live_round = target_round;
     if(isdefined(remaining_zombies)) first_live_round++;
-    shared_schedule_catch_up(level.panzer_schedule, first_live_round);
+    // A partly played round keeps a Panzer due at the mode's spot (panzer_spot_wave):
+    // it came in that round and waits there alive (shared_panzer_flow).
+    panzer_live_round = first_live_round;
+    if(isdefined(level.segment) && isdefined(level.segment.panzer_spot_wave)) panzer_live_round = target_round;
+    shared_schedule_catch_up(level.panzer_schedule, panzer_live_round);
     shared_schedule_catch_up(level.templar_schedule, first_live_round);
 
     practice_set_round(target_round, remaining_zombies);
@@ -789,20 +793,34 @@ shared_segment_timer(start_split, clock_start)
     }
 }
 
-// Ending segment is timed from the fire link.
+// Ending segment is timed from the fire link, or from a portal entry (segment.segment_timer_portal).
 shared_segment_ending_timer()
 {
     level.timer_segment_paused = true;
     timer_segment_refresh();
-    flag_wait("fire_link_enabled");
+    if(isdefined(level.segment) && is_true(level.segment.segment_timer_portal)) shared_wait_portal_enter();
+    else flag_wait("fire_link_enabled");
     level.timer_segment_paused = undefined;
     timer_segment_refresh();
     level.segment_start_time = gettime();
     level.timer["segment"] settimerup(0);
 }
 
+// Until a player starts a portal teleport into the Crazy Place.
+shared_wait_portal_enter()
+{
+    level endon("end_game");
+    while(true)
+    {
+        foreach(player in get_players())
+            if(is_true(player.teleporting) && !player maps\mp\zm_tomb_chamber::is_player_in_chamber()) return;
+        wait 0.05;
+    }
+}
+
 // Starts the run clock and its live row, once: at the first split or when the
-// start condition is met. The segment timer waits for a craft or the fire link.
+// start condition is met. The segment timer waits for a craft, the fire link or
+// a portal entry (segment.segment_timer_portal).
 shared_segment_clock_go()
 {
     if(level.segment_clock_started) return;
@@ -863,24 +881,37 @@ shared_plane_defaults(settings_ar, shot)
 
 shared_add_plane_spawn_row(menu)
 {
-    create_option(menu, "Plane Spawn: " + shared_plane_spawn_text(), ::cfg_increment_int, "plane_spawn", array(PLANE_SPAWN_RANDOM, PLANE_SPAWN_MAX));
+    create_option(menu, "Plane Spawn: " + shared_plane_spawn_text(), ::shared_plane_spawn_step);
 }
 
-// Plane Spawn row value: the random range, or the set time and its offset from the base.
+// Seconds the set Plane Spawn is past the base, or undefined for the base plus the poll's random.
+shared_plane_spawn_offset()
+{
+    value = get_cfg_int("plane_spawn");
+    if(value < 1 || value > PLANE_SPAWN_MAX) return undefined;
+    if(value < PLANE_SPAWN_ZERO) return 0;
+    return value - PLANE_SPAWN_ZERO;
+}
+
+// Menu action for Plane Spawn: random, then the base and each second later, back to random after the last.
+shared_plane_spawn_step()
+{
+    self.menu.step_repeats = true;
+    offset = shared_plane_spawn_offset();
+    value = PLANE_SPAWN_ZERO;
+    if(isdefined(offset)) value = PLANE_SPAWN_ZERO + offset + 1;
+    if(value > PLANE_SPAWN_MAX) value = PLANE_SPAWN_RANDOM;
+    self cfg_set_int("plane_spawn", value);
+}
+
+// Plane Spawn row value: the base and the poll's random, or the set time and its offset from the base.
 shared_plane_spawn_text()
 {
     base = practice_time_text_to_seconds(level.segment.plane_spawn_base);
-    value = get_cfg_int("plane_spawn");
-    if(value < 1 || value > PLANE_SPAWN_MAX)
-        return "^3random ^7(" + practice_seconds_to_time_text(base - PLANE_SPAWN_SPAN) + "-" + practice_seconds_to_time_text(base + PLANE_SPAWN_SPAN) + ")";
-    offset = value - PLANE_SPAWN_ZERO;
-    sign = "+";
-    if(offset < 0)
-    {
-        sign = "-";
-        offset = 0 - offset;
-    }
-    return "^3" + practice_seconds_to_time_text(base + value - PLANE_SPAWN_ZERO) + " ^7(" + sign + offset + "s)";
+    offset = shared_plane_spawn_offset();
+    if(!isdefined(offset))
+        return "^3random ^7(" + practice_seconds_to_time_text(base) + " +0-" + int(PLANE_SPAWN_POLL_MS / 1000) + "s)";
+    return "^3" + practice_seconds_to_time_text(base + offset) + " ^7(+" + offset + "s)";
 }
 
 // At load: picks the Plane Spawn time. The plane waits for shared_plane_presync instead of a round change
@@ -889,12 +920,12 @@ shared_plane_sync_install()
 {
     flag_init("shared_plane_go");
     flag_clear("shared_plane_go");
-    base_ms = practice_time_text_to_seconds(level.segment.plane_spawn_base) * 1000;
-    value = get_cfg_int("plane_spawn");
-    if(value < 1 || value > PLANE_SPAWN_MAX)
-        level.shared_plane_spawn_ms = base_ms + randomintrange(0 - PLANE_SPAWN_SPAN * 1000, PLANE_SPAWN_SPAN * 1000 + 1);
+    level.shared_plane_spawn_ms = practice_time_text_to_seconds(level.segment.plane_spawn_base) * 1000;
+    offset = shared_plane_spawn_offset();
+    if(isdefined(offset))
+        level.shared_plane_spawn_ms += offset * 1000;
     else
-        level.shared_plane_spawn_ms = base_ms + (value - PLANE_SPAWN_ZERO) * 1000;
+        level.shared_plane_spawn_ms += randomintrange(0, PLANE_SPAWN_POLL_MS + 1);
     level thread shared_plane_correct();
 }
 
@@ -936,8 +967,7 @@ shared_plane_spawn_on_clock()
 
 // Once the run clock runs and both the plane and the run's plane are past the lead-in, the gap is how far the plane
 // is from where it should be on the loop. It catches up (PLANE_FAST_MPH) or falls back (PLANE_SLOW_MPH), whichever is
-// quicker, then flies on at its path's speed. Every lap after, at biplane_loop, it is checked again and nudged when
-// more than PLANE_TOLERANCE_MS off (a speed change mid-loop can leave a lap short).
+// quicker, then flies on at its path's speed. Its loop then stays lined up.
 shared_plane_correct()
 {
     level endon("end_game");
@@ -955,15 +985,6 @@ shared_plane_correct()
     shared_setup_trace("plane " + shared_plane_wrap(target - flown) + " ms behind the run's plane");
     plane shared_plane_shift(shared_plane_wrap(target - flown), 50);
     level.shared_plane_synced = true; // lined up: the Plane Cycle Display shows from here
-
-    // biplane_loop is the loop's start: the run's plane is wrap(target - lead) past it.
-    while(true)
-    {
-        plane shared_plane_wait_loop_node();
-        target = gettime() - level.game_start_time - level.shared_plane_spawn_ms;
-        if(target < PLANE_LEAD_MS) continue;
-        plane shared_plane_shift(shared_plane_wrap(target - PLANE_LEAD_MS), PLANE_TOLERANCE_MS);
-    }
 }
 
 // A gap in ms brought into one lap around 0: positive means behind (catch up), negative ahead (fall back).
@@ -1935,8 +1956,9 @@ shared_shovel()
     }
 }
 
-// Waits for the Ice crystal on its plinth, then gives the Wind parts, the Ice gem and the ice_parts of the Ice staff.
-shared_give_wind_ice_parts(ice_parts)
+// Waits for the Ice crystal on its plinth, then gives the Wind parts, the Ice gem (unless with_gem is false: it stays
+// on its plinth for the Ice gem visit) and the ice_parts of the Ice staff.
+shared_give_wind_ice_parts(ice_parts, with_gem = true)
 {
     // Taking a crystal deletes its model, so the native plinth watcher stores it first.
     plinth = getent("crystal_plinth4", "targetname");
@@ -1944,7 +1966,7 @@ shared_give_wind_ice_parts(ice_parts)
 
     foreach(name in array("upper_staff", "middle_staff", "lower_staff"))
         self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_air", name);
-    self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "gem");
+    if(with_gem) self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", "gem");
     foreach(name in ice_parts)
     {
         self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_water", name);
@@ -3356,6 +3378,46 @@ shared_ice_souls()
     return souls;
 }
 
+// Souls row of a staff placed at the start (Pre-Fire on), 0 to STAFF_SOULS_FULL.
+shared_add_staff_souls_row(menu, staff_id)
+{
+    key = shared_staff_souls_key(staff_id);
+    text = "" + get_cfg_int(key);
+    if(get_cfg_int(key) >= STAFF_SOULS_FULL) text = "full";
+    create_option(menu, shared_staff_souls_label(staff_id) + " Staff Souls: ^3" + text, ::cfg_increment_int, key, array(0, STAFF_SOULS_FULL));
+}
+
+// The placed staff's souls at setup: its souls setting, 0 to STAFF_SOULS_FULL.
+shared_staff_souls(staff_id)
+{
+    souls = get_cfg_int(shared_staff_souls_key(staff_id));
+    if(souls < 0) souls = 0;
+    if(souls > STAFF_SOULS_FULL) souls = STAFF_SOULS_FULL;
+    return souls;
+}
+
+shared_staff_souls_key(staff_id)
+{
+    switch(staff_id)
+    {
+        case ICE:  return "ice_souls";
+        case WIND: return "wind_souls";
+        case FIRE: return "fire_souls";
+    }
+    return "lightning_souls";
+}
+
+shared_staff_souls_label(staff_id)
+{
+    switch(staff_id)
+    {
+        case ICE:  return "Ice";
+        case WIND: return "Wind";
+        case FIRE: return "Fire";
+    }
+    return "Lightning";
+}
+
 // The mode's Settings menu with its Start Location and Start Time rows. Returns the menu for the mode's own rows.
 shared_add_mode_settings(root, locations)
 {
@@ -3777,6 +3839,10 @@ shared_robot_earliest_cycle()
 shared_robot_schedule(craft_seconds, round12_trio)
 {
     craft_ms = int(craft_seconds * 1000);
+    // A start before round 12 past the trio cycle's start: that cycle walked as a
+    // single, round 12's trio is still ahead and delays no cycle before the craft.
+    if(round12_trio && isdefined(level.segment) && isdefined(level.segment.round) && level.segment.round < 12 && shared_robot_cycle_start_ms(ROUND12_TRIO_CYCLE, true) < craft_ms)
+        round12_trio = false;
     cycle = shared_robot_first_cycle(craft_seconds, round12_trio);
     level.segment_next_robot_cycle = cycle;
     level.segment_robot_wait = (shared_robot_cycle_start_ms(cycle, round12_trio) - craft_ms) / 1000.0;
@@ -4285,6 +4351,31 @@ shared_add_round_zombies_option(menu, round_key, zombies_key)
     create_option(menu, "Zombies Left: ^3" + shared_round_zombies_left(round_key, zombies_key) + " ^7(of " + shared_round_zombies_max(round_key) + ")", ::shared_next_round_zombies, round_key, zombies_key);
 }
 
+// "Zombies Killed" setting of a start with a Round setting: the saved kills, kept within 0 and one short of the
+// round's maximum.
+shared_round_kills(round_key, kills_key)
+{
+    kills = get_cfg_int(kills_key);
+    max = shared_round_zombies_max(round_key) - 1;
+    if(kills > max) kills = max;
+    if(kills < 0) kills = 0;
+    return kills;
+}
+
+// Menu action: one more zombie killed, wrapping to 0 after the most.
+shared_next_round_kills(round_key, kills_key)
+{
+    kills = shared_round_kills(round_key, kills_key) + 1;
+    if(kills >= shared_round_zombies_max(round_key)) kills = 0;
+    self.menu.step_repeats = true;
+    self cfg_set_int(kills_key, kills);
+}
+
+shared_add_round_kills_option(menu, round_key, kills_key)
+{
+    create_option(menu, "Zombies Killed: ^3" + shared_round_kills(round_key, kills_key) + " ^7(of " + shared_round_zombies_max(round_key) + ")", ::shared_next_round_kills, round_key, kills_key);
+}
+
 /*##############################################################################
                               Start spots
 ##############################################################################*/
@@ -4363,6 +4454,7 @@ shared_segment()
     segment.place_player = undefined;       // optional: the player's one move, just before release (held start)
     segment.start_split_label = undefined;  // optional: a split row when the start condition starts the clock (shared_segment_start_row)
     segment.start_time_before_place = false; // true: the start condition is watched from before place_player (a portal teleport there)
+    segment.segment_timer_portal = false;   // true: a Freedom start's segment timer starts on a portal entry, not the fire link
     segment.early_teleport = false;         // true: move to the start spot at spawn (a Panzer waits for them in the Crazy Place)
     segment.on_spawn = ::shared_hold_at_start;
     segment.start = ::shared_held_start;
@@ -4524,6 +4616,7 @@ shared_held_start_round()
     {
         flag_wait("initial_players_connected");
         zombies = practice_round_zombie_count(level.segment.round) - level.segment.round_kills;
+        if(zombies < 1) zombies = 1; // a saved count past this round's size
     }
     else if(isdefined(level.segment.round_zombies_keys))
     {

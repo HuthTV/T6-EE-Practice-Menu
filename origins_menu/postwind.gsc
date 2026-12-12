@@ -160,7 +160,7 @@ postwind_build_menu(root)
         shared_add_round_zombies_option(settings, "bulbs_round", "bulbs_zombies");
 
     self shared_add_loadout_rows(root);
-    shared_add_ice_souls_row("puzzles");
+    shared_add_ice_souls_row("loadout");
 
     // Setup solves the rings, so Wind Rings holds only the smokes here.
     level.puzzle_rng_solved["wind"] = true;
@@ -189,7 +189,9 @@ postwind_default_cfg()
     settings_ar["bulbs_smoke_3"] = 0;
     settings_ar["trioskip"] = 0; // 1: non-standard "No trios" robot timing.
     settings_ar = shared_plane_defaults(settings_ar, 1); // Plane shot, its part collected.
-    return shared_segment_defaults(settings_ar, true, FOOT_LEFT, 3);
+    settings_ar = shared_segment_defaults(settings_ar, true, FOOT_LEFT, 3);
+    settings_ar["maxis_drone_crafted"] = 0; // crafted only from Pre-Fire on
+    return settings_ar;
 }
 
 // Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.

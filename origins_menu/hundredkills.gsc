@@ -94,6 +94,8 @@ hundredkills_segment()
     segment.score = KILLS_SCORE;
     // The upgraded Iron Fist is in hand from the spawn, without its flourish.
     segment.punch_element = KILLS_PUNCH_ELEMENT;
+    // The segment timer starts on entering the Crazy Place (the fire link is already on from step 3).
+    segment.segment_timer_portal = true;
     segment.setup = ::hundredkills_setup;
     return segment;
 }

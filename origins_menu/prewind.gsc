@@ -1,5 +1,5 @@
-// Pre-Wind practice mode: Ice placed, the player on a fresh round 12 carrying
-// the Wind crystal, Wind uncrafted.
+// Pre-Wind practice mode: Ice placed, the player on round 11 or 12 (fresh, or with
+// Zombies Killed) carrying the Wind crystal, Wind uncrafted.
 
 #include maps\mp\_utility;
 #include common_scripts\utility;
@@ -30,6 +30,10 @@
 #define PREWIND_LOC_CRAFT  0
 #define PREWIND_LOC_STG    1
 #define PREWIND_LOC_EXIT   2
+
+// Round row (wind_round).
+#define PREWIND_ROUND_FIRST  11
+#define PREWIND_ROUND_LAST   12
 
 prewind_initialize()
 {
@@ -64,7 +68,12 @@ prewind_segment()
     segment = shared_segment();
     segment.required_items = shared_required_items(array(WIND));
     segment.split = SPLIT_WIND;
-    segment.round = 12;
+    segment.round = prewind_round();
+    // Zombies Killed, counted once the player is in. Round 11 is always under way (Post-Ice's round), round 12 is
+    // fresh with none killed.
+    kills = get_cfg_int("wind_kills");
+    if(kills < 0) kills = 0;
+    if(kills > 0 || segment.round == PREWIND_ROUND_FIRST) segment.round_kills = kills;
     segment.tank_trips = 1; // One setup trip (church to bunkers), parked at the bunkers.
     segment.staffs = array(ICE);
     segment.gems = array(ICE, FIRE, WIND);
@@ -83,6 +92,14 @@ prewind_segment()
     return segment;
 }
 
+// The Round setting, PREWIND_ROUND_FIRST or PREWIND_ROUND_LAST.
+prewind_round()
+{
+    round = get_cfg_int("wind_round");
+    if(round < PREWIND_ROUND_FIRST || round > PREWIND_ROUND_LAST) round = PREWIND_ROUND_LAST;
+    return round;
+}
+
 prewind_setup()
 {
     self shared_staff_setup_start();
@@ -98,10 +115,13 @@ prewind_setup()
 prewind_build_menu(root)
 {
     location = get_cfg_int("wind_spawn");
-    self shared_add_mode_settings(root, prewind_locations());
+    settings = self shared_add_mode_settings(root, prewind_locations());
+        create_option(settings, "Round: ^3" + prewind_round(), ::cfg_increment_int, "wind_round", array(PREWIND_ROUND_FIRST, PREWIND_ROUND_LAST));
+        shared_add_round_kills_option(settings, "wind_round", "wind_kills");
     self shared_add_loadout_rows(root);
-    shared_add_ice_souls_row("puzzles");
-    // No Trio skip: Craft, STG and Exit always use the round 12 trio.
+    shared_add_ice_souls_row("loadout");
+    // No Trio skip: Craft, STG and Exit always use the round 12 trio. From a round 11
+    // start past cycle 10's start, cycle 10 walked as a single and the trio is still ahead (shared_robot_schedule).
     // Disc Turn is for the Craft start: Exit keeps the normal scramble, STG
     // leaves the dials as scrambled.
     self shared_build_segment_menus(location == PREWIND_LOC_CRAFT, location != PREWIND_LOC_STG);
@@ -114,12 +134,16 @@ prewind_default_cfg()
     settings_ar["wind_spawn"] = prewind_locations().default_value; // Start Location (PREWIND_LOC_*).
     settings_ar["dt_start"] = 1;
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
+    settings_ar["wind_round"] = PREWIND_ROUND_LAST; // Round: 11 or 12
+    settings_ar["wind_kills"] = 0;     // Zombies Killed in the start round
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["ice_souls"] = 0;  // "Ice prefills" (0 to ICE_SOULS_MAX).
     settings_ar["skip_first_disc"] = 0;
     settings_ar["last_disc"] = 0; // Craft start disc turn: 0 random, 1 = 0 turns, 2 = 1 turn...
     settings_ar = shared_plane_defaults(settings_ar, 1); // Plane shot, its part collected.
-    return shared_segment_defaults(settings_ar, true, FOOT_LEFT, 2);
+    settings_ar = shared_segment_defaults(settings_ar, true, FOOT_LEFT, 2);
+    settings_ar["maxis_drone_crafted"] = 0; // crafted only from Pre-Fire on
+    return settings_ar;
 }
 
 // Start Location for its Settings row and Practice Modes tag: cfg key, values, labels, default.

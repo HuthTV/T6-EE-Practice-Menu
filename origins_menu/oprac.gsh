@@ -32,12 +32,11 @@
 #define PLANE_MPH                100     // the loop's speed
 #define PLANE_FAST_MPH           200     // catching up: 1 s of loop per second
 #define PLANE_SLOW_MPH           50      // falling back: 0.5 s of loop per second
-#define PLANE_TOLERANCE_MS       150     // a lap's check nudges it past this
 #define PLANE_SPAWN_BASE         "8:45"  // round 7 ends and the plane spawns, as Panzer Start's round end
-#define PLANE_SPAWN_RANDOM       0       // plane_spawn value: random within PLANE_SPAWN_SPAN of the base
-#define PLANE_SPAWN_ZERO         61      // plane_spawn value of the base itself, 1 to 121 = -60 to +60 s
+#define PLANE_SPAWN_RANDOM       0       // plane_spawn value: the base plus a random PLANE_SPAWN_POLL_MS
+#define PLANE_SPAWN_ZERO         61      // plane_spawn value of the base itself, up to 121 = +60 s, 1 to 60 read as the base
 #define PLANE_SPAWN_MAX          121
-#define PLANE_SPAWN_SPAN         15      // random: base -15 s to +15 s
+#define PLANE_SPAWN_POLL_MS      1000    // vanilla checks the round once a second, the plane spawns within it
 #define PLANE_RELEASE_MS         500     // the held start's normal-speed wait before the clock starts at release
 // Plane Cycle Display (shared_plane_display): its left edge, this far right of the cycle display's pipe, past that
 // display's longest line ("| 33:33.333 | Cycle 17 Start | Single").
@@ -229,9 +228,10 @@
 #define LIGHTNING_CRAFT_MAX      "26:10"
 
 /*##############################################################################
-                              Ice prefills (Wind and Fire starts, "ice_souls")
+                              Staff souls ("ice_souls", "wind_souls", "fire_souls")
 ##############################################################################*/
-#define ICE_SOULS_MAX  10   // "Ice prefills": souls already in the placed Ice staff.
+#define ICE_SOULS_MAX  10   // Pre-Wind and Post-Wind "Ice prefills": souls already in the placed Ice staff.
+#define STAFF_SOULS_FULL 20 // Pre-Fire on: a placed staff's souls row runs 0 to this, full upgrades it.
 #define SOUL_BOX_SOULS 30   // souls that fill a soul box (vanilla box_footprint_think)
 
 /*##############################################################################

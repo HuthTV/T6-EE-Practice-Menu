@@ -31,8 +31,8 @@
 // A ranged box row is a fixed count or random within its range.
 // Every location: Ice and Wind staff parts and the ice gem collected, no Fire part, the R2L lightning part with the
 // R2L Route, the Ice route's doors, the dirty tablet carried (No Man's Land open), Gens 1, 2 and 3 captured plus the
-// generator of each full Gen 4 or Gen 5 box, the gramophone in hand, the top church door closed with its dial
-// unsolved, the Ice disc and the Maxis body and brain collected. Perks by spawn box, 10000 points, claymore, Hud Info.
+// generator of each full Gen 4 or Gen 5 box, the Gen 5 relay solved only with that box full, the gramophone in hand,
+// the top church door closed with its dial unsolved, the Ice disc and the Maxis body and brain collected. Perks by spawn box, 10000 points, claymore, Hud Info.
 // Not set up: plane, tank, the headshot and generator challenges. Points spent match a run (shared_points_spent).
 // After release, native: Panzer 1 on round 8 (it drops the Fire staff's lower part), Templars from round 10. Filling
 // the last box gives the One Inch Punch and the Boxes split.
@@ -88,6 +88,8 @@ panzerstart_initialize()
     puzzle_rng_install(PUZZLE_RNG_ICE);
     mode_cfg_load("panzerstart", panzerstart_default_cfg());
     panzerstart_migrate_route_defaults();
+    panzerstart_migrate_relay_preset();
+    level.mode_reset_default = ::panzerstart_reset_default;
     // 5th Robot is saved per location, copied to cycle_5 in memory for shared_robot_cycling.
     level.mode_cfg["cycle_" + PANZERSTART_FIFTH_CYCLE] = get_cfg_int(panzerstart_key("robot5"));
     shared_segment_install(panzerstart_segment());
@@ -112,6 +114,24 @@ panzerstart_migrate_route_defaults()
     foreach(key in array("route_update", "vinyl_ice", "maxis_body", "relay_village"))
         level.mode_cfg[key] = level.mode_cfg_defaults[key];
     write_config(level.mode_cfg, level.mode_cfg_str);
+}
+
+// A cfg without relay_update gets the Gen 5 relay of its location's presets once, then the player's choice stays.
+panzerstart_migrate_relay_preset()
+{
+    level.mode_cfg_defaults["relay_update"] = 1; // Restore Defaults and presets count as updated
+    if(get_cfg_int("relay_update")) return;
+    level.mode_cfg["relay_update"] = 1;
+    level.mode_cfg["relay_elec"] = panzerstart_location_presets(panzerstart_loc())["relay_elec"];
+    write_config(level.mode_cfg, level.mode_cfg_str);
+}
+
+// Reset All rows: the Gen 5 relay goes back to the current location's preset, not the fixed default.
+// Restore Defaults keeps the table (Gen 4, relay solved).
+panzerstart_reset_default(key)
+{
+    if(key != "relay_elec") return undefined;
+    return panzerstart_location_presets(panzerstart_loc())[key];
 }
 
 // Auto Round End: the set delay after release, every zombie still alive dies if round 7 is still on.
@@ -342,8 +362,10 @@ panzerstart_loc_labels()
     return array("Gen 4", "Gen 5", "Mound", "F4B Gen 5");
 }
 
-// The discs a location presets: Gen 5 has the Lightning disc and not the Wind one, every other start the Wind disc
-// and not the Lightning one. The Parts menu can change them. Applied by every location step (mode_location_step).
+// The discs and relay a location presets: Gen 5 has the Lightning disc and not the Wind one, every other start the
+// Wind disc and not the Lightning one. The Gen 5 relay is solved where the Gen 5 box is full, unsolved at Gen 5 and
+// F4B Gen 5 (the player is still at Gen 5). The Parts and Relays menus can change them. Applied by every location step
+// (mode_location_step).
 panzerstart_location_presets(loc)
 {
     presets = [];
@@ -354,6 +376,8 @@ panzerstart_location_presets(loc)
         presets["vinyl_air"] = PART_RANDOM;
         presets["vinyl_elec"] = shared_part_collected_value("vinyl_elec");
     }
+    presets["relay_elec"] = 1;
+    if(panzerstart_spawn_box_index(loc) == 1) presets["relay_elec"] = 0;
     return presets;
 }
 
@@ -691,5 +715,6 @@ panzerstart_default_cfg()
 
     settings_ar = shared_segment_tail_defaults(settings_ar, false, FOOT_LEFT, 1);
     settings_ar["relay_village"] = 0; // Top Church: behind the closed door
+    settings_ar["relay_update"] = 0;  // panzerstart_migrate_relay_preset
     return settings_ar;
 }

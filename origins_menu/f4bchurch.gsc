@@ -21,9 +21,9 @@
 // box full, round 9 with Zombies Left 1-5, Panzer 1 dead (its Fire lower part given). At release the player is ejected
 // from Freya's head (shared_robot_head_eject) and lands on that foot. The clock reads the moment a run presses the exit:
 // cycle 5's start, the foot's stomp offset and F4B_EXIT_DELAY. The next cycle is computed from it.
-// Stamin-Up and Jugg. The rest as Panzer Start: Ice and Wind parts plus the ice gem, no other Fire part, the R2L
+// Stamin-Up and Jugg. The rest as Panzer Start: Ice and Wind parts (the Ice crystal waits on its plinth), no other Fire part, the R2L
 // lightning part with the R2L Route row (and Cycle 1 Foot), the Ice route's doors, the dirty tablet, Gens 1-5 captured
-// (never Gen 6), the gramophone in hand, Early Gram row, the Wind disc collected, Primary Weapon row, 10000 points,
+// (never Gen 6), the gramophone in hand, Early Gram row, the Ice and Wind discs collected, Primary Weapon row, 10000 points,
 // claymore, the Double Tap challenge at 5 generators and both perks (shared_points_spent).
 
 #define F4BCHURCH_FOOT         (328.672, -1989.32, 275.909)  // Freya's left foot, +63.85 s, zone_village_0
@@ -130,7 +130,7 @@ f4bchurch_eject_seconds()
                               Map state
 ##############################################################################*/
 // The mound opening needs the gramophone and the master disc in hand, whatever their location settings say. Panzer 1
-// died at Gen 5 in round 8 and its Fire staff part was picked up. Then the Wind and Ice staff parts and the ice gem,
+// died at Gen 5 in round 8 and its Fire staff part was picked up. Then the Wind and Ice staff parts without the Ice gem,
 // the R2L lightning part with the R2L Route, and the discs and Maxis and shield parts whose location is "collected".
 f4bchurch_get_parts()
 {
@@ -138,7 +138,7 @@ f4bchurch_get_parts()
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("gramophone", "vinyl_master");
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "lower_staff");
 
-    self shared_give_wind_ice_parts(array("upper_staff", "middle_staff", "lower_staff"));
+    self shared_give_wind_ice_parts(array("upper_staff", "middle_staff", "lower_staff"), false);
     if(get_cfg_int("r2l"))
         self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_lightning", "upper_staff");
     self shared_give_collected_items();
@@ -193,7 +193,8 @@ f4bchurch_default_cfg()
     settings_ar = shared_start_time_defaults(settings_ar);
     settings_ar = shared_part_defaults(settings_ar);
     settings_ar = shared_plane_defaults(settings_ar);
-    // The Wind disc collected, the Lightning one not (as Panzer Start's every start but Gen 5).
+    // The Ice and Wind discs collected, the Lightning one not (as Panzer Start's every start but Gen 5).
+    settings_ar["vinyl_ice"] = shared_part_collected_value("vinyl_ice");
     settings_ar["vinyl_air"] = shared_part_collected_value("vinyl_air");
     return shared_segment_tail_defaults(settings_ar, false, FOOT_LEFT, 1);
 }

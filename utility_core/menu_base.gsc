@@ -70,6 +70,7 @@
 ##############################################################################*/
 // Builds every menu. Rebuilt after every change, so labels show current values.
 // Presets exists before the mode builds, so a mode can add presets above the save slots.
+// Practice Aids too, so the map and mode can add their rows below the core ones.
 build_menu_tree()
 {
 	root = self.menu.root;
@@ -80,6 +81,7 @@ build_menu_tree()
 
 	self build_modes_menu(root);
 	add_submenu(root, "presets", "Presets");
+	self build_aids_menu(root);
 	if(isDefined(level.mode.build_menu))
 		self [[ level.mode.build_menu ]](root);
 	if(isDefined(level.practice_map.build_map_menu))
@@ -97,7 +99,7 @@ build_menu_tree()
 // Root rows by menu id, in order of common use. An empty root menu is hidden (sort_root_menu).
 root_menu_order()
 {
-	return array("gamemodes", "mapsettings", "cheats", "loadout", "puzzles", "special_ai", "randomness", "victis", "teleport", "afterlife", "tomahawk", "voicelines", "HUD", "presets", "general");
+	return array("gamemodes", "mapsettings", "cheats", "aids", "loadout", "puzzles", "special_ai", "randomness", "victis", "teleport", "afterlife", "tomahawk", "HUD", "presets", "general");
 }
 
 // Stable sort of the root rows by root_menu_order, dropping empty submenus. Unlisted
@@ -241,11 +243,21 @@ menu_is_under(menu, category)
 	return false;
 }
 
-// Sets keys back to the mode defaults and saves the mode cfg.
+// Sets keys back to the mode defaults and saves the mode cfg. A mode may give
+// level.mode_reset_default(key), a value that depends on other settings (a Start
+// Location preset), undefined for the plain default.
 menu_reset_keys(keys, title)
 {
 	foreach(key in keys)
-		level.mode_cfg[key] = level.mode_cfg_defaults[key];
+	{
+		value = level.mode_cfg_defaults[key];
+		if(isDefined(level.mode_reset_default))
+		{
+			preset = [[ level.mode_reset_default ]](key);
+			if(isDefined(preset)) value = preset;
+		}
+		level.mode_cfg[key] = value;
+	}
 	write_config(level.mode_cfg, level.mode_cfg_str);
 	self iprintln(title + " reset to default");
 	self refresh_menu();
@@ -458,7 +470,7 @@ build_hud_menu(root)
 			self [[ level.practice_map.build_hud_top ]](hud);
 		oopa = array("^3off", "^2on");
 		if(isDefined(level.practice_map.oopa_hud_spot_label)) oopa[2] = "^3" + level.practice_map.oopa_hud_spot_label;
-		add_cfg_choice(hud, "OOPA Countdown", "hud_oopa", oopa);
+		add_cfg_choice(hud, "OOPA Tick", "hud_oopa", oopa);
 		add_cfg_choice(hud, "Point Drops", "hud_points", array("^3off", "^3relative", "^3absolute"));
 		add_cfg_toggle(hud, "Health Bar", "hud_health");
 		add_cfg_toggle(hud, "Current Zone", "hud_zone");
@@ -468,7 +480,15 @@ build_hud_menu(root)
 	create_option(hud, "Active Trigger: " + cfg_on_off_label("hud_unitrigger"), ::basegame_toggle_unitrigger_hud);
 }
 
-// Core rows, then the map's rows (level.practice_map.build_cheats).
+// Help for practising that leaves the game state alone. Core rows first, the map and mode
+// add theirs to menu id "aids" (Origins: Voice Lines).
+build_aids_menu(root)
+{
+	aids = add_submenu(root, "aids", "Practice Aids");
+		add_cfg_toggle(aids, "Follow Throws", "follow_throws");
+}
+
+// Core rows, then the map's rows (level.practice_map.build_cheats). Only what changes the game state.
 build_cheats_menu(root)
 {
 	cheats = add_submenu(root, "cheats", "Cheats");
@@ -488,7 +508,6 @@ build_cheats_menu(root)
 		create_option(cheats, "Docile Zombies: " + int_compare(self.docile), ::toggle_docile);
 		create_option(cheats, "Zombie Spawns: " + int_compare(flag("spawn_zombies")), ::toggle_zombie_spawns);
 		add_cfg_toggle(cheats, "Infinite Ammo", "infinite_ammo");
-		add_cfg_toggle(cheats, "Follow Throws", "follow_throws");
 		create_option(cheats, "PaP Weapon", ::upgrade_weapon);
 		create_option(cheats, "Max Points", ::set_points, 1000000);
 	if(isDefined(level.practice_map.build_cheats))

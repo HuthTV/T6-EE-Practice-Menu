@@ -16,7 +16,7 @@
 /*##############################################################################
                               Segment setup
 ##############################################################################*/
-// Ice placed with "Ice prefills" souls, Wind with none, Gen4 relay solved. The
+// Ice and Wind placed with their souls rows (default none), Gen4 relay solved. The
 // gramophone is in hand (Craft) or at the Wind tunnel (Exit).
 
 // Start Location (fire_spawn). Craft starts at CRAFT_FIRE_*, Exit at the Wind
@@ -78,8 +78,8 @@ prefire_setup()
     // Craft start: the gramophone comes back to the excavation in hand once the
     // portal is open. The Exit start leaves it at the Wind tunnel portal.
     self shared_portals_begin(WIND, level.segment.use_exit, !level.segment.use_exit);
-    self shared_complete_staff(ICE, shared_ice_souls());
-    self shared_complete_staff(WIND, 0);
+    self shared_complete_staff(ICE, shared_staff_souls(ICE));
+    self shared_complete_staff(WIND, shared_staff_souls(WIND));
     self shared_get_staff_pieces(FIRE);
     self shared_portals_wait();
 }
@@ -91,7 +91,8 @@ prefire_build_menu(root)
 {
     self shared_add_mode_settings(root, prefire_locations());
     self shared_add_loadout_rows(root);
-    shared_add_ice_souls_row("puzzles");
+    shared_add_staff_souls_row("loadout", ICE);
+    shared_add_staff_souls_row("loadout", WIND);
     add_cfg_toggle("special_ai", "Trio Skip", "trioskip");
     // Disc Turn is for the Craft start: Exit keeps the normal scramble, STG
     // leaves the dials as scrambled.
@@ -106,7 +107,8 @@ prefire_default_cfg()
     settings_ar["fire_spawn"] = prefire_locations().default_value; // Start Location (PREFIRE_LOC_*).
     settings_ar["stg_start"] = STG_NO; // STG acquired: STG_NO, STG_YES or STG_PAPPED.
     settings_ar = shared_boomhilda_defaults(settings_ar);
-    settings_ar["ice_souls"] = 0;  // "Ice prefills" (0 to ICE_SOULS_MAX).
+    settings_ar["ice_souls"] = 0;  // Placed staffs' souls, 0 to STAFF_SOULS_FULL.
+    settings_ar["wind_souls"] = 0;
     settings_ar["skip_first_disc"] = 0;
     settings_ar["last_disc"] = 0; // Craft start disc turn: 0 random, 1 = 0 turns, 2 = 1 turn...
     settings_ar["trioskip"] = 0; // 1: non-standard "No trios" robot timing.

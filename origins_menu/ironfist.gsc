@@ -23,7 +23,8 @@
 // Start Location (fist_spawn):
 //   STG: round 17 starts with the upgraded Fire staff in hand. The punch takes the element of the staff held when its
 //   tablet is picked up (spawn_punch_upgrade_tablet), the route's is Fire.
-//   Gen 5: round 16 ends at Gen 5 with step 4 down to the last of its eight Panzers, alive near the player. It dies
+//   Gen 5: round 16 ends at Gen 5 with step 4 down to the last of its eight Panzers, alive near the player, the STG
+//   (plain or PaP, STG row) in hand and the upgraded Fire staff carried. The Panzer dies
 //   2 s after the release (the eighth kill: its nuke and the fight done). Half a zombie blood is left, so step 5's
 //   zombie blood plane is seen spawning in. The Maxis drone is down the hole (ee_quadrotor_disabled), not on its table.
 
@@ -122,6 +123,7 @@ ironfist_setup()
         spot = shared_gen_spot("generator_nml_left");
         level.segment.spots = shared_start_spots(spot.origin, spot.angles, spot.origin, spot.angles);
         self ironfist_gen5_ee_steps(spot);
+        self ironfist_gen5_stg_out();
         return;
     }
     self ironfist_stg_ee_steps();
@@ -201,6 +203,21 @@ ironfist_gen5_release()
         wait 0.05;
     }
     if(!isdefined(ai) || !isalive(ai)) flag_set("ee_mech_zombie_fight_completed");
+}
+
+// The STG in hand at the release, the Fire staff taken at setup stays carried.
+ironfist_gen5_stg_out()
+{
+    weapon = "mp44_zm";
+    if(get_cfg_int("stg_start") == STG_PAPPED) weapon = "mp44_upgraded_zm";
+    if(!self hasweapon(weapon))
+    {
+        shared_setup_trace("Gen 5: " + weapon + " not carried");
+        return;
+    }
+    self switchtoweapon(weapon);
+    for(i = 0; i < 40 && self getcurrentweapon() != weapon; i++) wait 0.05;
+    shared_setup_trace("Gen 5: " + self getcurrentweapon() + " in hand");
 }
 
 /*##############################################################################
