@@ -1,3 +1,6 @@
+// TranZit map hooks: the map descriptor for the core menus and HUD, the Fog
+// cheat and the Victis madeup scripts.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,29 +14,41 @@
 /*##############################################################################
                               TranZit map hooks
 ##############################################################################*/
-// Everything TranZit adds to the core menus and HUD (see practice_map in
-// utility_core\basegame.gsc): the Victis Settings (utility_core\victis.gsc) with
-// TranZit's madeup scripts. Settings are saved in T_PRAC/. Modes: Fullgame
-// (tranzitfullgame.gsc), Ending EMP (endingemp.gsc).
+// The map descriptor: Victis Settings with TranZit's madeup scripts, Fog cheat
+// and chat command. Settings are saved in T_PRAC/.
 tranzit_practice_map()
 {
     map = practice_map("Huth's T-Prac", "Huth's TranZit Practice Tool", "T_PRAC/", "t_menu_gamemode");
     map.cursor_color = (0.62, 0.82, 0.52);
-    map.accent_color = (0.2, 0.32, 0.16); // Dark battle green, white header text (user, 2026-11-05)
-    map.menu_icon = "hud_empgrenade";     // The EMP grenade (user, 2026-11-06).
+    map.accent_color = (0.2, 0.32, 0.16); // Dark battle green, white header text.
+    map.menu_icon = "hud_empgrenade";     // The EMP grenade.
     // The modes draw their own splits, which branch by side: the Timer menu is on or
-    // off only (user, 2026-11-06).
+    // off only.
     map.split_names = array("lights");
     map.split_labels = array("Lights");
     map.fixed_splits = true;
-    // RPG PaP: the B2EE timer's TranZit fridge.
+    // Fridge default: the PaP RPG.
     victis_practice_map(map, "usrpg_upgraded_zm", ::tranzit_madeup_install);
     map.base_cfg_defaults = ::tranzit_base_cfg_defaults;
     map.build_cheats = ::tranzit_build_cheats;
     map.say_command = ::tranzit_say_command;
     map.say_help = "^7, ^3fog";
     map.run = ::tranzit_run;
+    map.open_doors_extra = ::tranzit_open_doors_extra;
     return map;
+}
+
+// Open Doors also blows the two bank doors open (user, 2026-12-12): each takes
+// the explosive hit vanilla waits for (zm_transit_classic::vault_breach_think),
+// which swings it, sets its zone flag and connects paths. self = the first player.
+tranzit_open_doors_extra()
+{
+    doors = getentarray("town_bunker_door", "targetname");
+    foreach(door in doors)
+    {
+        if(isdefined(door.damage_state) && door.damage_state == 0)
+            door notify("damage", 2, self, (0, 0, 0), door.origin, "MOD_EXPLOSIVE");
+    }
 }
 
 tranzit_base_cfg_defaults(settings_ar)
@@ -61,9 +76,9 @@ tranzit_run()
 /*##############################################################################
                               Fog
 ##############################################################################*/
-// The look only (user, 2026-11-06): r_fog draws the map's fog, Denizens and the
-// player's "in fog" state stay as vanilla. On LAN the script runs on the client's
-// own dvars, as timescale does.
+// The look only: r_fog draws the map's fog, Denizens and the player's "in fog"
+// state stay as vanilla. On LAN the script sets the client's own dvars, as
+// timescale does.
 tranzit_toggle_fog()
 {
     self cfg_toggle_binary("fog");
@@ -75,8 +90,11 @@ tranzit_apply_fog()
     setdvar("r_fog", get_cfg_int("fog"));
 }
 
+/*##############################################################################
+                              Map check
+##############################################################################*/
 // The menu runs on classic TranZit only: zm_transit also hosts Bus Depot, Town,
-// Farm and Grief (vanilla zm_transit tells them apart the same way).
+// Farm and Grief (vanilla tells them apart the same way).
 tranzit_map_active()
 {
     return is_classic() && getdvar("ui_zm_mapstartlocation") == "transit";
@@ -85,10 +103,9 @@ tranzit_map_active()
 /*##############################################################################
                               Madeup scripts
 ##############################################################################*/
-// The B2EE timer's madeup set for TranZit (it emulates Hadi77KSA's
-// Plutonium-T6-Any-Player-EE-Scripts): solo, Maxis B needs one powered turbine
-// and a side counts as fully progressed when its first step is done. Installed
-// by victis_initialize while the Madeup setting is on.
+// Solo, Maxis B needs one powered turbine and a side counts as fully progressed
+// when its first step is done. victis_initialize installs these while the Madeup
+// setting is on.
 tranzit_madeup_install()
 {
     replacefunc(maps\mp\zm_transit_sq::maxis_sidequest_b, ::tranzit_maxis_sidequest_b);

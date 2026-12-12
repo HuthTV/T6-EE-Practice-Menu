@@ -1,3 +1,5 @@
+// Buried's map descriptor for the core menu and its madeup script overrides.
+
 #include maps\mp\_utility;
 #include common_scripts\utility;
 #include maps\mp\zombies\_zm_utility;
@@ -11,25 +13,24 @@
 /*##############################################################################
                               Buried map hooks
 ##############################################################################*/
-// Everything Buried adds to the core menus and HUD (see practice_map in
-// utility_core\basegame.gsc): the Victis Settings (utility_core\victis.gsc) with
-// Buried's madeup scripts. Add hooks (build_hud, build_cheats, say_command,
-// open_doors, run...) as the map gets features. Settings are saved in B_PRAC/.
+// Buried's descriptor for the core menu: colours, splits and the Victis
+// Settings with Buried's madeup scripts. Settings are saved in B_PRAC/.
 buried_practice_map()
 {
     map = practice_map("Huth's B-Prac", "Huth's Buried Practice Tool", "B_PRAC/", "b_menu_gamemode");
-    map.accent_color = (0.76, 0.6, 0.42); // Western tan (user, 2026-11-04)
+    map.accent_color = (0.76, 0.6, 0.42); // Western tan.
     map.cursor_color = (0.9, 0.74, 0.54);
     map.header_text_color = (0, 0, 0);
-    map.menu_icon = "specialty_vulture_zombies"; // Vulture Aid (user, 2026-11-06).
-    // The Timer menu is on or off only, as TranZit and Die Rise.
+    map.menu_icon = "specialty_vulture_zombies"; // Vulture Aid.
+    // The Timer menu is on or off only, no per-split rows.
     map.split_names = array("boxhit", "ghosts", "cipher", "time_travel", "bells_levers", "sharpshooter");
     map.split_labels = array("Boxhit", "Ghosts", "Cipher", "Time Travel", "Bells/Levers", "Sharpshooter");
     map.fixed_splits = true;
-    map.no_slots = true; // No Presets menu (user, 2026-11-05).
+    map.no_slots = true; // No Presets menu.
     // MTAR PaP (MMS): the B2EE timer's solo Buried fridge.
     victis_practice_map(map, "tar21_upgraded_zm+mms", ::buried_madeup_install);
-    map.victis_fridge_top = "tar21"; // The MTAR rows lead the Fridge page (user, 2026-11-10).
+    map.victis_fridge_top = "tar21"; // The MTAR rows lead the Fridge page.
+    map.open_doors_extra = ::buried_open_doors_extra;
     return map;
 }
 
@@ -40,15 +41,141 @@ buried_map_active()
 }
 
 /*##############################################################################
+                              Open Doors
+##############################################################################*/
+// Open Doors also opens what the sloth and explosives open in a run: every
+// sloth barricade, the courtyard fountain among them, the maze fountain, so its
+// water sends players back to the start, and the sloth's jail cell. Vanilla's
+// own open_sesame for these is devgui only. self = the first player.
+buried_open_doors_extra()
+{
+    level thread buried_open_sloth_paths(self);
+    level thread buried_open_jail_cell();
+}
+
+// The key's use is only level notify "cell_open" (onuseplantobject_key). Two
+// threads hear it: watch_cell_open_close sets level.cell_open and unspawns the
+// key, the sloth's watch_jail_door swings the door. Both start late, so the
+// notify waits for them. A key in a player's hand is not unspawned: it goes as a
+// real key use takes it (player_destroy_piece). The key comes back only if the
+// cell closes again (cell_close, vanilla).
+buried_open_jail_cell()
+{
+    level endon("end_game");
+
+    while(!isdefined(level.cell_open) || !isdefined(level.sloth))
+        wait 0.05;
+
+    wait 0.05;
+
+    if(is_true(level.cell_open))
+        return;
+
+    level notify("cell_open");
+    wait 0.05;
+
+    players = get_players();
+    foreach(player in players)
+    {
+        pieces = player maps\mp\zombies\_zm_buildables::player_get_buildable_pieces();
+        foreach(piece in pieces)
+        {
+            if(isdefined(piece) && isdefined(piece.buildablename) && piece.buildablename == "keys_zm")
+                player maps\mp\zombies\_zm_buildables::player_destroy_piece(piece);
+        }
+    }
+}
+
+buried_open_sloth_paths(player)
+{
+    // The fountain listeners start on the blackscreen flag (fountain_setup).
+    flag_wait("initial_blackscreen_passed");
+    wait 0.05;
+
+    barricades = getentarray("sloth_barricade", "targetname");
+    foreach(barricade in barricades)
+        barricade buried_break_sloth_barricade();
+
+    // The maze fountain cracks after 1000 explosive damage
+    // (wait_for_maze_fountain_to_be_destroyed).
+    t_damage = getent("maze_fountain_trigger", "targetname");
+    for(i = 0; i < 20 && isdefined(t_damage) && !flag("maze_fountain_broken"); i++)
+    {
+        t_damage notify("damage", 1000, player, (0, 0, 0), t_damage.origin, "MOD_EXPLOSIVE");
+        wait 0.05;
+    }
+}
+
+// A copy of the break in maps\mp\zombies\_zm_ai_sloth::watch_barricade, without
+// the booze points and VO and without sloth_breaks_barrier (it counts toward an
+// achievement).
+buried_break_sloth_barricade()
+{
+    if(is_true(self.is_hidden))
+        return; // A no_delete barricade already down.
+
+    should_delete = !isdefined(self.script_string) || self.script_string != "no_delete";
+
+    if(isdefined(self.script_flag) && level flag_exists(self.script_flag))
+    {
+        flag_set(self.script_flag);
+
+        if(self.script_flag == "jail_door1")
+            level thread buried_jail_barricade_down();
+    }
+
+    if(isdefined(self.script_noteworthy) && self.script_noteworthy == "courtyard_fountain")
+    {
+        level notify("courtyard_fountain_open");
+        flag_set("courtyard_fountain_broken");
+    }
+
+    if(isdefined(self.script_int))
+        exploder(self.script_int);
+
+    pieces = getentarray(self.target, "targetname");
+    foreach(piece in pieces)
+    {
+        if(should_delete)
+            piece delete();
+        else
+            piece maps\mp\zombies\_zm_ai_sloth::hide_sloth_barrier();
+    }
+
+    self thread maps\mp\zombies\_zm_equip_headchopper::destroyheadchopperstouching(0);
+    self playsound("zmb_sloth_barrier_break");
+
+    if(should_delete)
+        self delete();
+    else
+        self maps\mp\zombies\_zm_ai_sloth::hide_sloth_barrier();
+}
+
+// The candy spawns on jail_barricade_down, but its listener starts only with
+// the sloth (wait_start_candy_booze sets level.jail_barricade_down to 0), so
+// the notify repeats until it has been heard.
+buried_jail_barricade_down()
+{
+    level endon("end_game");
+
+    while(!is_true(level.jail_barricade_down))
+    {
+        if(isdefined(level.jail_barricade_down))
+            level notify("jail_barricade_down");
+
+        wait 0.5;
+    }
+}
+
+/*##############################################################################
                               Madeup scripts
 ##############################################################################*/
-// The B2EE timer's madeup set for Buried (it emulates Hadi77KSA's
-// Plutonium-T6-Any-Player-EE-Scripts): the Infinity round's time bomb wants
-// every player in the volume (vanilla 4), the wisp keeps its energy and the
-// bulb buttons have no time limit under three players, Sharpshooter allows
-// misses for the targets of the missing players, and the endgame machine
-// counts the lights of the players in the game. Counts come from
-// level.starting_player_count (victis_madeup_setup). Installed by
+// The B2EE timer's madeup set for Buried, so fewer than four players can finish
+// the quest: the Infinity round's time bomb wants every player in the volume
+// (vanilla 4), the wisp keeps its energy and the bulb buttons have no time
+// limit under three players, Sharpshooter allows misses for the targets of the
+// missing players, and the endgame machine counts the lights of the players in
+// the game. Counts come from level.starting_player_count. Installed by
 // victis_initialize while the Madeup setting is on.
 buried_madeup_install()
 {
