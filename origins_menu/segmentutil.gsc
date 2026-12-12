@@ -3327,7 +3327,8 @@ shared_start_clock()
     level.segment_start_seconds = start_seconds;
     robots_waiting = !flag("start_robots");
     if(robots_waiting) shared_robot_schedule(start_seconds, !get_cfg_int("trioskip"));
-    level.game_start_time = getTime() - start_seconds * 1000;
+    // Whole ms: start_seconds_func gives fractions (F4B), and % (practice_check_delay) takes ints only.
+    level.game_start_time = int(getTime() - start_seconds * 1000);
     print("O-Prac run clock started at " + start_seconds + " s (game_start_time " + level.game_start_time + ", getTime " + getTime() + ")");
     if(robots_waiting) flag_set("start_robots");
 }

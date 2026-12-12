@@ -24,6 +24,11 @@ Deploy folder (the game's scripts/zm folder), first found wins:
     "deploy_dir" in build.local.json (next to this script; keep it out of git)
     Windows only: %LOCALAPPDATA%/Plutonium/storage/t6/scripts/zm
 
+Share folder (optional): every release build of an installable map also copies its compiled
+entry script there, over the one before it, so the folder only ever holds the latest build
+of each map (no backups). Set by T6_SHARE_DIR or "share_dir" in build.local.json. Builds with
+neither, CI among them, skip it.
+
 gsc-tool (https://github.com/xensik/gsc-tool/releases) is looked for at bin/gsc-tool.exe,
 bin/gsc-tool, then on PATH. Tested with 1.5.1.359.
 
@@ -157,6 +162,27 @@ def resolve_deploy_dir(arg):
     if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
         return Path(os.environ["LOCALAPPDATA"]) / "Plutonium" / "storage" / "t6" / "scripts" / "zm"
     raise BuildError("no deploy folder: use -deploy-dir, T6_DEPLOY_DIR or build.local.json.")
+
+
+def resolve_share_dir():
+    if os.environ.get("T6_SHARE_DIR"):
+        return Path(os.environ["T6_SHARE_DIR"])
+    local = ROOT / "build.local.json"
+    if local.is_file():
+        value = json.loads(local.read_text(encoding="utf-8")).get("share_dir")
+        if value:
+            return Path(value)
+    return None
+
+
+def share_build(info, compiled, share_dir):
+    """The latest compiled build, nothing else: same name every time, so it replaces the last."""
+    if share_dir is None or not info.install or string_area(compiled) >= 0x10000:
+        return
+    shared = share_dir / info.entry_file
+    install_file(compiled, shared)
+    verify_install(compiled, shared)
+    print(f"[{info.name}] Copied the build to {shared}")
 
 
 def select_maps(tokens):
@@ -368,7 +394,7 @@ def verify_install(src, dst):
 
 
 # ---------------------------------------------------------------- main
-def build_map(info, gsc_tool, deploy, source, deploy_dir, full=False, outside=None, reports=None):
+def build_map(info, gsc_tool, deploy, source, deploy_dir, full=False, outside=None, reports=None, share_dir=None):
     map_build = BUILD_DIR / info.name
     map_build.mkdir(parents=True, exist_ok=True)
     files = get_menu_sources(info)
@@ -400,6 +426,7 @@ def build_map(info, gsc_tool, deploy, source, deploy_dir, full=False, outside=No
             reports.append(report)
         if string_area(compiled) >= 0x10000:
             raise BuildError(f"{compiled} is past 64 KB of strings and will not load.")
+    share_build(info, compiled, share_dir)
 
     if not deploy:
         return
@@ -464,6 +491,7 @@ def main(argv):
     deploy = args.deploy and not args.check
     gsc_tool = find_gsc_tool()
     deploy_dir = resolve_deploy_dir(args.deploy_dir) if deploy else None
+    share_dir = resolve_share_dir()
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
 
     full = args.full or args.source
@@ -479,7 +507,7 @@ def main(argv):
     reports = []
     maps = select_maps(args.map)
     for info in maps:
-        build_map(info, gsc_tool, deploy, args.source, deploy_dir, full, outside, reports)
+        build_map(info, gsc_tool, deploy, args.source, deploy_dir, full, outside, reports, share_dir)
     if outside is not None and outside.source == "workspace":
         project = [p for folder in [CORE] + MAP_FOLDERS + [m.entry for m in MAPS]
                    for p in (ROOT / folder).glob("*.gs[ch]")]

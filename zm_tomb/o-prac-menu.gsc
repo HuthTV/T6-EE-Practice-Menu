@@ -26,12 +26,14 @@
 #include scripts\zm\origins_menu\preice;
 #include scripts\zm\origins_menu\prelightning;
 #include scripts\zm\origins_menu\prewind;
-#include scripts\zm\origins_menu\quoteskip;
-#include scripts\zm\origins_menu\quoteskipwind;
-#include scripts\zm\origins_menu\quoteskipplane;
-#include scripts\zm\origins_menu\quoteskiplightning;
-#include scripts\zm\origins_menu\quoteskipice;
-#include scripts\zm\origins_menu\quoteskipchurch;
+// Quote Skip modes are left out of 1.0 (prototypes, user 2026-12-10): uncomment
+// these and their register_mode lines to bring them back.
+//#include scripts\zm\origins_menu\quoteskip;
+//#include scripts\zm\origins_menu\quoteskipwind;
+//#include scripts\zm\origins_menu\quoteskipplane;
+//#include scripts\zm\origins_menu\quoteskiplightning;
+//#include scripts\zm\origins_menu\quoteskipice;
+//#include scripts\zm\origins_menu\quoteskipchurch;
 #include scripts\zm\origins_menu\ironfist;
 #include scripts\zm\origins_menu\segmentutil;
 #inline scripts\zm\origins_menu\oprac;
@@ -59,12 +61,13 @@ register_modes()
 	mode_timer(register_mode("hundredkills",   "Raise Hell",      ::hundredkills_initialize,   ::shared_run_segment, ::hundredkills_build_menu), true, SPLIT_FREEDOM);
 	register_mode("genprac",        "Gen G-Strike Practice", ::genprac_initialize, ::genprac_run,        ::genprac_build_menu);
 	// Quote skips in the user's order (2026-11-29): Plane, Wind, Ice, Panzer/Plane, Church, Lightning.
-	mode_timer(register_mode("quoteskipplane", "Quote Skip: Plane", ::quoteskipplane_initialize, ::shared_run_segment, ::quoteskipplane_build_menu), true, SPLIT_WIND);
-	mode_timer(register_mode("quoteskipwind",  "Quote Skip: Wind", ::quoteskipwind_initialize, ::shared_run_segment, ::quoteskipwind_build_menu), true, SPLIT_ICE);
-	mode_timer(register_mode("quoteskipice",   "Quote Skip: Ice", ::quoteskipice_initialize, ::shared_run_segment, ::quoteskipice_build_menu), true, SPLIT_ICE);
-	mode_timer(register_mode("quoteskip",      "Quote Skip: Panzer/Plane", ::quoteskip_initialize, ::shared_run_segment, ::quoteskip_build_menu), true, SPLIT_ICE);
-	mode_timer(register_mode("quoteskipchurch", "Quote Skip: Church", ::quoteskipchurch_initialize, ::shared_run_segment, ::quoteskipchurch_build_menu), true, SPLIT_ICE);
-	mode_timer(register_mode("quoteskiplightning", "Quote Skip: Lightning", ::quoteskiplightning_initialize, ::shared_run_segment, ::quoteskiplightning_build_menu), true, SPLIT_LIGHTNING);
+	// Left out of 1.0 with their #includes above (user 2026-12-10).
+	//mode_timer(register_mode("quoteskipplane", "Quote Skip: Plane", ::quoteskipplane_initialize, ::shared_run_segment, ::quoteskipplane_build_menu), true, SPLIT_WIND);
+	//mode_timer(register_mode("quoteskipwind",  "Quote Skip: Wind", ::quoteskipwind_initialize, ::shared_run_segment, ::quoteskipwind_build_menu), true, SPLIT_ICE);
+	//mode_timer(register_mode("quoteskipice",   "Quote Skip: Ice", ::quoteskipice_initialize, ::shared_run_segment, ::quoteskipice_build_menu), true, SPLIT_ICE);
+	//mode_timer(register_mode("quoteskip",      "Quote Skip: Panzer/Plane", ::quoteskip_initialize, ::shared_run_segment, ::quoteskip_build_menu), true, SPLIT_ICE);
+	//mode_timer(register_mode("quoteskipchurch", "Quote Skip: Church", ::quoteskipchurch_initialize, ::shared_run_segment, ::quoteskipchurch_build_menu), true, SPLIT_ICE);
+	//mode_timer(register_mode("quoteskiplightning", "Quote Skip: Lightning", ::quoteskiplightning_initialize, ::shared_run_segment, ::quoteskiplightning_build_menu), true, SPLIT_LIGHTNING);
 
 	// Modes with Start Locations: Practice Modes shows the one each loads with (user, 2026-11-29).
 	mode_locations("panzerstart",   ::panzerstart_locations);

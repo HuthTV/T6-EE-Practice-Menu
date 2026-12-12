@@ -703,7 +703,8 @@ practice_phased_wait(aligned, period, reference_ms)
 // period_ms ticks next.
 practice_check_delay(reference_ms, period_ms)
 {
-    delay_ms = (reference_ms - (gettime() - level.game_start_time)) % period_ms;
+    // % takes ints only: a float clock start killed the OOPA and despawn threads (live 2026-12-10).
+    delay_ms = int(reference_ms - (gettime() - level.game_start_time)) % period_ms;
     if(delay_ms < 0) delay_ms += period_ms;
     return delay_ms / 1000.0;
 }
