@@ -61,6 +61,7 @@ fullgame_default_cfg()
 	settings_ar["cycle_tracker"] = 1;
     settings_ar["split_nml"] = 0; // Timer menu; off starts the splits at Ice.
 	settings_ar["cycle_tracker_ms"] = 0;
+	settings_ar["plane_display"] = 1; // Plane Cycle Display (shared_plane_display)
 
 	settings_ar["fullgame_first_powerup"] = 0;
 	settings_ar["fullgame_fist_of_iron_nuke"] = 0;

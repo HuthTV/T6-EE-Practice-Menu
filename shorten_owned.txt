@@ -132,6 +132,8 @@ panzer_spot_force
 panzer_spot_wave
 panzerstart_boxes
 past_lamp
+plane_rows
+plane_sync
 point_based_hud
 points_spent_claimed
 poll_at
@@ -213,6 +215,11 @@ shared_kill_watched
 shared_mound_discs_armed
 shared_mound_discs_pending
 shared_mound_silent
+shared_plane
+shared_plane_after_release
+shared_plane_spawn_ms
+shared_plane_start
+shared_plane_synced
 shared_quote_lock
 shared_quote_lock_row
 shared_quote_sound_end
@@ -313,6 +320,7 @@ segment_panzer_ready
 segment_portals_open
 segment_round_ready
 segment_setup_done
+shared_plane_go
 shared_player_kill
 shared_tank_setup_done
 stop_unitrigger_debug

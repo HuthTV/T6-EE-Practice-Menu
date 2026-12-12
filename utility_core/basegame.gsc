@@ -348,7 +348,7 @@ basegame_default_cfg()
     settings_ar["menu_key"] = 0; // The key that opens the menu with melee: 0 special grenade (user, 2026-11-02), 1 dpad slot 1 (the shield).
     settings_ar["infinite_ammo"] = 0; // Cheats: reserve ammo, grenades, claymores and the shield never run out (user, 2026-11-23).
     settings_ar["follow_throws"] = 0; // Cheats: ride every thrown grenade, then back to the throw spot (user, 2026-11-23).
-    settings_ar["player_character"] = 0; // 0 as vanilla picks, else 1 + the characterindex (user, 2026-11-06).
+    settings_ar["player_character"] = 0; // 0 as vanilla picks (row reads random), else 1 + the characterindex (user, 2026-11-06).
     for(i = 2; i <= 4; i++)
         settings_ar["player_character_" + i] = 0; // Co-op clients by player slot (user, 2026-11-10).
 

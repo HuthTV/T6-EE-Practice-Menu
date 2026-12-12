@@ -72,6 +72,7 @@ prefire_segment()
     segment.drone_option = true;
     segment.setup = ::prefire_setup;
 
+    shared_plane_option(segment); // Plane Shot, Plane Part and Plane Spawn (user, 2026-12-10)
     return segment;
 }
 
@@ -121,6 +122,7 @@ prefire_default_cfg()
     settings_ar = shared_start_time_defaults(settings_ar);
     settings_ar = shared_part_defaults(settings_ar);
     settings_ar = shared_segment_item_defaults(settings_ar);
+    settings_ar = shared_plane_defaults(settings_ar, 1); // shot, its part collected
     settings_ar["headshot_reward"] = 0;
 
     settings_ar = shared_schedule_defaults(settings_ar);

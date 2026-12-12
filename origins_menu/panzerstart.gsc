@@ -750,7 +750,7 @@ panzerstart_build_menu(root)
         // Cycle 1 Foot picks the second bunker door: only R2L has a choice.
         if(get_cfg_int("r2l")) add_cfg_choice(settings, "Cycle 1 Foot", "trench_path", array("random", "Gen 2", "Gen 3"));
         if(!f4b) add_cfg_toggle(settings, "Auto Round End", "auto_round_end");
-        if(!f4b && get_cfg_int("auto_round_end")) create_option(settings, "Auto End Delay: ^3" + get_cfg_int("auto_round_end_delay") + "s", ::cfg_increment_int, "auto_round_end_delay", array(1, 15));
+        if(!f4b && get_cfg_int("auto_round_end")) create_option(settings, "Auto End Delay: ^3" + get_cfg_int("auto_round_end_delay") + "s", ::cfg_increment_int, "auto_round_end_delay", array(1, 10));
 
     self shared_build_categories(root);
     add_cfg_toggle("loadout", "Claymore", "clay");
@@ -786,7 +786,7 @@ panzerstart_default_cfg()
     settings_ar["dt_start"] = 0;    // Fizz DT: Double Tap from the Wunderfizz
     settings_ar["hud"] = 0;         // Slowed and Panzer health rows.
     settings_ar["auto_round_end"] = 1;       // On by default, as Pre-Ice
-    settings_ar["auto_round_end_delay"] = 10; // user, 2026-11-28
+    settings_ar["auto_round_end_delay"] = 4; // user, 2026-11-28, 4 s (max 10) since 2026-12-10
     settings_ar["f4b_weapon"] = 0;  // F4B Primary Weapon: 0 MP40, 1 SCAR, 2 Mk II
     settings_ar["early_gram"] = 1;  // the mound open at the start, else closed with the gramophone in hand
     settings_ar["stg_start"] = STG_NO;

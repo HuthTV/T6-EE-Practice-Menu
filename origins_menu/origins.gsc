@@ -37,7 +37,7 @@ shared_practice_map()
     map.say_command = ::shared_say_command;
     map.say_help = "^7, ^3blood^7, ^3parts";
     map.menu_icon = "faction_tomb";
-    map.live_cfg_keys = array("cycle_tracker", "cycle_tracker_ms");
+    map.live_cfg_keys = array("cycle_tracker", "cycle_tracker_ms", "plane_display");
     map.set_start_time = ::shared_set_start_time;
     map.open_doors_extra = ::shared_open_tank_zones;
     map.hud_left_shift = ::shared_tablet_shift;
@@ -52,12 +52,15 @@ shared_map_initialize()
 {
     shared_story_map_install();
     shared_story_lines_install();
+    // The plane's spawn runs through the copy in every mode, so the Plane Cycle Display knows when its path starts.
+    replacefunc(maps\mp\zm_tomb_main_quest::staff_biplane_drop_pieces, ::shared_staff_biplane_drop_pieces);
 }
 
 // With the core HUDs, every mode
 shared_map_run()
 {
     level thread shared_story_hud_monitor();
+    level thread shared_plane_display();
 }
 
 // As vanilla's assign_lowest_unused_character_index.
@@ -101,6 +104,7 @@ shared_build_hud(hud)
 		create_option(hud, "Cycle Display: " + cfgint_compare("cycle_tracker"), ::shared_toggle_cycle_display);
 		add_cfg_toggle(hud, "Cycle Display ms", "cycle_tracker_ms");
 	}
+	if(shared_plane_display_offered()) add_cfg_toggle(hud, "Plane Cycle Display", "plane_display");
 }
 
 shared_build_cheats(cheats)

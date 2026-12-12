@@ -665,7 +665,7 @@ shared_box_reward_state(name, consumed)
 
 // The Double Tap challenge (zc_points_spent, 30000) at what a solo run has spent by a start around Panzer 1 (user,
 // 2026-12-08): doors, captured generators, the first wall gun (AK74u on the R2L Route, else MP40), MP40 ammo, the
-// machine perks the start gives, a Wunderfizz spin for Fizz DT, claymores. Call on the player in the mode's setup.
+// machine perks the start gives, a Wunderfizz spin for Fizz DT, claymores, plus SPENT_WIGGLE. Call on the player in the mode's setup.
 shared_points_spent(generators)
 {
     self endon("disconnect");
@@ -682,6 +682,7 @@ shared_points_spent(generators)
     if(isinarray(level.segment.perks, "specialty_armorvest")) points += 2500;
     if(get_cfg_int("dt_start")) points += level._random_zombie_perk_cost;
     if(level.segment.claymore) points += 1000;
+    points += SPENT_WIGGLE;
     self maps\mp\zombies\_zm_challenges::set_stat("zc_points_spent", points);
     shared_setup_trace("points spent challenge at " + points);
 }
@@ -804,6 +805,284 @@ shared_segment_split(split)
 }
 
 /*##############################################################################
+                              Plane sync
+##############################################################################*/
+// Starts from F4B Church to Pre-Fire with the plane still flying (user, 2026-12-10): the plane is where a run has it,
+// as if it spawned at the Plane Spawn time on the run clock (a run: when round 7 ends, 8:45). Its path is the same at
+// every lap (PLANE_LEAD_MS, PLANE_LOOP_MS), so only the time it has flown counts. A held start spawns it during setup
+// and releases once it has flown that long (shared_plane_presync), Pre-Ice spawns it at its release. When the run
+// clock starts, a short speed change takes out what is left (shared_plane_correct): the clock of a craft, portal or
+// exit start starts a little after release. A Plane Spawn later than the clock start spawns it then, on the clock.
+
+// The Plane Shot, Plane Part and Plane Spawn rows (shared_add_item_rows) and their effect. Call in the mode's segment.
+shared_plane_option(segment)
+{
+    segment.plane_rows = true;
+    segment.kill_plane = get_cfg_int("kill_plane");
+    segment.plane_sync = !segment.kill_plane;
+}
+
+// Defaults of the plane rows. shot undefined: the mode has only Plane Spawn (the plane always flies).
+shared_plane_defaults(settings_ar, shot)
+{
+    if(isdefined(shot))
+    {
+        settings_ar["kill_plane"] = shot;
+        settings_ar["plane_part"] = shot;
+    }
+    settings_ar["plane_spawn"] = PLANE_SPAWN_RANDOM;
+    return settings_ar;
+}
+
+shared_add_plane_spawn_row(menu)
+{
+    create_option(menu, "Plane Spawn: " + shared_plane_spawn_text(), ::cfg_increment_int, "plane_spawn", array(PLANE_SPAWN_RANDOM, PLANE_SPAWN_MAX));
+}
+
+shared_plane_spawn_text()
+{
+    base = shared_time_text_to_seconds(level.segment.plane_spawn_base);
+    value = get_cfg_int("plane_spawn");
+    if(value < 1 || value > PLANE_SPAWN_MAX)
+        return "^3random ^7(" + shared_seconds_to_time_text(base - PLANE_SPAWN_SPAN) + "-" + shared_seconds_to_time_text(base + PLANE_SPAWN_SPAN) + ")";
+    offset = value - PLANE_SPAWN_ZERO;
+    sign = "+";
+    if(offset < 0)
+    {
+        sign = "-";
+        offset = 0 - offset;
+    }
+    return "^3" + shared_seconds_to_time_text(base + value - PLANE_SPAWN_ZERO) + " ^7(" + sign + offset + "s)";
+}
+
+// Load time: the plane waits for shared_plane_presync instead of a round change (shared_staff_biplane_drop_pieces,
+// installed for every mode by the map's initialize hook).
+shared_plane_sync_install()
+{
+    flag_init("shared_plane_go");
+    flag_clear("shared_plane_go");
+    base_ms = shared_time_text_to_seconds(level.segment.plane_spawn_base) * 1000;
+    value = get_cfg_int("plane_spawn");
+    if(value < 1 || value > PLANE_SPAWN_MAX)
+        level.shared_plane_spawn_ms = base_ms + randomintrange(0 - PLANE_SPAWN_SPAN * 1000, PLANE_SPAWN_SPAN * 1000 + 1);
+    else
+        level.shared_plane_spawn_ms = base_ms + (value - PLANE_SPAWN_ZERO) * 1000;
+    level thread shared_plane_correct();
+}
+
+// Spawns the plane. hold (a held start, setup at timescale 10): returns once it has flown as long as it will have
+// when the clock starts at release (a lap less each time it is more than one, the path repeats).
+shared_plane_presync(hold)
+{
+    if(!level.segment.plane_sync) return;
+    clock_s = shared_start_time_seconds();
+    if(isdefined(level.segment.start_seconds_func)) clock_s = [[ level.segment.start_seconds_func ]]();
+    flown_ms = int(clock_s * 1000) - level.shared_plane_spawn_ms;
+    if(flown_ms <= 0)
+    {
+        shared_setup_trace("plane spawns on the clock, " + (0 - flown_ms) + " ms after its start");
+        level thread shared_plane_spawn_on_clock();
+        return;
+    }
+    shared_setup_trace("plane spawn, " + flown_ms + " ms of flight at the clock start");
+    flag_set("shared_plane_go");
+    if(!hold) return;
+
+    hold_ms = flown_ms - PLANE_RELEASE_MS;
+    if(hold_ms > PLANE_LEAD_MS) hold_ms = PLANE_LEAD_MS + (hold_ms - PLANE_LEAD_MS) % PLANE_LOOP_MS;
+    deadline = gettime() + 5000;
+    while(!isdefined(level.shared_plane_start) && gettime() < deadline) wait 0.05;
+    if(!isdefined(level.shared_plane_start)) return;
+    while(gettime() - level.shared_plane_start < hold_ms) wait 0.05;
+}
+
+// A Plane Spawn after the clock start: the plane spawns when the run clock reaches it.
+shared_plane_spawn_on_clock()
+{
+    level endon("end_game");
+    while(!isdefined(level.segment_start_seconds)) wait 0.05;
+    while(gettime() - level.game_start_time < level.shared_plane_spawn_ms) wait 0.05;
+    flag_set("shared_plane_go");
+    level.shared_plane_synced = true; // spawned on the run's time: the Plane Cycle Display shows from its spawn
+}
+
+// Once the run clock runs and both the plane and the run's plane are past the lead-in, the gap is how far the plane
+// is from where it should be on the loop. It catches up (PLANE_FAST_MPH) or falls back (PLANE_SLOW_MPH), whichever is
+// quicker, then flies on at its path's speed. Every lap after, at biplane_loop, it is checked again and nudged when
+// more than PLANE_TOLERANCE_MS off (live 2026-12-10: a slow-down mid-loop left some laps 0.17 s short).
+shared_plane_correct()
+{
+    level endon("end_game");
+    while(!isdefined(level.segment_start_seconds) || !isdefined(level.shared_plane_start)) wait 0.05;
+    plane = level.shared_plane;
+    if(!isdefined(plane)) return;
+    plane endon("death");
+    while(true)
+    {
+        flown = gettime() - level.shared_plane_start;
+        target = gettime() - level.game_start_time - level.shared_plane_spawn_ms;
+        if(flown >= PLANE_LEAD_MS && target >= PLANE_LEAD_MS) break;
+        wait 0.05;
+    }
+    shared_setup_trace("plane " + shared_plane_wrap(target - flown) + " ms behind the run's plane");
+    plane shared_plane_shift(shared_plane_wrap(target - flown), 50);
+    level.shared_plane_synced = true; // lined up: the Plane Cycle Display shows from here (user, 2026-12-11)
+
+    // biplane_loop is the loop's start: the run's plane is wrap(target - lead) past it.
+    while(true)
+    {
+        plane waittill("reached_node", node);
+        if(!isdefined(node) || !isdefined(node.targetname) || node.targetname != "biplane_loop") continue;
+        target = gettime() - level.game_start_time - level.shared_plane_spawn_ms;
+        if(target < PLANE_LEAD_MS) continue;
+        plane shared_plane_shift(shared_plane_wrap(target - PLANE_LEAD_MS), PLANE_TOLERANCE_MS);
+    }
+}
+
+// A gap in ms brought into one lap around 0: positive means behind (catch up), negative ahead (fall back).
+shared_plane_wrap(gap_ms)
+{
+    gap_ms = gap_ms % PLANE_LOOP_MS;
+    if(gap_ms < 0) gap_ms += PLANE_LOOP_MS;
+    // Catching up runs 1 s per s, falling back 0.5 s per s: catch up as long as that is quicker.
+    if(gap_ms * PLANE_MPH / (PLANE_FAST_MPH - PLANE_MPH) > (PLANE_LOOP_MS - gap_ms) * PLANE_MPH / (PLANE_MPH - PLANE_SLOW_MPH))
+        gap_ms -= PLANE_LOOP_MS;
+    return gap_ms;
+}
+
+// Call on the plane: makes up gap_ms of loop (wrapped), unless it is within tolerance_ms.
+shared_plane_shift(gap_ms, tolerance_ms)
+{
+    if(gap_ms < tolerance_ms && gap_ms > 0 - tolerance_ms) return;
+    if(gap_ms > 0)
+    {
+        self setspeedimmediate(PLANE_FAST_MPH);
+        wait int(gap_ms * PLANE_MPH / (PLANE_FAST_MPH - PLANE_MPH)) / 1000.0;
+    }
+    else
+    {
+        self setspeedimmediate(PLANE_SLOW_MPH);
+        wait int((0 - gap_ms) * PLANE_MPH / (PLANE_MPH - PLANE_SLOW_MPH)) / 1000.0;
+    }
+    self resumespeed(1000); // back to the path's own speed, as vanilla flies it
+}
+
+/*##############################################################################
+                              Plane Cycle Display
+##############################################################################*/
+// HUD row Plane Cycle Display (user, 2026-12-11, plane_display, live): right of the cycle display, where the fire staff
+// plane is on its path. "Plane Intro" counts its lead-in down from the spawn (PLANE_LEAD_MS), then "Plane Cycle 1", 2,
+// ... each count a loop down (PLANE_LOOP_MS). A cycle starts when the plane reaches biplane_loop, so the display keeps
+// to the real plane. With Plane Spawn sync it shows only once the plane is lined up with the run's plane
+// (shared_plane_correct, or spawned on the run's time), numbered as the run's plane. Gone when the plane is shot.
+
+// The row and the display: a mode where the plane can fly (its Plane Shot setting decides at load).
+shared_plane_display_offered()
+{
+    if(!mode_has_robot_cycles()) return false;
+    return !isdefined(level.segment) || !level.segment.kill_plane;
+}
+
+// From the map's run hook, every mode: waits for the plane, then shows it until it is shot.
+shared_plane_display()
+{
+    level endon("end_game");
+    if(!shared_plane_display_offered()) return;
+    while(!isdefined(level.shared_plane)) wait 0.05;
+    plane = level.shared_plane;
+    sync = isdefined(level.segment) && level.segment.plane_sync;
+    while(sync && !is_true(level.shared_plane_synced) && isdefined(plane)) wait 0.05;
+    if(!isdefined(plane)) return;
+
+    // lap.cycle 0 is the lead-in, lap.start the gettime() the current one began.
+    lap = spawnstruct();
+    lap.cycle = 0;
+    lap.start = level.shared_plane_start;
+    if(sync)
+    {
+        run = gettime() - level.game_start_time - level.shared_plane_spawn_ms;
+        lap.start = gettime() - run;
+        if(run >= PLANE_LEAD_MS)
+        {
+            lap.cycle = int((run - PLANE_LEAD_MS) / PLANE_LOOP_MS) + 1;
+            lap.start = gettime() - (run - PLANE_LEAD_MS) % PLANE_LOOP_MS;
+        }
+    }
+    plane thread shared_plane_display_laps(lap);
+
+    hud = undefined;
+    shown = "";
+    while(isdefined(plane) && !plane ent_flag("biplane_down"))
+    {
+        if(get_cfg_int("plane_display"))
+        {
+            if(!isdefined(hud))
+            {
+                hud = createServerFontString("default", 1.2);
+                hud setpoint("LEFT", "LEFT", shared_plane_display_x(), -233); // level with the cycle display
+                hud.alpha = .85;
+                shown = "";
+            }
+            text = shared_plane_display_text(lap);
+            if(text != shown) hud setTextUnlimited(text);
+            shown = text;
+        }
+        else if(isdefined(hud))
+        {
+            hud destroy();
+            hud = undefined;
+        }
+        wait 0.05;
+    }
+    if(isdefined(hud)) hud destroy();
+}
+
+// Call on the plane: each arrival at biplane_loop starts the next cycle. An arrival less than half a lap into the
+// current one (a sync display that took the run clock's lap a moment early) only moves its start.
+shared_plane_display_laps(lap)
+{
+    self endon("death");
+    while(true)
+    {
+        self waittill("reached_node", node);
+        if(!isdefined(node) || !isdefined(node.targetname) || node.targetname != "biplane_loop") continue;
+        length = PLANE_LOOP_MS;
+        if(lap.cycle == 0) length = PLANE_LEAD_MS;
+        if(gettime() - lap.start > length / 2) lap.cycle++;
+        lap.start = gettime();
+    }
+}
+
+// "Plane Intro | 9.5", "Plane Cycle 3 | 22.5": what is left of the lead-in or the loop, in tenths, 0.0 at the end.
+shared_plane_display_text(lap)
+{
+    label = "Plane Cycle " + lap.cycle;
+    left = PLANE_LOOP_MS - (gettime() - lap.start);
+    if(lap.cycle == 0)
+    {
+        label = "Plane Intro";
+        left = PLANE_LEAD_MS - (gettime() - lap.start);
+    }
+    if(left < 0) left = 0;
+    tenths = int(left / 100);
+    return label + " | " + int(tenths / 10) + "." + (tenths % 10);
+}
+
+// Right of the cycle display's longest line in every language: its pipe's spot (shared_cycle_display_x) plus that
+// line's width in the language's font.
+shared_plane_display_x()
+{
+    switch(getdvar("language"))
+    {
+        case "polish":
+        case "japanese":
+        case "russian":
+            return shared_cycle_display_x() + PLANE_DISPLAY_GAP_WIDE;
+    }
+    return shared_cycle_display_x() + PLANE_DISPLAY_GAP;
+}
+
+/*##############################################################################
                               Plane after release
 ##############################################################################*/
 // A start held in round 7 (Panzer Start's Gen 4, Gen 5 and Mound): in a run the church opens in round 7 and the plane
@@ -812,10 +1091,13 @@ shared_segment_split(split)
 // early. Install at load time.
 shared_plane_after_release_install()
 {
-    replacefunc(maps\mp\zm_tomb_main_quest::staff_biplane_drop_pieces, ::shared_staff_biplane_drop_pieces);
+    level.shared_plane_after_release = true;
 }
 
-// Vanilla staff_biplane_drop_pieces, the round it waits out read only after the release.
+// OVERRIDE: maps\mp\zm_tomb_main_quest::staff_biplane_drop_pieces, every mode (the map's initialize hook). Vanilla
+// unless the mode times the spawn: Plane Spawn sync (shared_plane_sync_install) or the round waited out read only
+// after the release (shared_plane_after_release_install). Notes the plane and its path's start for the sync and the
+// Plane Cycle Display.
 shared_staff_biplane_drop_pieces( a_staff_pieces )
 {
     foreach ( staff_piece in a_staff_pieces )
@@ -828,14 +1110,28 @@ shared_staff_biplane_drop_pieces( a_staff_pieces )
     }
 
     flag_wait( "activate_zone_village_0" );
-    //MODIFIED: the start round is the one released into, not the one the doors opened in.
-    release = level.segment.story_release;
-    while(!isdefined(level.flag) || !isdefined(level.flag[release])) wait 0.05;
-    flag_wait(release);
-    cur_round = level.round_number;
+    //MODIFIED: Plane Spawn picks the moment (shared_plane_presync). After release: the start round is the one released
+    // into, not the one the doors opened in. Otherwise vanilla.
+    if(isdefined(level.segment) && level.segment.plane_sync)
+        flag_wait("shared_plane_go");
+    else if(is_true(level.shared_plane_after_release))
+    {
+        release = level.segment.story_release;
+        while(!isdefined(level.flag) || !isdefined(level.flag[release])) wait 0.05;
+        flag_wait(release);
+        cur_round = level.round_number;
 
-    while ( level.round_number == cur_round )
-        wait 1.0;
+        while ( level.round_number == cur_round )
+            wait 1.0;
+    }
+    else
+    {
+        cur_round = level.round_number;
+
+        while ( level.round_number == cur_round )
+            wait 1.0;
+    }
+    //MODIFIED END
 
     s_biplane_pos = getstruct( "air_crystal_biplane_pos", "targetname" );
     vh_biplane = spawnvehicle( "veh_t6_dlc_zm_biplane", "air_crystal_biplane", "biplane_zm", s_biplane_pos.origin, s_biplane_pos.angles );
@@ -850,6 +1146,10 @@ shared_staff_biplane_drop_pieces( a_staff_pieces )
     vh_biplane setforcenocull();
     vh_biplane attachpath( getvehiclenode( "biplane_start", "targetname" ) );
     vh_biplane startpath();
+    //MODIFIED: shared_plane_presync and shared_plane_correct time the flight from here.
+    level.shared_plane = vh_biplane;
+    level.shared_plane_start = gettime();
+    //MODIFIED END
     s_biplane_pos structdelete();
     e_fx_tag setclientfield( "element_glow_fx", 1 );
     vh_biplane ent_flag_wait( "biplane_down" );
@@ -1570,7 +1870,7 @@ shared_get_parts()
     level.shared_story_heard["sam_clue_mechz"] = true;
     level.shared_story_heard["sam_clue_zonecap"] = true;
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "upper_staff");
-	if(!ice_route || get_cfg_int("plane_part"))
+	if(!level.segment.plane_rows || get_cfg_int("plane_part"))
     self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "middle_staff");
 	self maps\mp\zombies\_zm_craftables::player_get_craftable_piece("elemental_staff_fire", "lower_staff");
 
@@ -2944,10 +3244,11 @@ shared_add_stg_choice(menu, always_acquired = false)
 // parts are collected through Part Locations and Vinyl Locations.
 shared_add_item_rows(items)
 {
-    if(level.segment.ice_route)
+    if(level.segment.plane_rows)
     {
         add_cfg_toggle(items, "Plane Shot", "kill_plane");
         create_option(items, "Plane Part: " + cfgint_compare("plane_part", "^2collected", "^3not collected"), ::shared_plane_part_toggle);
+        if(!get_cfg_int("kill_plane")) shared_add_plane_spawn_row(items);
     }
     if(shared_drone_option()) add_cfg_toggle(items, "Maxis Drone", "maxis_drone_crafted", "^2crafted", "^3not crafted");
     if(level.segment.ice_route) add_cfg_toggle(items, "Fizz DT", "dt_start");
@@ -3681,6 +3982,7 @@ shared_robot_defaults(settings_ar, rain_foot)
     settings_ar["rain_robot"] = ROBOT_ODIN; // Rain Fire hatch robot (segment default).
     settings_ar["cycle_tracker_ms"] = 0;
     settings_ar["cycle_tracker"] = 1;
+    settings_ar["plane_display"] = 1; // Plane Cycle Display (shared_plane_display)
     return settings_ar;
 }
 
@@ -3707,7 +4009,7 @@ shared_ice_route(segment)
     segment.perks = array("specialty_longersprint");
     if(get_cfg_int("dt_start")) segment.perks[segment.perks.size] = "specialty_rof";
     segment.perks[segment.perks.size] = "specialty_armorvest";
-    segment.kill_plane = get_cfg_int("kill_plane");
+    shared_plane_option(segment);
     segment.tablet = ::shared_tablet_carried;
     segment.disc_shortcut_gem = "crypt_gem_ice";
 }
@@ -3902,6 +4204,9 @@ shared_segment()
     segment.claymore = true;                // shared_starting_weapons gives claymores
     segment.perks = array("specialty_longersprint", "specialty_armorvest", "specialty_additionalprimaryweapon", "specialty_rof");
     segment.kill_plane = true;
+    segment.plane_rows = false;             // shared_plane_option: Plane Shot, Plane Part and Plane Spawn rows apply
+    segment.plane_sync = false;             // the plane flies at the start, spawned at the Plane Spawn time (shared_plane_sync_install)
+    segment.plane_spawn_base = PLANE_SPAWN_BASE; // run clock of the plane's spawn in a run (Plane Spawn row's middle)
     segment.panzer_spot = undefined;        // shared_prespawn_panzer
     segment.panzer_spot_wave = undefined;   // which Panzer (1 = first) panzer_spot is for
     segment.solved_relays = undefined;      // relay_* keys always solved (shared_relay_solved)
@@ -3972,6 +4277,7 @@ shared_segment_install(segment)
     if(segment.open_mound) replacefunc( maps\mp\zm_tomb_main_quest::run_gramophone_door, ::shared_fast_mound_unlock );
     replacefunc( maps\mp\zm_tomb_quest_crypt::chamber_discs_randomize, ::shared_chamber_discs_randomize);
     if(segment.staffs.size) shared_staff_install(segment.staffs);
+    if(segment.plane_sync) shared_plane_sync_install();
 
     flag_init("start_robots");
     flag_clear("start_robots");
@@ -4126,6 +4432,7 @@ shared_held_start()
     shared_setup_trace("setup done, waiting segment_round_ready");
     flag_wait("segment_round_ready");
     flag_wait("segment_panzer_ready");
+    shared_plane_presync(true); // The plane's spawn, timed so it is where a run has it at release.
     shared_setup_trace("released");
 
     // The player's one move, still frozen at timescale 10 so the zones settle

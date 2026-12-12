@@ -202,8 +202,7 @@ postice_default_cfg()
     settings_ar = shared_boomhilda_defaults(settings_ar);
     settings_ar["dt_start"] = 0;
     settings_ar["trench_path"] = 0; // 0 random, 1 gen2, 2 gen3
-    settings_ar["kill_plane"] = 1;
-    settings_ar["plane_part"] = 1;
+    settings_ar = shared_plane_defaults(settings_ar, 1);
     settings_ar["r2l"] = 1;
     settings_ar["mp40_tile_clue"] = 1; // On by default (user, 2026-10-20).
     settings_ar = shared_start_time_defaults(settings_ar);

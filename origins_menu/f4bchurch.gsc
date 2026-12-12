@@ -32,6 +32,7 @@
 #define F4BCHURCH_SCORE        10000  // as Panzer Start
 #define F4BCHURCH_BOX_SOULS    30     // vanilla box_footprint_think
 #define F4BCHURCH_ROBOT_SNAP_MS 5000  // as Panzer Start
+#define F4BCHURCH_PLANE_SPAWN  "7:20" // F4B run: round 7 ends at 7:20 and the plane spawns (user, 2026-12-10, current best run)
 
 f4bchurch_initialize()
 {
@@ -71,6 +72,8 @@ f4bchurch_segment()
     segment.box_rewards = false;        // f4bchurch_fill_boxes fills the boxes natively instead.
     segment.tank_trips = 0;
     segment.kill_plane = false;
+    segment.plane_sync = true;          // flying at the start, Plane Spawn row (user, 2026-12-10)
+    segment.plane_spawn_base = F4BCHURCH_PLANE_SPAWN;
     segment.claymore = get_cfg_int("clay");
     segment.perks = array("specialty_longersprint", "specialty_armorvest");
     if(get_cfg_int("dt_start")) segment.perks[segment.perks.size] = "specialty_rof"; // Fizz DT
@@ -225,6 +228,7 @@ f4bchurch_build_menu(root)
     self shared_build_categories(root);
     add_cfg_toggle("loadout", "Claymore", "clay");
     add_cfg_toggle("loadout", "Fizz DT", "dt_start");
+    shared_add_plane_spawn_row("loadout");
     self shared_build_segment_menus();
 }
 
@@ -247,6 +251,7 @@ f4bchurch_default_cfg()
     settings_ar["trioskip"] = 0;    // The start is before the round 12 trio cycle.
     settings_ar = shared_start_time_defaults(settings_ar);
     settings_ar = shared_part_defaults(settings_ar);
+    settings_ar = shared_plane_defaults(settings_ar);
     // The Wind disc collected, the Lightning one not (as Panzer Start's every start but Gen 5).
     settings_ar["vinyl_air"] = shared_part_collected_value("vinyl_air");
 

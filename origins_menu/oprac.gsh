@@ -19,6 +19,29 @@
 // 2250, Gen 5 1000, the first church door (CHURCH_BOX) 1250. CHURCH_STAIRS (top church) is still closed.
 #define SPENT_DOORS    9000
 #define SPENT_MP40_REFILLS 2   // MP40 ammo buys by then (user, 2026-12-08: at least 2)
+#define SPENT_WIGGLE   1000   // extra on top, room for a run that spent a little less (user, 2026-12-10)
+
+/*##############################################################################
+                              Plane sync (shared_plane_sync_install)
+##############################################################################*/
+// The fire staff plane flies its lead-in, then the same loop for good (path biplane_start, loop from biplane_loop,
+// measured live 2026-12-10 with notes/live-test/plane_probe.gsc, same at timescale 10 and 1).
+#define PLANE_LEAD_MS            9550    // spawn to the first biplane_loop node (9650 in the probe's own spawn)
+#define PLANE_LOOP_MS            22541   // one loop (11 loops in 247950 ms)
+#define PLANE_MPH                100     // the loop's speed
+#define PLANE_FAST_MPH           200     // catching up: 1 s of loop per second
+#define PLANE_SLOW_MPH           50      // falling back: 0.5 s of loop per second (live: exact at 50)
+#define PLANE_TOLERANCE_MS       150     // a lap's check nudges it past this
+#define PLANE_SPAWN_BASE         "8:45"  // round 7 ends and the plane spawns, as Panzer Start's round end (user, 2026-12-10)
+#define PLANE_SPAWN_RANDOM       0       // plane_spawn value: random within PLANE_SPAWN_SPAN of the base
+#define PLANE_SPAWN_ZERO         61      // plane_spawn value of the base itself, 1 to 121 = -60 to +60 s
+#define PLANE_SPAWN_MAX          121
+#define PLANE_SPAWN_SPAN         15      // random: base -15 s to +15 s
+#define PLANE_RELEASE_MS         500     // the held start's normal-speed wait before the clock starts at release
+// Plane Cycle Display (shared_plane_display): its left edge, this far right of the cycle display's pipe, past that
+// display's longest line ("| 33:33.333 | Cycle 17 Start | Single").
+#define PLANE_DISPLAY_GAP        235     // Latin font
+#define PLANE_DISPLAY_GAP_WIDE   330     // the wider font of Polish, Japanese and Russian (a guess, not measured)
 
 /*##############################################################################
                               Staff indexes
